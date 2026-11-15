@@ -30,6 +30,7 @@ try {
 		`minimal`,
 		`server`,
 		`spa`,
+		`cloudflare`,
 		`react18`,
 		`react19`,
 		`lexical`,

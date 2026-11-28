@@ -84,7 +84,7 @@
 		"devalue": "6.0.4",
 		"motion": "14.14.0",
 		"three": "0.187.0",
-		"ws": "8.23.0"
+		"ws": "8.23.1"
 	},
 	"devDependencies": {
 		"@atom.io/react": "workspace:*",

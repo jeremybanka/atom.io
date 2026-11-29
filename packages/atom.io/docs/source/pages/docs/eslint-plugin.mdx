@@ -81,7 +81,7 @@ documentation that demonstrates React effects may intentionally use `useEffect`.
 `atom.io/explicit-state-types` requires state declarations to include explicit type
 arguments.
 
-<Exhibit src="tooling/eslint-plugin/explicit-state-types.ts" />
+<Exhibit src="tooling/eslint-plugin/explicit-state-types.ts" codeOnly />
 
 This keeps important state types visible at the declaration site, where they are easiest
 to audit.
@@ -100,7 +100,7 @@ implementation.
 
 `atom.io/naming-convention` keeps declaration variable names and state keys aligned.
 
-<Exhibit src="tooling/eslint-plugin/naming-convention.ts" />
+<Exhibit src="tooling/eslint-plugin/naming-convention.ts" codeOnly />
 
 For example, `countAtom` should use `key: "count"`, `historyTimeline` should use
 `key: "history"`, and `saveTransaction` should use `key: "save"`. Families use
@@ -112,7 +112,7 @@ plural suffixes, so `userAtoms` uses `key: "user"` and `historyTimelines` uses
 `atom.io/exact-catch-types` checks that a state declaration's typed error channel
 matches the constructors listed in its `catch` option.
 
-<Exhibit src="tooling/eslint-plugin/exact-catch-types.ts" />
+<Exhibit src="tooling/eslint-plugin/exact-catch-types.ts" codeOnly />
 
 This helps prevent state from advertising that it may catch one error type while actually
 catching another.

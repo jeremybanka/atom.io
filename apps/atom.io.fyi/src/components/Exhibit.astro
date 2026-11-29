@@ -9,6 +9,7 @@ import {
 import { ExhibitFrame } from "./ExhibitFrame"
 
 type Props = {
+	codeOnly?: boolean
 	ecology?: boolean
 	label?: string
 	soft?: boolean
@@ -20,7 +21,7 @@ function getDisplayFilename(src: string): string {
 	return filename.endsWith(`.txt`) ? filename.slice(0, -`.txt`.length) : filename
 }
 
-const { ecology = true, label, soft = false, src } = Astro.props
+const { codeOnly = false, ecology = true, label, soft = false, src } = Astro.props
 const reference = parseExhibitReference(src)
 const normalizedSource = normalizeExhibitSource(reference.source)
 const sourceCode = exhibits[normalizedSource]
@@ -31,7 +32,7 @@ if (sourceCode === undefined) {
 
 const code = extractExhibitCode(sourceCode, reference)
 const filepath = getDisplayFilename(normalizedSource)
-const views = sandboxViews[normalizedSource]
+const views = codeOnly ? undefined : sandboxViews[normalizedSource]
 const exhibit = views && {
 	...views,
 	ecology: ecology && views.ecology,

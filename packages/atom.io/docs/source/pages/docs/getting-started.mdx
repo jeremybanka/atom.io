@@ -33,7 +33,7 @@ First, add an atom just outside the component. Keeping it in the same file is a 
 step: the token is module-local, so this does not create a new public state API for the
 rest of the app.
 
-<Exhibit src="guides/getting-started/wip-product-search-atom.tsx" soft />
+<Exhibit src="guides/getting-started/wip-product-search-atom.tsx" codeOnly soft />
 
 <h3 id="replace-use-state-with-use-i-and-use-o">
 	{`replace useState with useI and useO`}
@@ -42,7 +42,7 @@ rest of the app.
 Then replace `useState` with `useO` and `useI`. `useO` reads the atom's current value.
 `useI` returns the setter for that atom.
 
-<Exhibit src="guides/getting-started/wip-product-search-atom-hooks.tsx" soft />
+<Exhibit src="guides/getting-started/wip-product-search-atom-hooks.tsx" codeOnly soft />
 
 The component should behave the same way it did before. The difference is that the state
 now has a stable token.
@@ -52,7 +52,7 @@ now has a stable token.
 Next, move the derived search label into a selector. Like the atom, this selector can stay
 private to the module until another component needs it.
 
-<Exhibit src="guides/getting-started/wip-product-search-selector.tsx" soft />
+<Exhibit src="guides/getting-started/wip-product-search-selector.tsx" codeOnly soft />
 
 <h3 id="read-the-selector-with-use-o">read the selector with useO</h3>
 

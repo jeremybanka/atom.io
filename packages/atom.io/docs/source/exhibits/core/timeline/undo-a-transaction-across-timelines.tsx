@@ -32,14 +32,18 @@ function Glyph({ id }: { id: string }): React.JSX.Element {
 			<button
 				type="button"
 				disabled={!history.undoTransaction}
-				onClick={() => undoTransaction(moveBothTransaction)}
+				onClick={() => {
+					undoTransaction(moveBothTransaction)
+				}}
 			>
 				Undo transaction
 			</button>
 			<button
 				type="button"
 				disabled={!history.redoTransaction}
-				onClick={() => redoTransaction(moveBothTransaction)}
+				onClick={() => {
+					redoTransaction(moveBothTransaction)
+				}}
 			>
 				Redo transaction
 			</button>
@@ -52,7 +56,9 @@ export default function GlyphHistory(): React.JSX.Element {
 		<section>
 			<button
 				type="button"
-				onClick={() => runTransaction(moveBothTransaction)()}
+				onClick={() => {
+					runTransaction(moveBothTransaction)()
+				}}
 			>
 				Move both
 			</button>

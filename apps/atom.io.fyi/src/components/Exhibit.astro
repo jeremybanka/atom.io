@@ -21,7 +21,13 @@ function getDisplayFilename(src: string): string {
 	return filename.endsWith(`.txt`) ? filename.slice(0, -`.txt`.length) : filename
 }
 
-const { codeOnly = false, ecology = true, label, soft = false, src } = Astro.props
+const {
+	codeOnly = false,
+	ecology = true,
+	label,
+	soft = false,
+	src,
+} = Astro.props
 const reference = parseExhibitReference(src)
 const normalizedSource = normalizeExhibitSource(reference.source)
 const sourceCode = exhibits[normalizedSource]

@@ -346,7 +346,7 @@ In this example, we add a minute to all running timers.
 When you remove family state, update your application-level index and dispose
 the family member in the same transaction.
 
-<Exhibit src="core/transaction/try-catch-a-failed-transaction.ts" />
+<Exhibit src="core/transaction/try-catch-a-failed-transaction.ts" ecology={false} />
 
 If a transaction throws, the state of the store is not changed. However, it is up to you to handle the error.
 

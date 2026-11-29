@@ -97,7 +97,7 @@ The fragment syntax uses the Fragment export automatically. A Fragment groups it
 
 Give each embedded editor a store with its own document state. Install the document token in both stores before mounting.
 
-<Exhibit src="spa/exhibits/root-boundary.tsx" />
+<Exhibit src="spa/exhibits/root-boundary.tsx" ecology={false} />
 
 Root sets options for its children while sharing the surrounding root's flush, ID sequence, and disposal. It uses normal child markers and adds no DOM element. Child components use the store of the boundary where they mount, including components passed in from outside. Options are captured at setup. Use a new key to replace a boundary's store. The boundary borrows the store and releases its subscriptions when removed.
 

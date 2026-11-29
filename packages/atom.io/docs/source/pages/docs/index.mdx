@@ -504,9 +504,9 @@ local-index patterns for filtered or optimistic list screens. Normalize accepted
 responses in synchronous atom effects so superseded loads cannot hydrate shared
 state from inside an obsolete async default or getter.
 
-<Exhibit src="core/advanced/async/avoid-race-between-promises.ts" />
+<Exhibit src="core/advanced/async/avoid-race-between-promises.tsx" />
 
-If we update an async state more quickly than its promises resolve, only the last resolved value will be set into the state. All previous results will be discarded.
+Replay the race. The newer request publishes `two` after one second. The older request finishes a second later, and the atom keeps `two`.
 
 This protection covers the loadable's published value. An obsolete async
 function can still continue and perform explicit writes to other atoms. For

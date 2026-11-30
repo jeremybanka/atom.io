@@ -1,5 +1,13 @@
 # @atom.io/devtools
 
+## 0.2.2
+
+### Patch Changes
+
+- aa84da2: Focus the Ecology graph and press Shift+R to toggle a slow orbit around the current camera target.
+- bea203f: Add an experimental Ecology Page view for local SPA development roots. Pass inspectEcologyPage from @atom.io/devtools/ecology as the inspectPage option to render or hydrate to explore the page's visual layers and trace live component subscriptions. Related states show live observer counts alongside the component trace. Range sliders, number fields, checkboxes, and radio buttons display their current state in the projection.
+- b4d56b0: Show the live observer count on Ecology state cards when the defining core supports subscription notifications. Open the eye in a state’s editor row to evaluate it and attach an experimental devtools observer, then close the eye to release it.
+
 ## 0.2.1
 
 ### Patch Changes

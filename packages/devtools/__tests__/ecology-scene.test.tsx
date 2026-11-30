@@ -184,8 +184,8 @@ function fixture(
 		stop,
 		a,
 		b,
-		tick: () => {
-			tick(16)
+		tick: (time = 16) => {
+			tick(time)
 			root.flush()
 		},
 		resize: (width = 800, height = 500) => {
@@ -208,6 +208,69 @@ function fixture(
 		},
 	}
 }
+
+it(`toggles a slow orbit around the current target with Shift+R on the graph`, () => {
+	const media = window.matchMedia(`(prefers-reduced-motion: reduce)`)
+	let reduced = false
+	Object.defineProperty(media, `matches`, { get: () => reduced })
+	vi.mocked(window.matchMedia).mockReturnValue(media)
+	const f = fixture(true)
+	f.resize()
+	f.tick(0)
+	const shortcut = (
+		options: KeyboardEventInit = {},
+		target: Element = f.viewport,
+	) =>
+		target.dispatchEvent(
+			new KeyboardEvent(`keydown`, {
+				bubbles: true,
+				cancelable: true,
+				key: `R`,
+				shiftKey: true,
+				...options,
+			}),
+		)
+	const start = f.context.camera!
+	const offset = () =>
+		new THREE.Vector3()
+			.fromArray(f.context.camera!.position)
+			.sub(new THREE.Vector3().fromArray(start.target))
+	const initial = offset()
+	expect(shortcut({}, f.viewport.querySelector(`ecology-node-card`)!)).toBe(true)
+	for (const options of [
+		{ shiftKey: false },
+		{ key: `T` },
+		{ ctrlKey: true },
+		{ altKey: true },
+		{ metaKey: true },
+		{ repeat: true },
+	])
+		expect(shortcut(options)).toBe(true)
+	f.tick(50)
+	expect(f.context.camera).toEqual(start)
+
+	expect(shortcut()).toBe(false)
+	f.tick(100)
+	const angle = (2 * Math.PI * 0.05) / 120
+	const expected = initial.applyAxisAngle(new THREE.Vector3(0, 1, 0), -angle)
+	expect(offset().distanceTo(expected)).toBeLessThan(1e-8)
+	expect(f.context.camera!.target).toEqual(start.target)
+	expect(shortcut()).toBe(false)
+	const paused = f.context.camera
+	f.tick(150)
+	expect(f.context.camera).toEqual(paused)
+
+	expect(shortcut()).toBe(false)
+	reduced = true
+	media.dispatchEvent(new Event(`change`))
+	expect(shortcut()).toBe(true)
+	f.tick(200)
+	expect(f.context.camera).toEqual(paused)
+	reduced = false
+	media.dispatchEvent(new Event(`change`))
+	f.tick(250)
+	expect(f.context.camera).toEqual(paused)
+})
 
 it(`projects viewer-facing DOM cards and source-stacked edges, keeps a camera through resize and releases scene work`, () => {
 	const f = fixture()

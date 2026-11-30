@@ -1,5 +1,17 @@
 # atom.io
 
+## 0.54.16
+
+### Patch Changes
+
+- 82978c2: The documentation’s playlist example now shows how adding or removing a track updates both sides of a join. The timeline example lets readers compare undoing one glyph’s move with undoing the transaction across both timelines.
+- 769ce94: The documentation now shows ESLint rules, intermediate search steps, and timeline reference snippets as code only. The completed examples still have interactive previews.
+- 5808a5f: The dashboard and React loadable examples in the documentation now use simulated responses so readers can see the loading and loaded states in Preview. The SPA store isolation example shows two editors with independent document state.
+- 691dd6f: The async state example in the documentation now lets readers resolve two requests in either order. Segmented loading bars show when each request settles and when the atom publishes the newer value.
+- ea17665: Add `@atom.io/realtime/spa` to subscribe to shared atoms, publish under a write lease, and bind realtime client services to a SPA component’s store and lifetime.
+
+  Prepare lease state in isolated stores for headless, React, and SPA clients. Rigid subscriptions now report an error when two stores try to share the same socket and subscription key.
+
 ## 0.54.15
 
 ### Patch Changes

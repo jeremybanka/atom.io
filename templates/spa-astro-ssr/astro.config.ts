@@ -25,6 +25,7 @@ export default defineConfig({
 							vite: {
 								optimizeDeps: {
 									include: [
+										`@atom.io/devtools`,
 										`@atom.io/devtools/ecology`,
 										`@atom.io/devtools > motion`,
 										`@atom.io/devtools > three`,

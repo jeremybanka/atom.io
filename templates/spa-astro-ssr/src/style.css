@@ -20,11 +20,11 @@ html[data-theme="light"] {
 body {
 	margin: 0;
 }
-nav, main, .page-footer {
+body > nav, main, .page-footer {
 	width: min(1100px, calc(100% - 48px));
 	margin-inline: auto;
 }
-nav {
+body > nav {
 	display: flex;
 	justify-content: space-between;
 	align-items: center;
@@ -196,7 +196,7 @@ h3 {
 	padding: 4px 9px;
 	cursor: pointer;
 }
-nav {
+body > nav {
 	gap: 10px;
 	flex-wrap: wrap;
 }

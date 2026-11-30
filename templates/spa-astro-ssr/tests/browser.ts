@@ -446,7 +446,10 @@ try {
 	const ecology = page.getByRole(`link`, { name: `Ecology`, exact: true })
 	if (development) {
 		await ecology.click()
-		const pageMode = page.getByRole(`button`, { name: `Page`, exact: true })
+		const panel = page.getByTestId(`atom-io-devtools`)
+		await panel.getByRole(`tab`, { name: `selectors` }).click()
+		await panel.getByRole(`tab`, { name: `ecology` }).click()
+		const pageMode = panel.getByRole(`button`, { name: `Page`, exact: true })
 		await pageMode.click()
 		await page.locator(`ecology-page`).waitFor()
 		await page.getByRole(`button`, { name: `Graph`, exact: true }).click()
@@ -479,12 +482,13 @@ try {
 		await page.getByRole(`button`, { name: `Dark mode` }).click()
 		await page.waitForFunction(
 			() =>
-				getComputedStyle(document.querySelector(`ecology-panel`)!)
+				getComputedStyle(document.querySelector(`debugger-panel`)!)
 					.colorScheme === `dark`,
 		)
 
 		await page.getByRole(`link`, { name: `Stockroom`, exact: true }).click()
 		await page.waitForSelector(`astro-island[client="load"]:not([ssr])`)
+		await panel.waitFor({ state: `detached` })
 		assert.equal(await cards.first().locator(`input`).inputValue(), `42`)
 		assert.equal(
 			await page

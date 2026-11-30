@@ -1,7 +1,7 @@
 import { IMPLICIT } from "atom.io/internal"
 
-import type { Component, Root, RootOptions } from "./core.ts"
-import { onCleanup, owner } from "./core.ts"
+import type { Component, Root, RootOptions, Scope } from "./core.ts"
+import { createScope, dispose, fail, onCleanup, owner } from "./core.ts"
 
 interface Handle {
 	dispose(): void
@@ -18,17 +18,24 @@ interface View {
 
 function createHotRuntime() {
 	const components = new Map<string, { current: Component; proxy: Component }>()
-	const roots = new WeakMap<Root, View>()
+	const scopes = new WeakMap<Scope, View>()
 	const views = new Set<View>()
 	let mounting: View | undefined
 	function track(root: Root): void {
 		if (mounting) {
-			roots.set(root, mounting)
+			scopes.set(root, mounting)
 			mounting.options.idPrefix ??= root._prefix
 		}
 	}
+	function enclosingView(scope: Scope | undefined): View | undefined {
+		for (let at = scope; at; at = at._parent) {
+			const view = scopes.get(at)
+			if (view) return view
+		}
+		return mounting
+	}
 	function onDispose(cleanup: () => void): void {
-		const view = roots.get(owner!._root)
+		const view = scopes.get(owner!._root)
 		onCleanup(() => {
 			if (!view?.refreshing) cleanup()
 		})
@@ -48,15 +55,7 @@ function createHotRuntime() {
 			}
 			created.proxy = Object.assign(
 				(...args: Parameters<Component>) => {
-					if (owner) {
-						const root = owner._root
-						const view = roots.get(root) ?? mounting
-						if (view) {
-							roots.set(root, view)
-							view.options.idPrefix ??= root._prefix
-							view.modules.add(id)
-						}
-					}
+					if (owner) enclosingView(owner)?.modules.add(id)
 					// Compiled JSX mount helpers can take options after their first argument.
 					return created.current(...args)
 				},
@@ -112,7 +111,15 @@ function createHotRuntime() {
 					placeAnchor()
 					current.dispose()
 					errorNode?.remove()
-					boot()
+					const previous = view.modules
+					view.modules = new Set()
+					try {
+						boot()
+					} catch (error) {
+						// Retry failed edits from either the prior or partially built tree.
+						for (const id of previous) view.modules.add(id)
+						throw error
+					}
 				} finally {
 					view.refreshing = false
 				}
@@ -134,6 +141,7 @@ function createHotRuntime() {
 			boot()
 		} catch (error) {
 			views.delete(view)
+			for (const id of view.modules) mounting?.modules.add(id)
 			throw error
 		}
 		if (view.modules.size) placeAnchor()
@@ -151,6 +159,32 @@ function createHotRuntime() {
 			},
 		}
 	}
+	function scene(parent: Scope, attach: (scope: Scope) => void): void {
+		const enclosing = enclosingView(parent)
+		let initial = true
+		const handle = manage(
+			() => {
+				const scope = createScope(parent)
+				scopes.set(scope, mounting!)
+				try {
+					attach(scope)
+					// The parent owns the initial flush, including sibling refs and hooks.
+					if (!initial) parent._root._flushScene!(scope)
+					initial = false
+				} catch (error) {
+					fail(scope, error)
+				}
+				return {
+					dispose: () => {
+						dispose(scope)
+					},
+					flush: parent._root.flush,
+				}
+			},
+			{ ...enclosing?.options, ...parent._options },
+		)
+		parent._cleanups.add(handle.dispose)
+	}
 	function refreshViews(id: string): void {
 		for (const view of [...views]) {
 			if (!views.has(view) || !view.modules.has(id)) continue
@@ -161,7 +195,14 @@ function createHotRuntime() {
 			}
 		}
 	}
-	return { register, root: manage, refresh: refreshViews, track, onDispose }
+	return {
+		register,
+		scene,
+		root: manage,
+		refresh: refreshViews,
+		track,
+		onDispose,
+	}
 }
 
 const runtime = import.meta.env.DEV ? createHotRuntime() : undefined
@@ -191,4 +232,9 @@ export function hotRoot(
 	host?: Element,
 ): Handle {
 	return runtime ? runtime.root(factory, options, host) : factory(options, null)
+}
+
+/** Development-only refresh boundary for the children of a mounted scene host. */
+export function hotScene(parent: Scope, attach: (scope: Scope) => void): void {
+	runtime!.scene(parent, attach)
 }

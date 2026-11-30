@@ -44,7 +44,7 @@ The compiler preserves reactive JSX expressions, live component props, and sprea
 
 Component-only JSX modules use hot replacement. An edit reruns affected DOM and scene roots against their original stores, including separate hydrated and client-only Astro islands. Atom values, persistent family members, and timeline history survive. Old scopes release subscriptions, refs, listeners, and onCleanup callbacks exactly once; DOM-local values and family members disposed by component cleanup reset. A hot setup failure shows an error and retains the store for the next edit. Production builds contain no hot registration.
 
-Keep state definitions and store factories in separate modules from component-only views. State-definition edits, mixed runtime exports, re-exports, changed export boundaries, and top-level side effects fall back to full reloads. Type-only exports are allowed. This first implementation refreshes the whole affected root.
+Keep state definitions and store factories in separate modules from component-only views. State-definition edits, mixed runtime exports, re-exports, changed export boundaries, and top-level side effects fall back to full reloads. Type-only exports are allowed. A component-only edit inside a mounted scene rebuilds the children under the same host and preserves surrounding DOM and focus. Each sibling or nested scene that uses the module receives the edit. If the enclosing view also uses that module, it refreshes as a whole. A failed scene setup releases its partial resources, and the next corrected edit can recover under the retained host.
 
 Define persistent tokens in their own state module:
 

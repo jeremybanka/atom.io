@@ -15,7 +15,16 @@ export interface EcologyPageSource {
 	listen(listener: () => void): () => void
 }
 
-function signal() {
+interface Signal {
+	listen(listener: () => void): () => void
+	emit(): void
+}
+
+interface PageRegistry extends Signal {
+	pages: Set<EcologyPageSource>
+}
+
+function signal(): Signal {
 	const listeners = new Set<() => void>()
 	return {
 		listen(listener: () => void) {
@@ -30,13 +39,11 @@ function signal() {
 	}
 }
 
-const registries = new WeakMap<RootStore, ReturnType<typeof createRegistry>>()
-function createRegistry() {
+const registries = new WeakMap<RootStore, PageRegistry>()
+function createRegistry(): PageRegistry {
 	return { pages: new Set<EcologyPageSource>(), ...signal() }
 }
-export function ecologyPages(
-	store: RootStore,
-): ReturnType<typeof createRegistry> {
+export function ecologyPages(store: RootStore): PageRegistry {
 	let value = registries.get(store)
 	if (!value) registries.set(store, (value = createRegistry()))
 	return value

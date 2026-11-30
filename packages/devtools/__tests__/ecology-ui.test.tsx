@@ -11,6 +11,7 @@ import {
 import { createEcologyController } from "../src/ecology-controller.ts"
 import { Ecology, mountEcology } from "../src/ecology-entry.ts"
 import { createGraphContext } from "../src/ecology-graph.ts"
+import { ecologyPages, inspectEcologyPage } from "../src/ecology-page-source.ts"
 import { mountAtomIODevtools } from "../src/mount.ts"
 
 vi.mock(`motion`, async (actual) => {
@@ -2217,4 +2218,120 @@ it(`opens the retained source outcome after inspecting a scoped timeline event`,
 	expect(
 		f.host.querySelector(`[data-history="outcome"] button[aria-pressed="true"]`),
 	).not.toBeNull()
+})
+
+it(`switches between inspected roots and follows component reads into the editor`, async () => {
+	const f = setup()
+	const registry = ecologyPages(f.silo.store)
+	const shop = document.createElement(`main`),
+		second = document.createElement(`main`)
+	shop.id = `shop`
+	document.body.append(shop, second)
+	const root = inspectEcologyPage(shop, f.silo.store)
+	const other = inspectEcologyPage(second, f.silo.store)
+	const row = document.createElement(`article`)
+	shop.append(row)
+	const component = root.component(`Row`)
+	component.node(row)
+	const countAtom = f.silo.atom<number>({ key: `count`, default: 1 })
+	const totalSelector = f.silo.selector<number>({
+		key: `total`,
+		get: ({ get }) => get(countAtom) * 2,
+	})
+	f.silo.getState(totalSelector)
+	component.subscribe(f.silo.store, totalSelector.key)
+	root.subscribe(f.silo.store, totalSelector.key)
+	row.textContent = `Total`
+	Object.assign(row.style, { opacity: `1`, visibility: `visible` })
+	Object.assign(shop.style, { opacity: `1`, visibility: `visible` })
+	vi.spyOn(row, `getBoundingClientRect`).mockReturnValue(
+		new DOMRect(0, 0, 100, 50),
+	)
+	vi.spyOn(shop, `getBoundingClientRect`).mockReturnValue(
+		new DOMRect(0, 0, 200, 100),
+	)
+	vi.stubGlobal(`Option`, function (label: string, value: string) {
+		return Object.assign(document.createElement(`option`), {
+			textContent: label,
+			value,
+		})
+	})
+	const frames = new Map<number, FrameRequestCallback>()
+	let serial = 0
+	vi.spyOn(window, `requestAnimationFrame`).mockImplementation((callback) => {
+		frames.set(++serial, callback)
+		return serial
+	})
+	vi.spyOn(window, `cancelAnimationFrame`).mockImplementation((id) => {
+		frames.delete(id)
+	})
+	const paint = async () => {
+		await settle()
+		const pending = [...frames.values()]
+		frames.clear()
+		for (const callback of pending) callback(performance.now())
+	}
+	try {
+		dispose = mountEcology(f.host, { store: f.silo.store }).dispose
+		await settle()
+		const mode = f.host.querySelector<HTMLSelectElement>(
+			`select[aria-label="Ecology view"]`,
+		)!
+		const change = (select: HTMLSelectElement, value: string) => {
+			select.value = value
+			select.dispatchEvent(new Event(`change`, { bubbles: true }))
+		}
+		expect([...mode.options].map((option) => option.textContent)).toEqual([
+			`Graph`,
+			`Page · shop`,
+			`Page · 2`,
+		])
+		change(mode, `0`)
+		await paint()
+		const field = f.host.querySelector(`ecology-page`)!
+		const pick = field.querySelector(`select`)!
+		const output = field.querySelector(`output`)!
+		expect(output.textContent).toBe(`Select a component or a state`)
+		change(
+			pick,
+			[...pick.options].find((option) => option.textContent?.startsWith(`Row`))!
+				.value,
+		)
+		await paint()
+		expect(output.textContent).toBe(`Row · 1 direct read`)
+		const button = (key: string) =>
+			field.querySelector<HTMLButtonElement>(`button[data-key="${key}"]`)!
+		button(`total`).click()
+		await paint()
+		expect(button(`count`).textContent).toContain(`Depends on`)
+		button(`count`).click()
+		await paint()
+		expect(output.textContent).toBe(`Consumers of count`)
+		expect(
+			field.querySelectorAll(`path[data-relation="dependency"]`),
+		).toHaveLength(1)
+		field.querySelector<HTMLElement>(`[data-component]`)!.click()
+		await paint()
+		field.querySelector(`input`)!.dispatchEvent(new Event(`input`))
+		await paint()
+		expect(button(`count`)).toBeNull()
+		change(mode, `graph`)
+		await settle()
+		expect(f.host.querySelector(`ecology-page`)).toBeNull()
+		change(mode, `0`)
+		await paint()
+		root.dispose()
+		await paint()
+		expect(registry.pages.size).toBe(1)
+		expect(f.host.querySelector(`ecology-page select`)?.textContent).toBe(
+			`Pick a component`,
+		)
+		other.dispose()
+		await settle()
+		expect(f.host.querySelector(`ecology-page`)).toBeNull()
+	} finally {
+		dispose()
+		vi.unstubAllGlobals()
+		vi.restoreAllMocks()
+	}
 })

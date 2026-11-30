@@ -354,7 +354,7 @@ If a transaction throws, the state of the store is not changed. However, it is u
 
 Timelines allow you to track the history of a group of atoms. If these atoms are set, or set as a group by a selector or transaction, the timeline will record the changes. A timeline can be used to undo and redo changes.
 
-<Exhibit src="core/timeline/create-a-timeline.ts" />
+<Exhibit src="core/timeline/create-a-timeline.ts" codeOnly />
 
 For long-lived editors, add a timeline effect that collects old undo history.
 `onRecord` observes each complete logical update before it settles, while
@@ -363,7 +363,7 @@ without accidentally changing the timeline's stored event.
 `cullUndoSteps` safely removes the oldest complete checkpoints. Selector writes and
 transactions are never split.
 
-<Exhibit src="core/timeline/retain-bounded-history.ts" />
+<Exhibit src="core/timeline/retain-bounded-history.ts" codeOnly />
 
 Without an effect, undo history is unlimited. Effects can also call
 `cullUndoSteps` at arbitrary times, subscribe to application-owned policy signals,
@@ -374,20 +374,20 @@ factories create an independent effect lifecycle for every member.
 
 In this example, we create a timeline that tracks the history of a family of point atoms.
 
-<Exhibit src="core/timeline/subscribe-to-a-timeline.ts" />
+<Exhibit src="core/timeline/subscribe-to-a-timeline.ts" codeOnly />
 
 In this example, we subscribe to the timeline. The logged update is an `atom_update`:
 it includes `oldValue`, `newValue`, the family member `key`, a `timestamp`, and the
 family token for the state that changed.
 
-<Exhibit src="core/timeline/undo-and-redo-changes.ts" />
+<Exhibit src="core/timeline/undo-and-redo-changes.ts" codeOnly />
 
 In this example, we undo and redo changes to the timeline.
 
 Use `inspectTimeline` when you need to read the timeline cursor directly. It returns
 the current position as `at`, and the number of retained updates as `length`.
 
-<Exhibit src="core/timeline/inspect-a-timeline.ts" />
+<Exhibit src="core/timeline/inspect-a-timeline.ts" codeOnly />
 
 ### timeline families
 
@@ -396,7 +396,7 @@ each application key. Each `scopeFamily` extractor receives an atom-family membe
 canonical key and returns the timeline key that owns it. Return `undefined` to leave
 a member untracked.
 
-<Exhibit src="core/timeline/create-a-timeline-family.ts" />
+<Exhibit src="core/timeline/create-a-timeline-family.ts" codeOnly />
 
 `findTimeline` lazily creates and caches a member. Existing matching atoms attach
 without retroactively recording their creation, and later creations, updates,

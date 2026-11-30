@@ -1,5 +1,16 @@
 # @atom.io/template-spa-astro-ssr
 
+## 0.0.20
+
+### Patch Changes
+
+- bea203f: Explore the stockroom’s live inventory cards and their atom subscriptions in the floating atom.io debugger’s experimental Ecology Page view at `/ecology` during development. Switch between light and dark themes and trace a purchase order through per-product replenishment selectors and a conditional market-day reserve.
+- Updated dependencies [bea203f]
+- Updated dependencies [b4d56b0]
+  - @atom.io/spa@0.0.13
+  - atom.io@0.54.17
+  - resumability@0.0.3
+
 ## 0.0.19
 
 ### Patch Changes

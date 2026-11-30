@@ -1,5 +1,17 @@
 # create-atom.io
 
+## 0.1.82
+
+### Patch Changes
+
+- Updated dependencies [bea203f]
+  - @atom.io/template-spa-astro-ssr@0.0.20
+  - @atom.io/template-preact-realtime-vector-editor@0.1.17
+  - @atom.io/template-preact-svg-editor@0.1.18
+  - @atom.io/template-react-node-backend@0.0.115
+  - @atom.io/template-react-realtime-text-editor@0.0.29
+  - @atom.io/template-solid-lossless-numbers@0.0.67
+
 ## 0.1.81
 
 ### Patch Changes

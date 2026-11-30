@@ -1,6 +1,6 @@
 {
 	"name": "@atom.io/template-solid-lossless-numbers",
-	"version": "0.0.66",
+	"version": "0.0.67",
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/jeremybanka/atom.io.git",

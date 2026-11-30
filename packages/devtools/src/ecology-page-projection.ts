@@ -29,8 +29,54 @@ function stackLevel(
 	return undefined
 }
 
-// Repaint measured boxes and text into inert surfaces. Source markup, listeners,
-// form controls and custom elements never mount a second time.
+const projectedInputs = new Set([`range`, `number`, `checkbox`, `radio`])
+
+function projectInput(
+	input: HTMLInputElement,
+	style: CSSStyleDeclaration,
+): HTMLInputElement {
+	// Use the browser's native track, thumb and field painter. A fresh inert
+	// control inside a shadow root cannot join a source form or radio group.
+	const mirror = input.ownerDocument.createElement(`input`)
+	mirror.type = input.type
+	mirror.inert = true
+	mirror.setAttribute(`aria-hidden`, `true`)
+	// A range without a minimum uses its initial value as its step base.
+	if (input.type === `range`) mirror.defaultValue = input.defaultValue
+	mirror.min = input.min
+	mirror.max = input.max
+	mirror.step = input.step
+	mirror.disabled = input.matches(`:disabled`)
+	mirror.placeholder = input.placeholder
+	Object.assign(mirror.style, {
+		display: `block`,
+		boxSizing: `border-box`,
+		margin: `0`,
+		width: `100%`,
+		height: `100%`,
+		pointerEvents: `none`,
+	})
+	for (const property of [
+		`accent-color`,
+		`color-scheme`,
+		`direction`,
+		`writing-mode`,
+		`font-family`,
+		`font-size`,
+		`font-weight`,
+		`text-align`,
+		`color`,
+		`padding`,
+		`background-color`,
+		`border`,
+		`border-radius`,
+	]) {
+		mirror.style.setProperty(property, style.getPropertyValue(property))
+	}
+	return mirror
+}
+
+// Repaint measured content without attaching source markup, handlers or form ownership.
 export function projectPage(
 	page: EcologyPageSource,
 	stage: HTMLElement,
@@ -39,6 +85,7 @@ export function projectPage(
 	height: number
 	layers: number
 	truncated: boolean
+	syncControls(): void
 	anchors: Map<PageComponent, { mark: HTMLElement; area: number }>
 } {
 	const document = stage.ownerDocument
@@ -50,6 +97,17 @@ export function projectPage(
 	const base: Layer = { z: 0, marks: [], children: [] }
 	const anchors = new Map<PageComponent, { mark: HTMLElement; area: number }>()
 	const range = source.ownerDocument.createRange()
+	const controls = new Map<HTMLInputElement, HTMLInputElement>()
+	function syncControls() {
+		for (const [input, mirror] of controls) {
+			if (mirror.type === `range` || mirror.type === `number`) {
+				mirror.value = input.value
+			} else {
+				mirror.checked = input.checked
+				mirror.indeterminate = input.indeterminate
+			}
+		}
+	}
 	let budget = 4000
 	const mark = (
 		rect: DOMRect,
@@ -94,10 +152,19 @@ export function projectPage(
 		const rect = element.getBoundingClientRect()
 		if (style.visibility === `visible` && rect.width && rect.height) {
 			const box = mark(rect, layer, owner)
-			box.style.backgroundColor = style.backgroundColor
-			box.style.border = style.border
-			box.style.borderRadius = style.borderRadius
 			box.style.opacity = String(Number(style.opacity) * 0.82)
+			if (
+				element instanceof win.HTMLInputElement &&
+				projectedInputs.has(element.type)
+			) {
+				const mirror = projectInput(element, style)
+				box.attachShadow({ mode: `open` }).append(mirror)
+				controls.set(element, mirror)
+			} else {
+				box.style.backgroundColor = style.backgroundColor
+				box.style.border = style.border
+				box.style.borderRadius = style.borderRadius
+			}
 			if (
 				element instanceof win.HTMLImageElement &&
 				element.complete &&
@@ -177,5 +244,12 @@ export function projectPage(
 	}
 	flatten(base)
 	stage.replaceChildren(surface)
-	return { width, height, anchors, layers: count, truncated: budget <= 0 }
+	return {
+		width,
+		height,
+		anchors,
+		layers: count,
+		truncated: budget <= 0,
+		syncControls,
+	}
 }

@@ -4,4 +4,4 @@
 "atom.io": patch
 ---
 
-Add an experimental Ecology Page view for local SPA development roots. Pass inspectEcologyPage from @atom.io/devtools/ecology as the inspectPage option to render or hydrate to explore the page's visual layers and trace live component subscriptions.
+Add an experimental Ecology Page view for local SPA development roots. Pass inspectEcologyPage from @atom.io/devtools/ecology as the inspectPage option to render or hydrate to explore the page's visual layers and trace live component subscriptions. Range sliders, number fields, checkboxes, and radio buttons display their current state in the projection.

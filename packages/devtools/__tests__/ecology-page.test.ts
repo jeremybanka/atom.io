@@ -135,6 +135,55 @@ it(`projects visible owned content in nested paint order and copies loaded image
 	expect(projection.truncated).toBe(false)
 })
 
+it(`paints native controls on their component's plane and syncs their live properties`, () => {
+	const { host, root, page, stage } = fixture()
+	const owner = root.component(`Stock`)
+	host.innerHTML = `<input type="range" min="4" max="24" step="2"><input type="number"><input type="checkbox"><input type="radio"><input type="password">`
+	const inputs = [...host.querySelectorAll(`input`)]
+	for (const input of inputs) {
+		owner.node(input)
+		Object.assign(input.style, {
+			opacity: `1`,
+			visibility: `visible`,
+			accentColor: `red`,
+		})
+	}
+	Object.assign(host.style, { opacity: `1`, visibility: `visible` })
+	vi.spyOn(Element.prototype, `getBoundingClientRect`).mockReturnValue(
+		new DOMRect(0, 0, 100, 25),
+	)
+	const projection = projectPage(page, stage)
+	const mirrors = [...stage.querySelectorAll(`[data-component]`)].flatMap(
+		(mark) => {
+			const input = mark.shadowRoot?.querySelector(`input`)
+			return input ? [input] : []
+		},
+	)
+	expect(mirrors.map((input) => input.type)).toEqual([
+		`range`,
+		`number`,
+		`checkbox`,
+		`radio`,
+	])
+	expect(
+		mirrors.every((input) => input.inert && !input.name && !input.form),
+	).toBe(true)
+	expect([mirrors[0].min, mirrors[0].max, mirrors[0].step]).toEqual([
+		`4`,
+		`24`,
+		`2`,
+	])
+	inputs[0].value = `16`
+	inputs[1].value = `24`
+	inputs[2].indeterminate = true
+	inputs[3].checked = true
+	projection.syncControls()
+	expect(mirrors[0].value).toBe(`16`)
+	expect(mirrors[1].value).toBe(`24`)
+	expect(mirrors[2].indeterminate).toBe(true)
+	expect(mirrors[3].checked).toBe(true)
+})
+
 it(`caps long text captures and records truncation`, () => {
 	const { host, page, root, stage } = fixture()
 	host.style.visibility = `visible`

@@ -98,6 +98,29 @@ try {
 	await clickWord(`Stoneware`)
 	await name(`giftQuantity`).waitFor()
 	assert.equal(await name(`linen`).count(), 0)
+	// Property-only edits do not trigger a MutationObserver.
+	await page
+		.locator(`#shop article`)
+		.first()
+		.evaluate((row) => {
+			const range = document.createElement(`input`)
+			range.type = `range`
+			row.append(range)
+		})
+	const sourceRange = page.locator(`#shop input[type=range]`)
+	const projectedRange = inspector.locator(`[data-plane] input[type=range]`)
+	await projectedRange.waitFor()
+	assert.equal(await inspector.getByRole(`slider`).count(), 1)
+	await sourceRange.fill(`72`)
+	await page.waitForFunction(() =>
+		[...document.querySelectorAll(`[data-plane] > span`)].some(
+			(mark) => mark.shadowRoot?.querySelector(`input`)?.value === `72`,
+		),
+	)
+	await page.locator(`#shop input[type=range]`).evaluate((input) => {
+		input.remove()
+	})
+	await projectedRange.waitFor({ state: `detached` })
 	// A deep z-index stays inside its ancestor's stacking context.
 	await page
 		.locator(`#shop article b`)

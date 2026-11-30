@@ -78,6 +78,7 @@ export function EcologyPage(props: {
 				picker.replaceChildren(...options)
 				if (picked && !projection.anchors.has(picked)) picked = undefined
 			}
+			projection.syncControls()
 			const { width, height, layers, anchors } = projection
 			const spacing = Number(slider.value) / 100
 			const scale = Math.min(
@@ -253,6 +254,9 @@ export function EcologyPage(props: {
 		resize.observe(page.host)
 		resize.observe(stage)
 		page.host.addEventListener(`load`, refresh, true)
+		page.host.addEventListener(`input`, schedule, true)
+		page.host.addEventListener(`change`, schedule, true)
+		doc.addEventListener(`reset`, schedule, true)
 		const scroll = (event: Event) => {
 			if (event.target === rail) schedule()
 			else if (
@@ -277,6 +281,9 @@ export function EcologyPage(props: {
 			scheme.removeEventListener(`change`, refresh)
 			resize.disconnect()
 			page.host.removeEventListener(`load`, refresh, true)
+			page.host.removeEventListener(`input`, schedule, true)
+			page.host.removeEventListener(`change`, schedule, true)
+			doc.removeEventListener(`reset`, schedule, true)
 			win.removeEventListener(`scroll`, scroll, true)
 			root.removeEventListener(`click`, click)
 			slider.removeEventListener(`input`, schedule)

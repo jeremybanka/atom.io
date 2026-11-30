@@ -49,7 +49,7 @@ export function EcologyToolbar(props: {
 				</svg>
 			</button>
 			{props.pages.length ? (
-				<div role="group" aria-label="Ecology view">
+				<ecology-modes role="group" aria-label="Ecology view">
 					<button
 						type="button"
 						aria-pressed={props.page === null}
@@ -73,7 +73,7 @@ export function EcologyToolbar(props: {
 								: `Page · ${source.host.id || index + 1}`}
 						</button>
 					))}
-				</div>
+				</ecology-modes>
 			) : null}
 			<ecology-actions role="group" aria-label="Ecology actions">
 				{[

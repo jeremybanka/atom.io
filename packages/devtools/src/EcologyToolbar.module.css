@@ -7,20 +7,20 @@ ecology-toolbar.class {
 		background: var(--window-content-fill);
 		border-bottom: 1px solid var(--line);
 	}
-	> div[role="group"] {
+	> ecology-modes {
 		display: flex;
 		align-items: stretch;
 		height: 32px;
 		max-width: 55%;
 		overflow-x: auto;
 	}
-	> div button {
+	> ecology-modes > button {
 		height: 100%;
 		white-space: nowrap;
 		padding-inline: 7px;
 		border: 1px solid var(--line);
 	}
-	> div button[aria-pressed="true"] {
+	> ecology-modes > button[aria-pressed="true"] {
 		color: var(--accent);
 		box-shadow: inset 0 -2px var(--accent);
 	}

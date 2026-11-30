@@ -150,15 +150,14 @@ export function trackRemoteEcology(
 			const node = graph.nodes.get(key)
 			if (!node) continue
 			const value = ecologyValue(store, key)
-			const observerCount = definition(key)?.subject.subscribers.size
-			if (
-				observerCount === undefined ||
-				(observerCount === node.observerCount && same(value, node.value))
-			)
+			const state = definition(key)
+			if (!state) continue
+			const { observerCount } = state.subject
+			if (observerCount === node.observerCount && same(value, node.value))
 				continue
 			const updated: EcologyNode = {
 				...node,
-				observerCount,
+				...(observerCount !== undefined && { observerCount }),
 				value,
 				dependencies:
 					node.kind === `atom`

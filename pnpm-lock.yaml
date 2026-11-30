@@ -650,6 +650,9 @@ importers:
       '@vitest/coverage-v8':
         specifier: 5.1.2
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
+      atom-io-legacy:
+        specifier: npm:atom.io@0.54.14
+        version: atom.io@0.54.14(happy-dom@21.0.4)
       atom.io:
         specifier: workspace:*
         version: link:../atom.io

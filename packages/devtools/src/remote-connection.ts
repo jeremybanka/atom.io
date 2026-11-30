@@ -183,7 +183,12 @@ export function connectRemoteStore(transport: DevtoolsPanelTransport): {
 		observed: projection.observed,
 		observe(key, observed) {
 			if (closed && !observed) return
-			command({ type: `observe`, key, observed })
+			try {
+				command({ type: `observe`, key, observed })
+			} catch (error) {
+				connectionLost()
+				if (observed) throw error
+			}
 		},
 		canGenerate: () => control && mode === `store`,
 		error: errorAtom,

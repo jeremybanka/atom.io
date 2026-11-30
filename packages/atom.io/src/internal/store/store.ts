@@ -211,53 +211,53 @@ export class Store implements Lineage {
 			...store?.config,
 			...config,
 		}
-		if (store !== null) {
-			this.operation = { ...store?.operation }
-			if (isRootStore(store)) {
-				this.transactionMeta = { phase: `idle` }
-			}
+		if (store !== null) installStoreDefinitions(this as RootStore, store)
+	}
+}
 
-			for (const [, family] of store.families) {
-				if (
-					family.internalRoles?.includes(`mutable`) ||
-					family.internalRoles?.includes(`join`)
-				) {
-					continue
-				}
-				family.install(this as RootStore)
-			}
-			const mutableHelpers = new Set<string>()
-			for (const [, atom] of store.atoms) {
-				if (mutableHelpers.has(atom.key)) {
-					continue
-				}
-				atom.install(this as RootStore)
-				if (atom.type === `mutable_atom`) {
-					const originalJsonToken = getJsonTokenFromStore(store, atom)
-					const originalUpdateToken = getUpdateToken(atom)
-					mutableHelpers.add(originalJsonToken.key)
-					mutableHelpers.add(originalUpdateToken.key)
-				}
-			}
-			for (const [, selector] of store.readonlySelectors) {
-				selector.install(this as RootStore)
-			}
-			for (const [, selector] of store.writableSelectors) {
-				if (mutableHelpers.has(selector.key)) {
-					continue
-				}
-				selector.install(this as RootStore)
-			}
-			for (const [, tx] of store.transactions) {
-				tx.install(this as RootStore)
-			}
-			for (const [, timelineFamily] of store.timelineFamilies) {
-				timelineFamily.install(this as RootStore)
-			}
-			for (const [, timeline] of store.timelines) {
-				timeline.install(this as RootStore)
-			}
+/** Install independent definitions and bind their effects and subjects to the destination. */
+export function installStoreDefinitions(target: RootStore, store: Store): void {
+	target.operation = { ...store.operation }
+	if (isRootStore(store)) target.transactionMeta = { phase: `idle` }
+	for (const [, family] of store.families) {
+		if (
+			family.internalRoles?.includes(`mutable`) ||
+			family.internalRoles?.includes(`join`)
+		) {
+			continue
 		}
+		family.install(target)
+	}
+	const mutableHelpers = new Set<string>()
+	for (const [, atom] of store.atoms) {
+		if (mutableHelpers.has(atom.key)) {
+			continue
+		}
+		atom.install(target)
+		if (atom.type === `mutable_atom`) {
+			const originalJsonToken = getJsonTokenFromStore(store, atom)
+			const originalUpdateToken = getUpdateToken(atom)
+			mutableHelpers.add(originalJsonToken.key)
+			mutableHelpers.add(originalUpdateToken.key)
+		}
+	}
+	for (const [, selector] of store.readonlySelectors) {
+		selector.install(target)
+	}
+	for (const [, selector] of store.writableSelectors) {
+		if (mutableHelpers.has(selector.key)) {
+			continue
+		}
+		selector.install(target)
+	}
+	for (const [, tx] of store.transactions) {
+		tx.install(target)
+	}
+	for (const [, timelineFamily] of store.timelineFamilies) {
+		timelineFamily.install(target)
+	}
+	for (const [, timeline] of store.timelines) {
+		timeline.install(target)
 	}
 }
 

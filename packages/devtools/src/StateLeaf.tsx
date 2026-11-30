@@ -33,8 +33,8 @@ export function StateLeaf(props: {
 	const canOperate = worker?.canControl() !== false
 	const projection = worker?.cache(token.key)
 	const watch =
-		!props.cachedOnly &&
 		projection &&
+		(!props.cachedOnly || !worker!.canObserve()) &&
 		worker!.canGenerate() &&
 		token.type.includes(`selector`)
 			? worker!.watchSelector(token.key)

@@ -165,6 +165,10 @@ export class StateSubject<T> extends Subject<T> {
 		this.key = key
 	}
 
+	public get observerCount(): number {
+		return this.subscribers.size
+	}
+
 	protected override subscribersChanged(): void {
 		recordStoreChange(this.store, `observers`, this.key)
 	}
@@ -198,8 +202,16 @@ export function recordStoreChange(
 	key: string,
 ): void {
 	const observation = store.observation
-	if (observation && !isReservedIntrospectionKey(key))
-		getBatch(store, observation)[kind].add(key)
+	if (!observation || isReservedIntrospectionKey(key)) return
+	const batch = getBatch(store, observation)
+	if (kind === `observers` && !batch.observers) {
+		// An older runtime owns this flush and cannot deliver observer keys.
+		// Share its listener set and coalesce these keys in a separate microtask.
+		batch.observers = getBatch(store, {
+			listeners: observation.listeners,
+		}).observers
+	}
+	batch[kind].add(key)
 }
 
 export function recordTransactionRegistration(store: Store, key: string): void {

@@ -27,7 +27,7 @@ export type EcologyValueType =
 export interface EcologyNode {
 	readonly key: string
 	readonly kind: `atom` | `selector`
-	/** Active subscriptions on this state. Absent in older captures. */
+	/** Active subscriptions on this state. Available when the defining core reports subscription changes. */
 	readonly observerCount?: number
 	readonly type: ReadableToken<unknown>[`type`]
 	readonly family: { readonly key: string; readonly subKey: string } | null
@@ -273,7 +273,9 @@ export function describeEcologyNode(
 	const value = ecologyValue(store, state.key)
 	return {
 		key: state.key,
-		observerCount: state.subject.subscribers.size,
+		...(state.subject.observerCount !== undefined && {
+			observerCount: state.subject.observerCount,
+		}),
 		kind,
 		type: state.type,
 		family: state.family

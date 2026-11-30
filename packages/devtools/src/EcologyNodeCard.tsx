@@ -97,7 +97,7 @@ export function EcologyNodeCard(props: {
 		props.observerRevision
 		return worker
 			? worker.observerCount(source.key)
-			: peekStateDefinition(store, source.key)?.subject.subscribers.size
+			: peekStateDefinition(store, source.key)?.subject.observerCount
 	}
 	const observerLabel = () =>
 		`${observerCount()} observer${observerCount() === 1 ? `` : `s`}`

@@ -7,6 +7,7 @@ import { type Browser, chromium } from "playwright"
 import { build, createServer } from "vite"
 
 import spa from "../src/vite.ts"
+import { probeNativeHmr } from "./native-hmr-probes.ts"
 
 const packageRoot = resolve(import.meta.dirname, `..`)
 const directory = await mkdtemp(resolve(packageRoot, `__tests__/.hmr-browser-`))
@@ -187,6 +188,8 @@ try {
 	})
 	const disposed = await page.evaluate(() => window.hmrTest.stats())
 	assert.deepEqual(disposed.subscribers, disposed.persistentSubscribers)
+	await probeNativeHmr(page, directory, edit, `three`)
+	await probeNativeHmr(page, directory, edit, `konva`)
 	assert.deepEqual(errors, [])
 	await server.close()
 	server = undefined

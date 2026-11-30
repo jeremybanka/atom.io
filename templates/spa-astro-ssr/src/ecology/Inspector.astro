@@ -1,0 +1,54 @@
+---
+import Page from "../layouts/Page.astro"
+---
+<Page title="Ecology">
+	<h1>Inventory ecology</h1>
+	<p>
+		Choose Page in the view menu, then select a stock card to trace its atoms.
+	</p>
+	<div id="inspector"></div>
+	<h2>Live inventory</h2>
+	<div id="inventory"></div>
+</Page>
+
+<script>
+import "@atom.io/devtools/css"
+import { inspectEcologyPage, mountEcology } from "@atom.io/devtools/ecology"
+import { render } from "@atom.io/spa"
+import { jsx } from "@atom.io/spa/jsx-runtime"
+import { IMPLICIT } from "atom.io/internal"
+import Inventory from "../Inventory.tsx"
+
+document.addEventListener("astro:page-load", () => {
+	const inventory = document.getElementById("inventory")
+	const inspector = document.getElementById("inspector")
+	if (!inventory || !inspector) return
+	const store = IMPLICIT.STORE
+	const root = render(() => jsx(Inventory, { id: "ecology" }), inventory, {
+		store,
+		inspectPage: inspectEcologyPage,
+	})
+	const explorer = mountEcology(inspector, { store })
+	document.addEventListener(
+		"astro:before-swap",
+		() => {
+			explorer.dispose()
+			root.dispose()
+		},
+		{ once: true },
+	)
+})
+</script>
+
+<style>
+#inspector {
+	height: clamp(420px, 58vh, 640px);
+}
+#inventory {
+	max-width: 760px;
+	margin-bottom: 2rem;
+}
+#inventory :global(.product) {
+	isolation: isolate;
+}
+</style>

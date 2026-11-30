@@ -92,13 +92,13 @@ h3 {
 	background: #e6eee1;
 	color: #3d643c;
 }
-label {
+.product label {
 	display: block;
 	font-size: 0.78rem;
 	font-weight: 650;
 	margin-bottom: 7px;
 }
-input[type="number"] {
+.product input[type="number"] {
 	width: 100%;
 	padding: 12px;
 	font: inherit;
@@ -107,7 +107,7 @@ input[type="number"] {
 	border-radius: 7px;
 	background: #fff;
 }
-input[type="number"]:focus {
+.product input[type="number"]:focus {
 	outline: 2px solid #6d9870;
 	outline-offset: 2px;
 }
@@ -123,7 +123,7 @@ input[type="number"]:focus {
 	align-items: center;
 	gap: 12px;
 }
-button {
+.product button {
 	border: 0;
 	border-radius: 7px;
 	padding: 9px 12px;
@@ -133,10 +133,10 @@ button {
 	font: inherit;
 	font-size: 0.82rem;
 }
-button:hover {
+.product button:hover {
 	background: #123c27;
 }
-output {
+.product output {
 	color: #788878;
 	font-size: 0.65rem;
 	overflow-wrap: anywhere;
@@ -169,11 +169,11 @@ output {
 	font-size: 0.72rem;
 	color: #65776b;
 }
-button:disabled {
+.product button:disabled {
 	opacity: 0.5;
 	cursor: wait;
 }
-button.secondary {
+.product button.secondary {
 	background: #e6eee1;
 	color: #22573c;
 }

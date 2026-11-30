@@ -1510,6 +1510,9 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
+      '@atom.io/devtools':
+        specifier: workspace:*
+        version: link:../../packages/devtools
       '@types/node':
         specifier: 26.6.11
         version: 26.6.11

@@ -443,6 +443,25 @@ try {
 		assert.equal(await recached.text(), freshHtml)
 	}
 
+	const ecology = page.getByRole(`link`, { name: `Ecology`, exact: true })
+	if (development) {
+		await ecology.click()
+		await page.getByLabel(`Ecology view`).selectOption({ label: `Page` })
+		const projection = page.locator(`ecology-page`)
+		await page.locator(`#inventory input`).first().fill(`42`)
+		await projection.getByText(`42`, { exact: true }).waitFor()
+		await projection.getByText(`House`, { exact: true }).click()
+		await projection.getByRole(`button`, { name: /product\(1\)/ }).click()
+		await projection.getByText(`Consumers of product(1)`).waitFor()
+		assert.ok((await projection.locator(`svg path`).count()) > 0)
+		await page.getByRole(`link`, { name: `Stockroom`, exact: true }).click()
+		await page.waitForSelector(`astro-island[client="load"]:not([ssr])`)
+		assert.equal(await cards.first().locator(`input`).inputValue(), `42`)
+	} else {
+		assert.equal(await ecology.count(), 0)
+		assert.equal((await fetch(origin + `/ecology`)).status, 404)
+	}
+
 	assert.deepEqual(errors, [])
 	const executable = await Promise.all(scripts)
 	assert.ok(executable.length > 0)

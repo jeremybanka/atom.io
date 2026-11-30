@@ -49,23 +49,31 @@ export function EcologyToolbar(props: {
 				</svg>
 			</button>
 			{props.pages.length ? (
-				<select
-					aria-label="Ecology view"
-					title="Graph or experimental Page view"
-					value={props.page ? String(props.pages.indexOf(props.page)) : `graph`}
-					onChange={(event) => {
-						props.onPage(props.pages[Number(event.currentTarget.value)] ?? null)
-					}}
-				>
-					<option value="graph">Graph</option>
+				<div role="group" aria-label="Ecology view">
+					<button
+						type="button"
+						aria-pressed={props.page === null}
+						onClick={() => {
+							props.onPage(null)
+						}}
+					>
+						Graph
+					</button>
 					{props.pages.map((source, index) => (
-						<option key={index} value={String(index)}>
+						<button
+							key={source.id}
+							type="button"
+							aria-pressed={props.page === source}
+							onClick={() => {
+								props.onPage(source)
+							}}
+						>
 							{props.pages.length === 1
 								? `Page`
 								: `Page · ${source.host.id || index + 1}`}
-						</option>
+						</button>
 					))}
-				</select>
+				</div>
 			) : null}
 			<ecology-actions role="group" aria-label="Ecology actions">
 				{[

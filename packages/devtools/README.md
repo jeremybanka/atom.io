@@ -358,7 +358,7 @@ export function attachEcology(host: HTMLElement, store: RootStore): () => void {
 
 ```
 
-The experimental Page view inspects local DOM roots rendered or hydrated with SPA's development build. Pass the inspection callback when mounting the application. Open Ecology on the same store and choose Page in the view picker.
+The experimental Page view inspects local DOM roots rendered or hydrated with SPA's development build. Pass the inspection callback when mounting the application. Open Ecology on the same store and click Page in the toolbar. When multiple roots are registered, each has its own button.
 
 ```ts
 import { inspectEcologyPage } from "@atom.io/devtools/ecology"
@@ -454,7 +454,7 @@ Sizes are exact minified and level-9 gzip JavaScript byte counts. Declarations, 
 
 | Recipe                        | Entry                         | Minified JS |   Gzip JS |
 | ----------------------------- | ----------------------------- | ----------: | --------: |
-| Interactive app with debugger | `tonnage-recipes/debugger.ts` | 1,063,545 B | 319,534 B |
+| Interactive app with debugger | `tonnage-recipes/debugger.ts` | 1,063,748 B | 319,562 B |
 
 Report maintained with [tonnage](https://github.com/jeremybanka/tonnage).
 

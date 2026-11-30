@@ -44,7 +44,7 @@ try {
 	await page.goto(url)
 	await page.addStyleTag({ path: resolve(fixture, `shop.css`) })
 	await page.addScriptTag({ content: bundle.outputFiles[0].text })
-	await page.getByRole(`combobox`, { name: `Ecology view` }).selectOption(`0`)
+	await page.getByRole(`button`, { name: `Page`, exact: true }).click()
 	const inspector = page.locator(`ecology-page`)
 	const states = inspector.locator(`[data-states] button`)
 	const clickWord = async (word: string) => {
@@ -120,7 +120,7 @@ try {
 	})
 	await inspector.waitFor({ state: `detached` })
 	assert.equal(
-		await page.getByRole(`combobox`, { name: `Ecology view` }).count(),
+		await page.getByRole(`group`, { name: `Ecology view` }).count(),
 		0,
 	)
 	assert.deepEqual(errors, [])

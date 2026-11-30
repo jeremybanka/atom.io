@@ -11,6 +11,13 @@ interface Props {
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width" />
 		<title>{Astro.props.title} · Stockroom</title>
+		<script is:inline>
+		try {
+	const theme = localStorage.getItem("stockroom-theme")
+	if (theme === "dark" || theme === "light")
+		document.documentElement.dataset.theme = theme
+} catch {}
+		</script>
 		<ClientRouter />
 	</head>
 	<body>
@@ -18,8 +25,47 @@ interface Props {
 			<a href="/" class="brand">Stockroom</a>
 			{import.meta.env.DEV && <a href="/ecology">Ecology</a>}
 			<a href="/about">How it works</a>
+			<button type="button" class="theme-choice" aria-pressed="false">
+				Dark mode
+			</button>
 		</nav>
 		<main><slot /></main>
 		<footer class="page-footer">Astro + atom.io + SPA + resumability</footer>
 	</body>
 </html>
+
+<script>
+const systemTheme = matchMedia("(prefers-color-scheme: dark)")
+function syncTheme() {
+	const theme = document.documentElement.dataset.theme
+	document
+		.querySelector(".theme-choice")
+		?.setAttribute(
+			"aria-pressed",
+			String(theme ? theme === "dark" : systemTheme.matches),
+		)
+}
+document.addEventListener("click", (event) => {
+	if (
+		!(event.target instanceof Element) ||
+		!event.target.closest(".theme-choice")
+	)
+		return
+	const theme =
+		document.querySelector(".theme-choice")?.getAttribute("aria-pressed") ===
+		"true"
+			? "light"
+			: "dark"
+	document.documentElement.dataset.theme = theme
+	try {
+		localStorage.setItem("stockroom-theme", theme)
+	} catch {}
+	syncTheme()
+})
+document.addEventListener("astro:before-swap", (event) => {
+	const theme = document.documentElement.dataset.theme
+	if (theme) event.newDocument.documentElement.dataset.theme = theme
+})
+document.addEventListener("astro:page-load", syncTheme)
+systemTheme.addEventListener("change", syncTheme)
+</script>

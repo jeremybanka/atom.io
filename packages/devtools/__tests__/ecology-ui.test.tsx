@@ -2274,19 +2274,21 @@ it(`switches between inspected roots and follows component reads into the editor
 	try {
 		dispose = mountEcology(f.host, { store: f.silo.store }).dispose
 		await settle()
-		const mode = f.host.querySelector<HTMLSelectElement>(
-			`select[aria-label="Ecology view"]`,
-		)!
+		const [graphMode, pageMode, otherPage] =
+			f.host.querySelectorAll<HTMLButtonElement>(
+				`[aria-label="Ecology view"] button`,
+			)
 		const change = (select: HTMLSelectElement, value: string) => {
 			select.value = value
 			select.dispatchEvent(new Event(`change`, { bubbles: true }))
 		}
-		expect([...mode.options].map((option) => option.textContent)).toEqual([
-			`Graph`,
-			`Page · shop`,
-			`Page · 2`,
-		])
-		change(mode, `0`)
+		expect(
+			[graphMode, pageMode, otherPage].map((mode) => mode.textContent),
+		).toEqual([`Graph`, `Page · shop`, `Page · 2`])
+		otherPage.click()
+		await paint()
+		expect(otherPage.getAttribute(`aria-pressed`)).toBe(`true`)
+		pageMode.click()
 		await paint()
 		const field = f.host.querySelector(`ecology-page`)!
 		const pick = field.querySelector(`select`)!
@@ -2315,10 +2317,10 @@ it(`switches between inspected roots and follows component reads into the editor
 		field.querySelector(`input`)!.dispatchEvent(new Event(`input`))
 		await paint()
 		expect(button(`count`)).toBeNull()
-		change(mode, `graph`)
+		graphMode.click()
 		await settle()
 		expect(f.host.querySelector(`ecology-page`)).toBeNull()
-		change(mode, `0`)
+		pageMode.click()
 		await paint()
 		root.dispose()
 		await paint()

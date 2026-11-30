@@ -236,6 +236,19 @@ export function EcologyPage(props: {
 			characterData: true,
 			attributes: true,
 		})
+		// Ancestor themes and system color changes can repaint every measured mark.
+		for (
+			let parent = page.host.parentElement;
+			parent;
+			parent = parent.parentElement
+		) {
+			mutations.observe(parent, {
+				attributes: true,
+				attributeFilter: [`class`, `style`, `data-theme`],
+			})
+		}
+		const scheme = win.matchMedia(`(prefers-color-scheme: dark)`)
+		scheme.addEventListener(`change`, refresh)
 		const resize = new win.ResizeObserver(refresh)
 		resize.observe(page.host)
 		resize.observe(stage)
@@ -261,6 +274,7 @@ export function EcologyPage(props: {
 		onCleanup(() => {
 			stop()
 			mutations.disconnect()
+			scheme.removeEventListener(`change`, refresh)
 			resize.disconnect()
 			page.host.removeEventListener(`load`, refresh, true)
 			win.removeEventListener(`scroll`, scroll, true)

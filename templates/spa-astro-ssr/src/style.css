@@ -1,12 +1,21 @@
 :root {
+	color-scheme: light dark;
 	font-family: system-ui, sans-serif;
-	color: #20392f;
-	background: #f5f4ee;
+	color: light-dark(#20392f, #e1e9de);
+	background: light-dark(#f5f4ee, #151c18);
 	font-synthesis: none;
 	line-height: 1.55;
 }
 * {
 	box-sizing: border-box;
+}
+html[data-theme="dark"] {
+	color-scheme: dark;
+	--atom-io-color-scheme: dark;
+}
+html[data-theme="light"] {
+	color-scheme: light;
+	--atom-io-color-scheme: light;
 }
 body {
 	margin: 0;
@@ -20,10 +29,10 @@ nav {
 	justify-content: space-between;
 	align-items: center;
 	padding-block: 25px;
-	border-bottom: 1px solid #d5ddd4;
+	border-bottom: 1px solid light-dark(#d5ddd4, #39483f);
 }
 a {
-	color: #256745;
+	color: light-dark(#256745, #a3d6b4);
 	text-underline-offset: 4px;
 }
 .brand {
@@ -35,7 +44,7 @@ a {
 	padding: 44px 0 24px;
 }
 .eyebrow {
-	color: #52765d;
+	color: light-dark(#52765d, #b0c7af);
 	text-transform: uppercase;
 	letter-spacing: 0.13em;
 	font-size: 0.78rem;
@@ -48,7 +57,7 @@ h1 {
 	margin: 16px 0;
 }
 .intro > p:not(.eyebrow) {
-	color: #56645d;
+	color: light-dark(#56645d, #bfcec3);
 	font-size: 1.1rem;
 }
 .workspace {
@@ -60,7 +69,7 @@ h2 {
 h2 small {
 	font-size: 0.78rem;
 	font-weight: 450;
-	color: #65776b;
+	color: light-dark(#65776b, #aec1b3);
 	margin-left: 12px;
 }
 .product-grid {
@@ -69,8 +78,8 @@ h2 small {
 	gap: 20px;
 }
 .product {
-	background: #fffef9;
-	border: 1px solid #d7ded3;
+	background: light-dark(#fffef9, #212c25);
+	border: 1px solid light-dark(#d7ded3, #425247);
 	border-radius: 16px;
 	padding: 24px;
 	box-shadow: 0 3px 12px #20392f06;
@@ -89,8 +98,8 @@ h3 {
 	font-size: 0.74rem;
 	padding: 3px 10px;
 	border-radius: 12px;
-	background: #e6eee1;
-	color: #3d643c;
+	background: light-dark(#e6eee1, #34483a);
+	color: light-dark(#3d643c, #c1dfb8);
 }
 .product label {
 	display: block;
@@ -103,18 +112,18 @@ h3 {
 	padding: 12px;
 	font: inherit;
 	color: inherit;
-	border: 1px solid #bdcbbb;
+	border: 1px solid light-dark(#bdcbbb, #637969);
 	border-radius: 7px;
-	background: #fff;
+	background: light-dark(#fff, #18221c);
 }
 .product input[type="number"]:focus {
-	outline: 2px solid #6d9870;
+	outline: 2px solid light-dark(#6d9870, #a2c8a2);
 	outline-offset: 2px;
 }
 .preview {
 	min-height: 24px;
 	overflow-wrap: anywhere;
-	color: #657569;
+	color: light-dark(#657569, #b0c1b1);
 	font-size: 0.85rem;
 }
 .product footer {
@@ -127,25 +136,25 @@ h3 {
 	border: 0;
 	border-radius: 7px;
 	padding: 9px 12px;
-	background: #22573c;
-	color: #fff;
+	background: light-dark(#22573c, #b3d6b7);
+	color: light-dark(#fff, #18221c);
 	cursor: pointer;
 	font: inherit;
 	font-size: 0.82rem;
 }
 .product button:hover {
-	background: #123c27;
+	background: light-dark(#123c27, #c9e6cd);
 }
 .product output {
-	color: #788878;
+	color: light-dark(#788878, #aebfaf);
 	font-size: 0.65rem;
 	overflow-wrap: anywhere;
 }
 .page-footer {
-	color: #6b7e6f;
+	color: light-dark(#6b7e6f, #b0bfb0);
 	font-size: 0.78rem;
 	padding-block: 24px;
-	border-top: 1px solid #d5ddd4;
+	border-top: 1px solid light-dark(#d5ddd4, #39483f);
 }
 .back {
 	display: inline-block;
@@ -167,13 +176,44 @@ h3 {
 .sku {
 	margin: 0 0 5px;
 	font-size: 0.72rem;
-	color: #65776b;
+	color: light-dark(#65776b, #aec1b3);
 }
 .product button:disabled {
 	opacity: 0.5;
 	cursor: wait;
 }
 .product button.secondary {
-	background: #e6eee1;
-	color: #22573c;
+	background: light-dark(#e6eee1, #34483a);
+	color: light-dark(#22573c, #b3d6b7);
+}
+
+.theme-choice, .plan-summary button {
+	font: inherit;
+	color: inherit;
+	background: transparent;
+	border: 1px solid light-dark(#a6b5a7, #627967);
+	border-radius: 6px;
+	padding: 4px 9px;
+	cursor: pointer;
+}
+nav {
+	gap: 10px;
+	flex-wrap: wrap;
+}
+.plan-summary {
+	position: relative;
+	z-index: 1;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-block: 12px;
+	padding: 12px 16px;
+	background: light-dark(#e2ebde, #2b3e32);
+	border-radius: 8px;
+}
+.theme-choice[aria-pressed="true"], .plan-summary button[aria-pressed="true"] {
+	background: light-dark(#22573c, #b3d6b7);
+	color: light-dark(#fff, #18221c);
 }

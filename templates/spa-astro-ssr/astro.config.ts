@@ -18,8 +18,20 @@ export default defineConfig({
 		{
 			name: `stockroom-ecology`,
 			hooks: {
-				"astro:config:setup"({ command, injectRoute }) {
+				"astro:config:setup"({ command, injectRoute, updateConfig }) {
 					if (command === `dev`) {
+						// Discover the inspector before the first click so Vite can keep the live store.
+						updateConfig({
+							vite: {
+								optimizeDeps: {
+									include: [
+										`@atom.io/devtools/ecology`,
+										`@atom.io/devtools > motion`,
+										`@atom.io/devtools > three`,
+									],
+								},
+							},
+						})
 						injectRoute({
 							pattern: `/ecology`,
 							entrypoint: `./src/ecology/Inspector.astro`,

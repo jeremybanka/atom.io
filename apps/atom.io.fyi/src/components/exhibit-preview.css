@@ -1,5 +1,14 @@
 @import "./exhibit-colors.css";
 
+@keyframes exhibit-loading-blocks {
+	from {
+		background-position-x: left;
+	}
+	to {
+		background-position-x: right;
+	}
+}
+
 preview-desktop {
 	box-sizing: border-box;
 	display: grid;
@@ -271,6 +280,33 @@ preview-mount {
 	}
 
 	@media (forced-colors: none) {
+		:where(progress:indeterminate) {
+			appearance: none;
+			box-sizing: border-box;
+			inline-size: 8rem;
+			max-inline-size: 100%;
+			block-size: 1rem;
+			vertical-align: middle;
+			padding: 1px;
+			border: var(--bevel-width) solid;
+			border-color: var(--inset-bevel);
+			background: repeating-linear-gradient(
+				90deg,
+				navy 0 6px,
+				transparent 6px 8px
+			) center / 30px 100% no-repeat content-box var(--pane);
+
+			&::-webkit-progress-bar {
+				background: transparent;
+			}
+			&::-moz-progress-bar {
+				background: transparent;
+			}
+			@media (prefers-reduced-motion: no-preference) {
+				animation: exhibit-loading-blocks 1.2s steps(12) infinite alternate;
+			}
+		}
+
 		:where(input[type="checkbox"]) {
 			appearance: none;
 			display: inline-grid;

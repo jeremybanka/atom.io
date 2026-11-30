@@ -3,4 +3,4 @@
 "atom.io.fyi": patch
 ---
 
-Replay two overlapping requests and compare their completion order with the value published by the atom.
+Let readers resolve overlapping requests in either order and follow both requests and the published value with segmented loading bars in the documentation previews.

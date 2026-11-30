@@ -11,14 +11,12 @@ const myApiDataAtom = atom<Loadable<{ name: string }>>({
 export default function AccountName(): React.JSX.Element {
 	const myApiData = useLoadable(myApiDataAtom)
 	if (myApiData === `LOADING`) {
-		return <p>Loading...</p>
+		return <progress aria-label="Loading account" />
 	}
 	return (
 		<div>
-			<h1>
-				{myApiData.value.name}
-				{myApiData.loading ? ` ⌛` : ``}
-			</h1>
+			<h1>{myApiData.value.name}</h1>
+			{myApiData.loading && <progress aria-label="Refreshing account" />}
 		</div>
 	)
 }

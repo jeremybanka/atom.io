@@ -506,7 +506,7 @@ state from inside an obsolete async default or getter.
 
 <Exhibit src="core/advanced/async/avoid-race-between-promises.tsx" />
 
-Replay the race. The newer request publishes `two` after one second. The older request finishes a second later, and the atom keeps `two`.
+Resolve the older request first. Its value is `one`, but the published name stays pending until the newer request resolves to `two`. Replay and resolve the newer request first. When the older request finishes, the published name stays `two`.
 
 This protection covers the loadable's published value. An obsolete async
 function can still continue and perform explicit writes to other atoms. For

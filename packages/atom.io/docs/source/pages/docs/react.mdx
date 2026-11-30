@@ -165,7 +165,7 @@ If you have a `Loadable` atom or selector, `useLoadable` is a great way to obser
 
 <Exhibit src="react/use-loadable-bare.tsx" />
 
-In this example, we can see that the hook will return the string `"LOADING"` until the promise resolves. Then, it will return an object containing `value` with our data, and `loading` indicating whether new data is on its way.
+The hook returns `"LOADING"` until the first promise resolves. This preview uses a labeled `<progress>` element with no value to show a segmented bar. On later requests, `loading` lets the component show the bar alongside the last resolved `value`.
 
 <Exhibit src="react/use-loadable-fallback.tsx" />
 

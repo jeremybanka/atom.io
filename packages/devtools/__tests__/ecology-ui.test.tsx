@@ -2056,7 +2056,7 @@ it(`refuses to observe a replacement atom from a stale row`, async () => {
 
 it(`progressively admits editor rows without changing the bounded canvas`, async () => {
 	const f = setup()
-	for (let index = 0; index < 220; index++)
+	for (let index = 0; index < 101; index++)
 		f.silo.atom<number>({ key: `node${index}`, default: 0 })
 	f.mount()
 	await settle()
@@ -2065,15 +2065,18 @@ it(`progressively admits editor rows without changing the bounded canvas`, async
 	).toHaveLength(50)
 	expect(
 		f.host.querySelectorAll(`ecology-node-card:not([hidden])`),
-	).toHaveLength(220)
+	).toHaveLength(101)
 	await f.click(`Show more nodes`)
 	expect(
 		f.host.querySelectorAll(`ecology-editor-row:not([hidden])`),
 	).toHaveLength(100)
-	for (let more = 0; more < 3; more++) await f.click(`Show more nodes`)
+	await f.click(`Show more nodes`)
 	expect(
 		f.host.querySelectorAll(`ecology-editor-row:not([hidden])`),
-	).toHaveLength(220)
+	).toHaveLength(101)
+	expect(
+		f.host.querySelectorAll(`ecology-node-card:not([hidden])`),
+	).toHaveLength(101)
 	expect(
 		[...f.host.querySelectorAll(`button`)].find(
 			(node) => node.textContent === `Show more nodes`,

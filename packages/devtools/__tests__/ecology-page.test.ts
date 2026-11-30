@@ -239,6 +239,8 @@ it(`updates page geometry on source mutations and scroll, and clears a removed s
 					return selected
 				},
 				generation: 0,
+				observerRevision: 0,
+				observerCount: () => undefined,
 				snapshot: () => undefined,
 				select: (key: string | null) => {
 					selected = key ?? undefined

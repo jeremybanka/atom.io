@@ -2303,6 +2303,12 @@ it(`switches between inspected roots and follows component reads into the editor
 		expect(output.textContent).toBe(`Row · 1 direct read`)
 		const button = (key: string) =>
 			field.querySelector<HTMLButtonElement>(`button[data-key="${key}"]`)!
+		const observers = () => button(`total`).firstElementChild!.textContent
+		expect(observers()).toBe(`selector · 0 observers`)
+		await f.click(`Observe total`)
+		await paint()
+		expect(observers()).toBe(`selector · 1 observer`)
+		expect(output.textContent).toBe(`Row · 1 direct read`)
 		button(`total`).click()
 		await paint()
 		expect(button(`count`).textContent).toContain(`Depends on`)
@@ -2319,6 +2325,12 @@ it(`switches between inspected roots and follows component reads into the editor
 		expect(button(`count`)).toBeNull()
 		graphMode.click()
 		await settle()
+		expect(
+			f.host
+				.querySelector(`[data-graph-id="state:total"] [data-observers]`)
+				?.getAttribute(`title`),
+		).toBe(`1 observer`)
+		await f.click(`Observe total`)
 		expect(f.host.querySelector(`ecology-page`)).toBeNull()
 		pageMode.click()
 		await paint()

@@ -1,7 +1,7 @@
 /** @jsxImportSource @atom.io/spa */
 import type { SpaElement } from "@atom.io/spa"
 import { onCleanup, onCommit, onMount, useGetter, useId } from "@atom.io/spa"
-import type { FutureActivity } from "atom.io/introspection"
+import { type FutureActivity, peekStateDefinition } from "atom.io/introspection"
 import { animate } from "motion"
 
 import { createEcologyController } from "./ecology-controller.ts"
@@ -353,6 +353,10 @@ export function EcologyView(props: {
 						<EcologyPage
 							key={page()!.id}
 							page={page()!}
+							observerRevision={readCountsRevision()}
+							observerCount={(key) =>
+								peekStateDefinition(store, key)?.subject.observerCount
+							}
 							selected={
 								state().selected?.kind === `atom` ||
 								state().selected?.kind === `selector`

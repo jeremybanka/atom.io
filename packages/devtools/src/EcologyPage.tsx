@@ -12,13 +12,15 @@ export function EcologyPage(props: {
 	page: EcologyPageSource
 	selected: string | undefined
 	generation: number
+	observerRevision: number
+	observerCount(key: string): number | undefined
 	snapshot(): EcologySnapshot | undefined
 	select(key: string | null): void
 }): SpaElement {
 	let host: HTMLElement | null = null
 	let update: (() => void) | undefined
 	onCommit(
-		() => [props.selected, props.generation],
+		() => [props.selected, props.generation, props.observerRevision],
 		() => update?.(),
 	)
 	onMount(() => {
@@ -148,7 +150,11 @@ export function EcologyPage(props: {
 				oldButtons.delete(key)
 				button.setAttribute(`aria-pressed`, String(key === selected))
 				if (node) button.style.setProperty(`--node-color`, ecologyColor(node))
-				button.firstElementChild!.textContent = role
+				const count = props.observerCount(key)
+				button.firstElementChild!.textContent =
+					count === undefined
+						? role
+						: `${role} · ${count} observer${count === 1 ? `` : `s`}`
 				button.style.order = String(states.size)
 				states.set(key, button)
 			}

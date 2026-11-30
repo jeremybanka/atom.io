@@ -32,8 +32,8 @@ describe(`pull atom, observe selector`, () => {
 			},
 			client: () => {
 				RTR.usePullSelector(countHundredfoldSelector)
-				const plusTen = AR.useO(countPlusTenSelector)
-				const hundredfold = AR.useO(countHundredfoldSelector)
+				const plusTen = AR.useValue(countPlusTenSelector)
+				const hundredfold = AR.useValue(countHundredfoldSelector)
 				return (
 					<>
 						<i data-testid={`plusTen:` + plusTen} />
@@ -69,8 +69,8 @@ describe(`pull selector, observe atom`, () => {
 			},
 			client: () => {
 				RTR.usePullSelector(countHundredfoldSelector)
-				const count = AR.useO(countAtom)
-				const countPlusTen = AR.useO(countPlusTenSelector)
+				const count = AR.useValue(countAtom)
+				const countPlusTen = AR.useValue(countPlusTenSelector)
 				return (
 					<>
 						<i data-testid={`count:` + count} />
@@ -162,7 +162,7 @@ describe(`pull aliased state`, () => {
 
 	function AliasedCount() {
 		RTR.usePullAtom(clientCountAtom)
-		const count = AR.useO(clientCountAtom)
+		const count = AR.useValue(clientCountAtom)
 		return <i data-testid={`clientCount:${count}`} />
 	}
 })

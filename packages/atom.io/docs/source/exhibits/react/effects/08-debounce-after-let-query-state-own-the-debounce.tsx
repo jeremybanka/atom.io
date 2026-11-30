@@ -1,4 +1,4 @@
-import { useI, useLoadable, useO } from "@atom.io/react"
+import { useLoadable, useSetter, useValue } from "@atom.io/react"
 import { atom, atomFamily, type Loadable, setState } from "atom.io"
 import type { ReactNode } from "react"
 
@@ -31,9 +31,9 @@ const resultAtoms = atomFamily<Loadable<Product[]>, string, Error>({
 	catch: [Error],
 })
 export function Search(): ReactNode {
-	const query = useO(queryAtom)
-	const settledQuery = useO(settledQueryAtom)
-	const setQuery = useI(queryAtom)
+	const query = useValue(queryAtom)
+	const settledQuery = useValue(settledQueryAtom)
+	const setQuery = useSetter(queryAtom)
 	const results = useLoadable(resultAtoms, settledQuery, [])
 	return (
 		<SearchForm

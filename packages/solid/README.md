@@ -10,7 +10,7 @@
 
 <h3 align="center"><a href="https://atom.io.fyi/docs/solid">📖 Read the docs at atom.io.fyi</a></h3>
 
-Install this package alongside `atom.io` and `solid-js` 1.9 or 2.x. Replace imports from `atom.io/solid` with `@atom.io/solid`; the exports and behavior are unchanged.
+Install this package alongside `atom.io` and `solid-js` 1.9 or 2.x. Read state with `useGetter`, write it with `useSetter`, and control its history with `useTimeline`.
 
 ## Install
 
@@ -25,19 +25,20 @@ The example uses Solid 2 with `@solidjs/web` and `@solidjs/vite-plugin`. Solid 1
 
 ```tsx
 /** @jsxImportSource @solidjs/web */
-import { useO } from "@atom.io/solid"
+import { useGetter, useSetter } from "@atom.io/solid"
 import type { JSX } from "@solidjs/web"
-import { atom, setState } from "atom.io"
+import { atom } from "atom.io"
 
 const countAtom = atom<number>({ key: `count`, default: 0 })
 
 export function Counter(): JSX.Element {
-	const count = useO(countAtom)
+	const count = useGetter(countAtom)
+	const setCount = useSetter(countAtom)
 	return (
 		<button
 			type="button"
 			onClick={() => {
-				setState(countAtom, (value) => value + 1)
+				setCount((value) => value + 1)
 			}}
 		>
 			Count: {count()}
@@ -55,6 +56,6 @@ Sizes are exact minified and level-9 gzip JavaScript byte counts. Declarations, 
 
 | Import           | Minified JS | Gzip JS |
 | ---------------- | ----------: | ------: |
-| `@atom.io/solid` |     2,936 B | 1,332 B |
+| `@atom.io/solid` |     3,164 B | 1,412 B |
 
 Report maintained with [tonnage](https://github.com/jeremybanka/tonnage).

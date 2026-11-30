@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { StoreProvider, useO } from "@atom.io/solid"
+import { StoreProvider, useGetter } from "@atom.io/solid"
 import { type ReadableToken, Silo, type ViewOf } from "atom.io"
 import {
 	createEffect,
@@ -35,7 +35,7 @@ await test(`Solid 2 async memo can unwrap atom.io promises`, async () => {
 			store: silo.store,
 			get children() {
 				untrack(() => {
-					const snapshot = useO(valueAtom)
+					const snapshot = useGetter(valueAtom)
 					const ready = createMemo(() => snapshot())
 					createEffect(ready, (answer) => {
 						seen.push(answer)

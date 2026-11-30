@@ -50,9 +50,9 @@ await withRuntimeCopies<FixtureModules>(
 					get children() {
 						runtime.untrack(() => {
 							assert.equal(runtime.useContext(consumer.StoreContext), silo.store)
-							const value = consumer.useO(token)
+							const value = consumer.useGetter(token)
 							read = value
-							write = consumer.useI(token)
+							write = consumer.useSetter(token)
 							runtime.createEffect(value, (next) => {
 								observed = next
 							})

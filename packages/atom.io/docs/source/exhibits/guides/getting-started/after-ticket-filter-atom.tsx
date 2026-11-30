@@ -1,4 +1,4 @@
-import { useI, useO } from "@atom.io/react"
+import { useSetter, useValue } from "@atom.io/react"
 import { atom } from "atom.io"
 import type { JSX } from "react/jsx-runtime"
 
@@ -10,8 +10,8 @@ const ticketStatusAtom = atom<TicketStatus>({
 })
 
 function TicketStatusSelect(): JSX.Element {
-	const status = useO(ticketStatusAtom)
-	const setStatus = useI(ticketStatusAtom)
+	const status = useValue(ticketStatusAtom)
+	const setStatus = useSetter(ticketStatusAtom)
 
 	return (
 		<label>
@@ -30,7 +30,7 @@ function TicketStatusSelect(): JSX.Element {
 }
 
 function TicketQueueHeading(): JSX.Element {
-	const status = useO(ticketStatusAtom)
+	const status = useValue(ticketStatusAtom)
 
 	return <h2>{status === `open` ? `Open tickets` : `Closed tickets`}</h2>
 }

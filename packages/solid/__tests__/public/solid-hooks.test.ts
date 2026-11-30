@@ -1,5 +1,5 @@
 /* oxlint-disable typescript/no-shadow */ // need host on both sides
-import type { Loadable, TimelineToken } from "atom.io"
+import type { disposeState, Loadable, TimelineToken } from "atom.io"
 import {
 	atom,
 	atomFamily,
@@ -123,6 +123,44 @@ beforeEach(() => {
 	vi.restoreAllMocks()
 })
 
+it(`binds transactions and member disposal to the provider store`, async () => {
+	const silo = new Silo({
+		name: `commands`,
+		lifespan: `ephemeral`,
+		isProduction: true,
+	})
+	const countAtoms = silo.atomFamily<number, string>({
+		key: `count`,
+		default: 0,
+	})
+	const addTransaction = silo.transaction<(amount: number) => number>({
+		key: `add`,
+		do: ({ get, set }, amount) => {
+			set(countAtoms, `row`, (old) => old + amount)
+			return get(countAtoms, `row`)
+		},
+	})
+	let add!: (amount: number) => number
+	let disposeMember!: typeof disposeState
+	const mounted = await mountWithProvider(({ AS }) => {
+		expect(AS.useStore()).toBe(silo.store)
+		add = AS.useTransaction(addTransaction)
+		disposeMember = AS.useDisposal()
+	}, silo.store)
+	try {
+		expect(add(3)).toBe(3)
+		const member = silo.findState(countAtoms, `row`)
+		expect(silo.getState(member)).toBe(3)
+		disposeMember(countAtoms, `row`)
+		expect(silo.store.atoms.has(member.key)).toBe(false)
+		expect(add(4)).toBe(4)
+		disposeMember(member)
+		expect(silo.store.atoms.has(member.key)).toBe(false)
+	} finally {
+		mounted.dispose()
+	}
+})
+
 describe(`regular atom`, () => {
 	const setters: Fn[] = []
 
@@ -138,7 +176,7 @@ describe(`regular atom`, () => {
 		const observed: string[] = []
 		const mounted = await mountWithProvider(({ AS, Solid, host }) => {
 			const Observer = () => {
-				const value = AS.useO(letterAtom)
+				const value = AS.useGetter(letterAtom)
 				Solid.createEffect(() => {
 					observed.push(value())
 				})
@@ -146,8 +184,8 @@ describe(`regular atom`, () => {
 			}
 
 			const Letter = () => {
-				const setLetter = AS.useI(letterAtom)
-				const letter = AS.useO(letterAtom)
+				const setLetter = AS.useSetter(letterAtom)
+				const letter = AS.useGetter(letterAtom)
 				const root = document.createElement(`div`)
 				const display = createDisplay()
 				const button = createButton(`changeStateButton`, () => {
@@ -196,7 +234,7 @@ describe(`mutable atom`, () => {
 		const observed: string[] = []
 		const mounted = await mountWithProvider(({ AS, Solid, host }) => {
 			const Observer = () => {
-				const value = AS.useO(lettersAtom)
+				const value = AS.useGetter(lettersAtom)
 				Solid.createEffect(() => {
 					observed.push(value().has(`A`) ? `yes` : `no`)
 				})
@@ -204,8 +242,8 @@ describe(`mutable atom`, () => {
 			}
 
 			const Letter = () => {
-				const setLetter = AS.useI(lettersAtom)
-				const letters = AS.useO(lettersAtom)
+				const setLetter = AS.useSetter(lettersAtom)
+				const letters = AS.useGetter(lettersAtom)
 				const root = document.createElement(`div`)
 				const display = createDisplay()
 				const button = createButton(`changeStateButton`, () => {
@@ -258,7 +296,7 @@ describe(`timeline`, () => {
 		})
 		const mounted = await mountWithProvider(({ AS, Solid, host }) => {
 			const Observer = () => {
-				const value = AS.useO(letterAtom)
+				const value = AS.useGetter(letterAtom)
 				Solid.createEffect(() => {
 					value()
 				})
@@ -266,9 +304,9 @@ describe(`timeline`, () => {
 			}
 
 			const Letter = () => {
-				const setLetter = AS.useI(letterAtom)
-				const letter = AS.useO(letterAtom)
-				const letterTimelineControls = AS.useTL(letterTimeline)
+				const setLetter = AS.useSetter(letterAtom)
+				const letter = AS.useGetter(letterAtom)
+				const letterTimelineControls = AS.useTimeline(letterTimeline)
 				const root = document.createElement(`div`)
 				const letterDisplay = createDisplay()
 				const atDisplay = createDisplay()
@@ -355,7 +393,7 @@ describe(`timeline`, () => {
 		})()
 
 		const silo = new Silo({
-			name: `solid-use-tl-provider-store`,
+			name: `solid-use-timeline-provider-store`,
 			lifespan: `ephemeral`,
 			isProduction: false,
 		})
@@ -373,8 +411,8 @@ describe(`timeline`, () => {
 		})()
 
 		const { dispose, host } = await mountWithProvider(({ AS, Solid, host }) => {
-			const letter = AS.useO(siloState.letterAtom)
-			const letterTimeline = AS.useTL(siloState.letterTimeline)
+			const letter = AS.useGetter(siloState.letterAtom)
+			const letterTimeline = AS.useTimeline(siloState.letterTimeline)
 			const letterDisplay = createDisplay()
 			const atDisplay = createDisplay()
 			const lengthDisplay = createDisplay()
@@ -438,7 +476,7 @@ describe(`timeline`, () => {
 
 	it(`switches keyed timeline-family members in the provider store`, async () => {
 		const silo = new Silo({
-			name: `solid-use-tl-family-provider-store`,
+			name: `solid-use-timeline-family-provider-store`,
 			lifespan: `ephemeral`,
 			isProduction: false,
 		})
@@ -456,8 +494,8 @@ describe(`timeline`, () => {
 		})
 
 		const { dispose, host } = await mountWithProvider(({ AS, Solid, host }) => {
-			const selectedKey = AS.useO(selectedKeyAtom)
-			const setSelectedKey = AS.useI(selectedKeyAtom)
+			const selectedKey = AS.useGetter(selectedKeyAtom)
+			const setSelectedKey = AS.useSetter(selectedKeyAtom)
 			const atDisplay = createDisplay()
 			let disposeTimeline: () => void = () => {}
 			host.append(
@@ -477,7 +515,7 @@ describe(`timeline`, () => {
 				disposeTimeline()
 				Solid.createRoot((innerDispose) => {
 					disposeTimeline = innerDispose
-					const timelineMeta = AS.useTL(countHistoryTimelines, key)
+					const timelineMeta = AS.useTimeline(countHistoryTimelines, key)
 					Solid.createEffect(() => {
 						setDisplay(atDisplay, `timelineAt`, `${timelineMeta().at}`)
 					})
@@ -504,7 +542,7 @@ describe(`timeline`, () => {
 
 	it(`offers coordinated transaction travel at a timeline-family head`, async () => {
 		const silo = new Silo({
-			name: `solid-use-tl-transaction-head`,
+			name: `solid-use-timeline-transaction-head`,
 			lifespan: `ephemeral`,
 			isProduction: false,
 		})
@@ -531,8 +569,8 @@ describe(`timeline`, () => {
 		silo.clearTimeline(countHistoryTimelines, `b`)
 
 		const { dispose, host } = await mountWithProvider(({ AS, Solid, host }) => {
-			const countB = AS.useO(countAtoms, `b`)
-			const historyB = AS.useTL(countHistoryTimelines, `b`)
+			const countB = AS.useGetter(countAtoms, `b`)
+			const historyB = AS.useTimeline(countHistoryTimelines, `b`)
 			const countBDisplay = createDisplay()
 			const canUndoDisplay = createDisplay()
 			const canRedoDisplay = createDisplay()
@@ -612,12 +650,12 @@ describe(`timeline (dynamic)`, () => {
 		})
 		const mounted = await mountWithProvider(({ AS, Solid, host }) => {
 			const Letter = () => {
-				const setLetter = AS.useI(letterAtom)
-				const setNumber = AS.useI(numberAtom)
-				const setWhichTimeline = AS.useI(whichTimelineAtom)
-				const letter = AS.useO(letterAtom)
-				const number = AS.useO(numberAtom)
-				const currentTimeline = AS.useO(timelineSelector)
+				const setLetter = AS.useSetter(letterAtom)
+				const setNumber = AS.useSetter(numberAtom)
+				const setWhichTimeline = AS.useSetter(whichTimelineAtom)
+				const letter = AS.useGetter(letterAtom)
+				const number = AS.useGetter(numberAtom)
+				const currentTimeline = AS.useGetter(timelineSelector)
 
 				const root = document.createElement(`div`)
 				const letterDisplay = createDisplay()
@@ -659,7 +697,7 @@ describe(`timeline (dynamic)`, () => {
 					disposeTimeline()
 					Solid.createRoot((innerDispose) => {
 						disposeTimeline = innerDispose
-						const tl = AS.useTL(token)
+						const tl = AS.useTimeline(token)
 						Solid.createEffect(() => {
 							const meta = tl()
 							setDisplay(atDisplay, `timelineAt`, `${meta.at}`)

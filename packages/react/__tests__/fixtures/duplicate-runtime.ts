@@ -51,8 +51,8 @@ await withRuntimeCopies<FixtureModules>(
 			setter(next)
 		}
 		function Counter({ id, token }: CounterProps): React.ReactElement {
-			const value = reactB.useO(token)
-			setters.set(id, reactB.useI(token))
+			const value = reactB.useValue(token)
+			setters.set(id, reactB.useSetter(token))
 			return React.createElement(`span`, { id }, value)
 		}
 		const counter = (id: string, token: Core.RegularAtomToken<number>) =>
@@ -124,8 +124,8 @@ await withRuntimeCopies<FixtureModules>(
 		const isolated = makeSilo(`isolated`, 1000)
 		let setIsolated: ((next: CounterUpdate) => void) | undefined
 		function IsolatedCounter(): React.ReactElement {
-			const value = reactD.useO(isolated.token)
-			setIsolated = reactD.useI(isolated.token)
+			const value = reactD.useValue(isolated.token)
+			setIsolated = reactD.useSetter(isolated.token)
 			return isolatedReact.createElement(`span`, null, value)
 		}
 		const isolatedHost = document.createElement(`div`)

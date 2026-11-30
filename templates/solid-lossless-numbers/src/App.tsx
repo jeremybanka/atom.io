@@ -1,4 +1,4 @@
-import { useI, useO } from "@atom.io/solid"
+import { useGetter, useSetter } from "@atom.io/solid"
 import type { JSX } from "@solidjs/web"
 import type { AtomToken } from "atom.io"
 import {
@@ -122,7 +122,7 @@ const combineIntoRationalTransaction = transaction<
 })
 
 export function App(): JSX.Element {
-	const rationals = useO(rationalListAtom)
+	const rationals = useGetter(rationalListAtom)
 	return (
 		<rationality-app class={css.class}>
 			<header>
@@ -158,12 +158,12 @@ export function App(): JSX.Element {
 }
 
 function RationalBreakdown(props: { key: RationalKey }): JSX.Element {
-	const rational = useO(rationalAtoms, props.key)
-	const simplified = useO(simplifiedSelectors, props.key)
-	const float = useO(floatSelectors, props.key)
-	const isFloatPrecise = useO(isFloatPreciseSelectors, props.key)
-	const approximateValue = useO(approximateValueSelectors, props.key)
-	const bits = useO(numberBitsSelectors, props.key)
+	const rational = useGetter(rationalAtoms, props.key)
+	const simplified = useGetter(simplifiedSelectors, props.key)
+	const float = useGetter(floatSelectors, props.key)
+	const isFloatPrecise = useGetter(isFloatPreciseSelectors, props.key)
+	const approximateValue = useGetter(approximateValueSelectors, props.key)
+	const bits = useGetter(numberBitsSelectors, props.key)
 	return (
 		<rational-breakdown>
 			<fraction-list>
@@ -272,10 +272,10 @@ function RationalFields({
 	numeratorAtom: AtomToken<bigint | undefined>
 	denominatorAtom: AtomToken<bigint | undefined>
 }): JSX.Element {
-	const numerator = useO(numeratorAtom)
-	const setNumerator = useI(numeratorAtom)
-	const denominator = useO(denominatorAtom)
-	const setDenominator = useI(denominatorAtom)
+	const numerator = useGetter(numeratorAtom)
+	const setNumerator = useSetter(numeratorAtom)
+	const denominator = useGetter(denominatorAtom)
+	const setDenominator = useSetter(denominatorAtom)
 	return (
 		<fieldset>
 			<input

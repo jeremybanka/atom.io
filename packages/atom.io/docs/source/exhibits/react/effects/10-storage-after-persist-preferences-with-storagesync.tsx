@@ -1,4 +1,4 @@
-import { useI, useO } from "@atom.io/react"
+import { useSetter, useValue } from "@atom.io/react"
 import { atom } from "atom.io"
 import { storageSync } from "atom.io/web"
 import type { ReactNode } from "react"
@@ -21,7 +21,7 @@ const collapsedAtom = atom<boolean>({
 	],
 })
 export default function SidebarPreference(): ReactNode {
-	const collapsed = useO(collapsedAtom)
-	const setCollapsed = useI(collapsedAtom)
+	const collapsed = useValue(collapsedAtom)
+	const setCollapsed = useSetter(collapsedAtom)
 	return <PreferenceToggle checked={collapsed} onChange={setCollapsed} />
 }

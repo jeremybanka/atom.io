@@ -12,7 +12,7 @@ vi.mock(`solid-js`, async () => {
 
 it(`Solid 2 mounts a provider, updates external reads, and releases subscriptions`, async () => {
 	const Solid = await import(`solid-js`)
-	const { StoreProvider, useI, useO } = await import(`@atom.io/solid`)
+	const { StoreProvider, useSetter, useGetter } = await import(`@atom.io/solid`)
 	const silo = new Silo({
 		name: `solid-2`,
 		lifespan: `ephemeral`,
@@ -27,8 +27,8 @@ it(`Solid 2 mounts a provider, updates external reads, and releases subscription
 			store: silo.store,
 			get children() {
 				Solid.untrack(() => {
-					read = useO(countAtom)
-					write = useI(countAtom)
+					read = useGetter(countAtom)
+					write = useSetter(countAtom)
 					Solid.createEffect(
 						() => {
 							observed.push(read())

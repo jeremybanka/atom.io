@@ -8,11 +8,11 @@ Install the React bindings alongside the SDK and React 18 or 19:
 
 <Exhibit src="react/install.sh" />
 
-When migrating, replace imports from `atom.io/react` with `@atom.io/react`. The hooks, providers, and store identity are unchanged.
+When upgrading to 0.3, rename `useO` to `useValue`, `useI` to `useSetter`, and `useTL` to `useTimeline`. Their arguments and return values stay the same.
 
 ## interactive example
 
-Open **Preview** to try the counter. It reads the count with `useO` and updates it with `useI`.
+Open **Preview** to try the counter. It reads the count with `useValue` and updates it with `useSetter`.
 
 <Exhibit src="react/counter-preview.tsx" />
 
@@ -29,13 +29,13 @@ Open **Preview** to try the counter. It reads the count with `useO` and updates 
 			*/}
 			<tr>
 				<td>
-					<code>useI</code>
+					<code>useSetter</code>
 				</td>
 				<td>Make an updater function for a reactive variable.</td>
 			</tr>
 			<tr>
 				<td>
-					<code>useO</code>
+					<code>useValue</code>
 				</td>
 				<td>Observe a reactive variable.</td>
 			</tr>
@@ -47,7 +47,7 @@ Open **Preview** to try the counter. It reads the count with `useO` and updates 
 			</tr>
 			<tr>
 				<td>
-					<code>useTL</code>
+					<code>useTimeline</code>
 				</td>
 				<td>
 					Control a timeline or keyed timeline-family member and observe its state.
@@ -61,6 +61,18 @@ Open **Preview** to try the counter. It reads the count with `useO` and updates 
 					For a `Loadable` atom or selector, this hook provides a convenient
 					interface for observing its value, loading state, and error state.
 				</td>
+			</tr>
+			<tr>
+				<td><code>useStore</code></td>
+				<td>Return the store selected by the nearest provider, or the implicit store.</td>
+			</tr>
+			<tr>
+				<td><code>useTransaction</code></td>
+				<td>Bind a transaction token to that store. The callback preserves its arguments and return value.</td>
+			</tr>
+			<tr>
+				<td><code>useDisposal</code></td>
+				<td>Return a callback that disposes a family member in that store by member token or by family and key.</td>
 			</tr>
 			<tr>
 				<td>
@@ -86,7 +98,7 @@ Open **Preview** to try the counter. It reads the count with `useO` and updates 
 tree. Its optional `store` prop accepts a store such as `silo.store`. When the prop
 is omitted—or when there is no provider—the hooks use atom.io's implicit store.
 
-The standard hooks, including `useO`, `useI`, `useJSON`, `useTL`, and `useLoadable`,
+The standard hooks, including `useValue`, `useSetter`, `useJSON`, `useTimeline`, and `useLoadable`,
 read this context. You do not need to wrap them in custom, context-aware adapters to
 use an explicit store.
 
@@ -113,21 +125,21 @@ such as developer tools or binding libraries. Application components should pref
 
 Like `StoreProvider`, `StoreContext` defaults to the implicit store.
 
-## useO
+## useValue
 
-`useO`—named in the sense "use output"—is a React hook that returns the current value of an atom or selector in a React component (and dispatches a re-render whenever there is a new value).
+`useValue` returns the current value of an atom or selector and re-renders the component when that value changes.
 
-<Exhibit src="react/use-o.tsx" />
+<Exhibit src="react/use-value.tsx" />
 
-## useI
+## useSetter
 
-`useI`—named in the sense "use input"—is a React hook that returns a stable setter
+`useSetter` returns a stable setter
 callback. For atoms, that callback accepts a value or updater just like
 [`setState`](/docs/atom-io#get-and-set-an-atom-ts). For writable selectors, it passes
 the new value to the selector's `set` callback so the selector can update its
 dependencies.
 
-<Exhibit src="react/use-i.tsx" />
+<Exhibit src="react/use-setter.tsx" />
 
 ## useJSON
 
@@ -144,17 +156,17 @@ becomes a readonly `string[]`, which is usually easier to map over in JSX.
 
 <Exhibit src="react/use-json.tsx" />
 
-Use `useJSON` when you want to render a mutable atom. Use `useI` when you want to update
+Use `useJSON` when you want to render a mutable atom. Use `useSetter` when you want to update
 one.
 
-## useTL
+## useTimeline
 
-`useTL` provides convenient access to the `undo` and `redo` utilities, as well as metadata representing how many events are on the timeline (`length`) and where the timeline is currently positioned (`at`).
+`useTimeline` provides convenient access to the `undo` and `redo` utilities, as well as metadata representing how many events are on the timeline (`length`) and where the timeline is currently positioned (`at`).
 
-<Exhibit src="react/use-tl.tsx" />
+<Exhibit src="react/use-timeline.tsx" />
 
 Pass a timeline family and key to control one lazily created member. When the key
-changes, `useTL` switches to that member's history. The member is always resolved in
+changes, `useTimeline` switches to that member's history. The member is always resolved in
 the current `StoreProvider` store.
 
 <Exhibit src="react/use-timeline-family.tsx" />
@@ -188,7 +200,7 @@ fallback is supported when permitted by the loaded type.
 A component should observe a `Loadable`, not start or reset it on mount.
 
 When a `Loadable` atom or family member has an async default, the first
-`useLoadable` or `useO` read starts the work and caches the pending promise. Other
+`useLoadable` or `useValue` read starts the work and caches the pending promise. Other
 components and selectors that read the same token share that work.
 
 Do not pair `useLoadable(queryAtom)` with a React mount effect that resets the same

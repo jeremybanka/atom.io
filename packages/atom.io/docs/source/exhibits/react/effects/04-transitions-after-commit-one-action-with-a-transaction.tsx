@@ -1,5 +1,5 @@
-import { useO } from "@atom.io/react"
-import { atom, runTransaction, selector, transaction } from "atom.io"
+import { useTransaction, useValue } from "@atom.io/react"
+import { atom, selector, transaction } from "atom.io"
 import type { ReactNode } from "react"
 
 const scoreAtom = atom<number>({ key: `score`, default: 0 })
@@ -17,11 +17,11 @@ const scorePointTransaction = transaction<() => void>({
 		if (next === 3) set(roundAtom, (round) => round + 1)
 	},
 })
-const scorePoint = runTransaction(scorePointTransaction)
 export default function Game(): ReactNode {
-	const score = useO(scoreAtom)
-	const round = useO(roundAtom)
-	const finished = useO(finishedSelector)
+	const scorePoint = useTransaction(scorePointTransaction)
+	const score = useValue(scoreAtom)
+	const round = useValue(roundAtom)
+	const finished = useValue(finishedSelector)
 	return (
 		<button
 			type="button"

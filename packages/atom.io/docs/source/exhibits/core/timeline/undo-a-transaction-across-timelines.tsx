@@ -1,4 +1,4 @@
-import { useO, useTL } from "@atom.io/react"
+import { useTimeline, useValue } from "@atom.io/react"
 import {
 	redoTransaction,
 	runTransaction,
@@ -18,8 +18,8 @@ const moveBothTransaction = transaction<() => void>({
 })
 
 function Glyph({ id }: { id: string }): React.JSX.Element {
-	const x = useO(pointXAtoms, [id, `top`])
-	const history = useTL(glyphTimelines, id)
+	const x = useValue(pointXAtoms, [id, `top`])
+	const history = useTimeline(glyphTimelines, id)
 	return (
 		<fieldset>
 			<legend>Glyph {id}</legend>

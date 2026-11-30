@@ -21,12 +21,12 @@ describe(`multi-client scenario`, () => {
 			clients: {
 				jim: () => {
 					RTR.usePullAtom(countAtom)
-					const count = AR.useO(countAtom)
+					const count = AR.useValue(countAtom)
 					return <i data-testid={count} />
 				},
 				lee: () => {
 					RTR.usePullAtom(countAtom)
-					const count = AR.useO(countAtom)
+					const count = AR.useValue(countAtom)
 					return <i data-testid={count} />
 				},
 			},

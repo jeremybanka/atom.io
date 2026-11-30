@@ -1,4 +1,4 @@
-import { useO } from "@atom.io/react"
+import { useValue } from "@atom.io/react"
 import { atom, selector } from "atom.io"
 import type { JSX } from "react/jsx-runtime"
 
@@ -30,7 +30,7 @@ const lastSavedLabelSelector = selector<string>({
 })
 
 export default function LastSavedIndicator(): JSX.Element {
-	const label = useO(lastSavedLabelSelector)
+	const label = useValue(lastSavedLabelSelector)
 
 	return <output>{label}</output>
 }

@@ -1,7 +1,7 @@
 import type { RootStore } from "atom.io/internal"
 import { IMPLICIT } from "atom.io/internal"
 import type { Context, FlowComponent, FlowProps } from "solid-js"
-import { createContext } from "solid-js"
+import { createContext, useContext } from "solid-js"
 
 declare global {
 	var ATOM_IO_SOLID_STORE_CONTEXTS:
@@ -14,6 +14,10 @@ const storeContexts = (globalThis.ATOM_IO_SOLID_STORE_CONTEXTS ??= new WeakMap()
 export const StoreContext: Context<RootStore> =
 	storeContexts.get(createContext) ?? createContext(IMPLICIT.STORE)
 storeContexts.set(createContext, StoreContext)
+
+export function useStore(): RootStore {
+	return useContext(StoreContext)
+}
 
 export function StoreProvider(
 	props: FlowProps<{ store?: RootStore }>,

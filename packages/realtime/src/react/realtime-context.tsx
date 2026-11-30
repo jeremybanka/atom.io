@@ -1,4 +1,4 @@
-import { StoreContext, useI } from "@atom.io/react"
+import { StoreContext, useSetter } from "@atom.io/react"
 import type { Socket } from "@atom.io/realtime"
 import * as RTC from "@atom.io/realtime/client"
 import { IMPLICIT, installIntoStore } from "atom.io/internal"
@@ -44,7 +44,7 @@ export const RealtimeProvider: React.FC<{
 	if (!store.atoms.has(RTC.mySocketKeyAtom.key)) {
 		installIntoStore([RTC.mySocketKeyAtom], store, IMPLICIT.STORE)
 	}
-	const setMySocketKey = useI(RTC.mySocketKeyAtom)
+	const setMySocketKey = useSetter(RTC.mySocketKeyAtom)
 	React.useEffect(() => {
 		const handleConnect = () => {
 			setMySocketKey(socket?.id ? `socket::${socket.id}` : undefined)

@@ -1,4 +1,4 @@
-import { useI, useJSON } from "@atom.io/react"
+import { useJSON, useSetter } from "@atom.io/react"
 import { mutableAtom } from "atom.io"
 import { UList } from "atom.io/transceivers/u-list"
 
@@ -9,7 +9,7 @@ const selectedTagKeysAtom = mutableAtom<UList<string>>({
 
 export default function SelectedTags(): React.JSX.Element {
 	const selectedTagKeys = useJSON(selectedTagKeysAtom)
-	const setSelectedTagKeys = useI(selectedTagKeysAtom)
+	const setSelectedTagKeys = useSetter(selectedTagKeysAtom)
 
 	return (
 		<>

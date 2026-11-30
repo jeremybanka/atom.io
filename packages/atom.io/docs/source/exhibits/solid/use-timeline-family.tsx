@@ -1,5 +1,5 @@
 /** @jsxImportSource @solidjs/web */
-import { useI, useO, useTL } from "@atom.io/solid"
+import { useGetter, useSetter, useTimeline } from "@atom.io/solid"
 import type { JSX } from "@solidjs/web"
 
 import {
@@ -9,9 +9,9 @@ import {
 
 export default function GlyphHistory(props: { glyphId?: string }): JSX.Element {
 	const glyphId = props.glyphId ?? `example`
-	const name = useO(glyphNameAtoms, glyphId)
-	const setName = useI(glyphNameAtoms, glyphId)
-	const history = useTL(glyphTimelines, glyphId)
+	const name = useGetter(glyphNameAtoms, glyphId)
+	const setName = useSetter(glyphNameAtoms, glyphId)
+	const history = useTimeline(glyphTimelines, glyphId)
 
 	return (
 		<>

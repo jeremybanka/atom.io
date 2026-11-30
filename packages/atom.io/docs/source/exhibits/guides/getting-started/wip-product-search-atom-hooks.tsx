@@ -1,4 +1,4 @@
-import { useI, useO } from "@atom.io/react"
+import { useSetter, useValue } from "@atom.io/react"
 import { atom } from "atom.io"
 import type { JSX } from "react/jsx-runtime"
 
@@ -8,8 +8,8 @@ const productSearchQueryAtom = atom<string>({
 })
 
 export default function ProductSearch(): JSX.Element {
-	const query = useO(productSearchQueryAtom)
-	const setQuery = useI(productSearchQueryAtom)
+	const query = useValue(productSearchQueryAtom)
+	const setQuery = useSetter(productSearchQueryAtom)
 	const normalizedQuery = query.trim().toLowerCase()
 	const searchLabel = normalizedQuery || `everything`
 

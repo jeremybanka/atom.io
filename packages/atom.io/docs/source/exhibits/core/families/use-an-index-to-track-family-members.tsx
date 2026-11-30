@@ -1,4 +1,4 @@
-import { useO } from "@atom.io/react"
+import { useValue } from "@atom.io/react"
 import { atom } from "atom.io"
 
 import { Point } from "./declare-a-family.tsx"
@@ -9,7 +9,7 @@ export const pointKeysAtom = atom<string[]>({
 })
 
 function AllPoints() {
-	const pointIds = useO(pointKeysAtom)
+	const pointIds = useValue(pointKeysAtom)
 	return (
 		<>
 			{pointIds.map((pointId) => {

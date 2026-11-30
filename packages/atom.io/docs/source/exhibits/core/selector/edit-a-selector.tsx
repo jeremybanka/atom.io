@@ -1,4 +1,4 @@
-import { useI, useO } from "@atom.io/react"
+import { useSetter, useValue } from "@atom.io/react"
 import { setState } from "atom.io"
 import type { JSX } from "react"
 
@@ -11,9 +11,9 @@ import {
 setState(dividendAtom, 12)
 
 export default function Division(): JSX.Element {
-	const divisor = useO(divisorAtom)
-	const increase = useI(divisorAtom)
-	const quotient = useO(quotientSelector)
+	const divisor = useValue(divisorAtom)
+	const increase = useSetter(divisorAtom)
+	const quotient = useValue(quotientSelector)
 
 	return (
 		<fieldset>

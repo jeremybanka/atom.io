@@ -291,11 +291,11 @@ Reading a snapshot into local state and later subscribing can miss changes betwe
 
 <EffectCluster verdict="best-practice">
 
-<Exhibit src="react/effects/11-store-after-observe-the-source-of-truth-with-useo.tsx" />
+<Exhibit src="react/effects/11-store-after-observe-the-source-of-truth-with-usevalue.tsx" />
 
-<span data-effect-verdict="best-practice">Best practice</span> Observe the source of truth with `useO`
+<span data-effect-verdict="best-practice">Best practice</span> Observe the source of truth with `useValue`
 
-When the state belongs to your application, make an atom its source of truth and observe it with `useO`. The after example replaces the application-owned counter store; it does not silently migrate an arbitrary third-party store. If another system must remain authoritative, retain its supported binding or adapt its snapshot and subscription at a state boundary. Do not create another component-local mirror.
+When the state belongs to your application, make an atom its source of truth and observe it with `useValue`. The after example replaces the application-owned counter store; it does not silently migrate an arbitrary third-party store. If another system must remain authoritative, retain its supported binding or adapt its snapshot and subscription at a state boundary. Do not create another component-local mirror.
 
 </EffectCluster>
 

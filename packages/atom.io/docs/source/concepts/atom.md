@@ -18,7 +18,7 @@ own source of truth and is not merely a computed view of atoms or selectors.
 
 Calling `atom` returns an atom token. The token is a reference to state, not the
 state value itself. Read it with `getState`, update it with `setState`, observe
-it with `subscribe`, or pass it to framework bindings such as `useO`.
+it with `subscribe`, or pass it to framework bindings such as `useValue`.
 
 If the value can be derived from one or more existing states, use a selector
 instead. Keep atoms small so interactive code can update efficiently and

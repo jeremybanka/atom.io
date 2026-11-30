@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { StoreProvider, useO } from "@atom.io/solid"
+import { StoreProvider, useGetter } from "@atom.io/solid"
 import { Silo } from "atom.io"
 import { createRoot, untrack } from "solid-js"
 
@@ -20,7 +20,7 @@ await test(`server reads use the provider store without retaining subscriptions`
 				get children() {
 					untrack(() => {
 						rendered = true
-						assert.equal(useO(valueAtom)(), 42)
+						assert.equal(useGetter(valueAtom)(), 42)
 						return undefined
 					})
 					return undefined

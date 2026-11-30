@@ -1,4 +1,4 @@
-import { StoreContext, useO } from "@atom.io/react"
+import { StoreContext, useValue } from "@atom.io/react"
 import * as RTC from "@atom.io/realtime/client"
 import type * as AtomIO from "atom.io"
 import type { Canonical } from "atom.io/foundations/canonical"
@@ -20,5 +20,5 @@ export function usePullAtomFamilyMember<
 	useRealtimeService(`pull:${token.key}`, (socket) =>
 		RTC.pullAtomFamilyMember(store, socket, family, subKey),
 	)
-	return useO(token)
+	return useValue(token)
 }

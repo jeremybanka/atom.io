@@ -1,7 +1,12 @@
-import { useO } from "@atom.io/react"
+import { useValue } from "@atom.io/react"
 import type { CSSProperties, TargetedPointerEvent, VNode } from "preact"
 import { useCallback, useEffect, useRef, useState } from "preact/hooks"
 
+import {
+	publishCollaboratorPresence,
+	type VectorClientStatus,
+	type VectorCollaborationClient,
+} from "./collaboration-client.ts"
 import {
 	contourActiveDragAtom,
 	contourPathSelector,
@@ -9,17 +14,12 @@ import {
 	contourViewportAtom,
 	contourWorkspaceAtom,
 	createSvgGestureClock,
-	projectedContourSelector,
 	type PointXY,
+	projectedContourSelector,
 	type SvgContourDragPresence,
 	type SvgContourNode,
 	type SvgContourPresence,
 } from "./design-model.ts"
-import {
-	publishCollaboratorPresence,
-	type VectorCollaborationClient,
-	type VectorClientStatus,
-} from "./collaboration-client.ts"
 import { SIMULATED_IDENTITIES } from "./identities.ts"
 import { switchBrowserIdentity } from "./session.ts"
 import css from "./VectorWorkspace.module.css"
@@ -80,10 +80,10 @@ function NodeHandle(props: {
 }
 
 export function VectorWorkspace({ client }: WorkspaceProps): VNode {
-	const contour = useO(projectedContourSelector)
-	const drawing = useO(contourPathSelector)
-	const workspace = useO(contourWorkspaceAtom)
-	const viewport = useO(contourViewportAtom)
+	const contour = useValue(projectedContourSelector)
+	const drawing = useValue(contourPathSelector)
+	const workspace = useValue(contourWorkspaceAtom)
+	const viewport = useValue(contourViewportAtom)
 	const [status, setStatus] = useState<VectorClientStatus>(client.status())
 	const [presence, setPresence] = useState(() => activePresence(client))
 	const [problem, setProblem] = useState<string | null>(null)

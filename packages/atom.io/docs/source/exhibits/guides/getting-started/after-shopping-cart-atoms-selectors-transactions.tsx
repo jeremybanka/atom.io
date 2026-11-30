@@ -1,4 +1,4 @@
-import { useI, useO } from "@atom.io/react"
+import { useSetter, useValue } from "@atom.io/react"
 import { atom, atomFamily, runTransaction, selector, transaction } from "atom.io"
 import type { JSX } from "react/jsx-runtime"
 
@@ -106,7 +106,7 @@ const removeCartItemTransaction = transaction<(id: string) => void>({
 const removeCartItem = runTransaction(removeCartItemTransaction)
 
 function AddToCartButton(): JSX.Element {
-	const itemCount = useO(cartItemCountSelector)
+	const itemCount = useValue(cartItemCountSelector)
 
 	return (
 		<button
@@ -121,7 +121,7 @@ function AddToCartButton(): JSX.Element {
 }
 
 function CartItems(): JSX.Element {
-	const items = useO(cartItemsSelector)
+	const items = useValue(cartItemsSelector)
 
 	if (items.length === 0) {
 		return <p>Your cart is empty.</p>
@@ -149,8 +149,8 @@ function CartItems(): JSX.Element {
 }
 
 function CouponInput(): JSX.Element {
-	const couponCode = useO(couponCodeAtom)
-	const setCouponCode = useI(couponCodeAtom)
+	const couponCode = useValue(couponCodeAtom)
+	const setCouponCode = useSetter(couponCodeAtom)
 
 	return (
 		<label>
@@ -166,7 +166,7 @@ function CouponInput(): JSX.Element {
 }
 
 function CartSummary(): JSX.Element {
-	const total = useO(cartTotalSelector)
+	const total = useValue(cartTotalSelector)
 
 	return <p>Total: ${total.toFixed(2)}</p>
 }

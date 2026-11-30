@@ -717,6 +717,61 @@ it(`watches remote selectors only while their rows are displayed`, async () => {
 	}
 })
 
+it(`updates a remote observer badge without scheduling graph jobs`, async () => {
+	const { silo, host, page, worker } = fixture()
+	const countAtom = silo.atom<number>({ key: `count`, default: 4 })
+	silo.getState(countAtom)
+	const first = silo.subscribe(countAtom, () => {})
+	localStorage.setItem(`🔍 Worker Devtools View`, JSON.stringify(`ecology`))
+	const panel = mountWorkerAtomIODevtools(host, page.port)
+	const stop = exposeDevtoolsStore(worker.port, silo)
+	const view = () => host.querySelector<HTMLElement>(`ecology-view`)!
+	const badge = () =>
+		view().querySelector(`[data-graph-id="state:count"] [data-observers]`)
+	const expectCount = async (count: number) => {
+		await vi.waitFor(() => {
+			expect(view().dataset[`ready`]).toBe(`true`)
+			expect(badge()?.getAttribute(`data-observers`)).toBe(String(count))
+			expect(badge()?.textContent).toBe(count ? String(count) : ``)
+		})
+	}
+	try {
+		await expectCount(1)
+		const jobs = view().dataset[`jobs`]
+		expect(Number(jobs)).toBeGreaterThan(0)
+		vi.useFakeTimers()
+		const settle = async () => {
+			await flush()
+			await vi.runAllTimersAsync()
+		}
+		const second = silo.subscribe(countAtom, () => {})
+		await settle()
+		await expectCount(2)
+		expect(view().dataset[`jobs`]).toBe(jobs)
+		const eye = host.querySelector<HTMLButtonElement>(
+			`[aria-label="Observe count"]`,
+		)!
+		eye.click()
+		await settle()
+		await expectCount(3)
+		eye.click()
+		second()
+		first()
+		await settle()
+		await expectCount(0)
+		expect(view().dataset[`jobs`]).toBe(jobs)
+
+		silo.atom<number>({ key: `added`, default: 0 })
+		await settle()
+		expect(view().querySelector(`[data-graph-id="state:added"]`)).not.toBeNull()
+		expect(Number(view().dataset[`jobs`])).toBeGreaterThan(Number(jobs))
+	} finally {
+		vi.useRealTimers()
+		panel.dispose()
+		stop()
+	}
+})
+
 it(`omits observer counts when a worker exposes only selected values`, async () => {
 	const { silo, host, page, worker } = fixture()
 	const countAtom = silo.atom<number>({ key: `count`, default: 0 })

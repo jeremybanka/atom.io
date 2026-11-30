@@ -93,10 +93,11 @@ export function EcologyNodeCard(props: {
 		const { source } = props.item
 		if (!(`kind` in source)) return undefined
 		const { worker, store } = props.tools
-		if (worker) return worker.ecology() ? source.observerCount : undefined
 		// Subscription churn updates labels without rebuilding the graph or its search index.
 		props.observerRevision
-		return peekStateDefinition(store, source.key)?.subject.subscribers.size
+		return worker
+			? worker.observerCount(source.key)
+			: peekStateDefinition(store, source.key)?.subject.subscribers.size
 	}
 	const observerLabel = () =>
 		`${observerCount()} observer${observerCount() === 1 ? `` : `s`}`

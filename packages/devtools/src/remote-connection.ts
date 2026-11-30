@@ -19,6 +19,8 @@ import {
 } from "./transport.ts"
 
 export interface RemotePanelConnection {
+	observerRevision: RegularAtomToken<number>
+	observerCount(key: string): number | undefined
 	views: RemoteStoreViews
 	canObserve(): boolean
 	observed(key: string): boolean
@@ -175,6 +177,8 @@ export function connectRemoteStore(transport: DevtoolsPanelTransport): {
 	}
 	const worker: RemotePanelConnection = {
 		views: projection.views,
+		observerRevision: projection.observerRevision,
+		observerCount: projection.observerCount,
 		canObserve: () => control && supportsObservers,
 		observed: projection.observed,
 		observe(key, observed) {

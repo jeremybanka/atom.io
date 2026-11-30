@@ -388,6 +388,7 @@ function apply<T>(
 
 export function projectRemoteEcology(initial: EcologySnapshot): {
 	read(): EcologySnapshot
+	observerCount(key: string): number | undefined
 	update(change: RemoteEcologyUpdate): boolean
 } {
 	const graph = index(initial)
@@ -404,6 +405,7 @@ export function projectRemoteEcology(initial: EcologySnapshot): {
 	}
 	let snapshot: EcologySnapshot | undefined
 	return {
+		observerCount: (key) => graph.nodes.get(key)?.observerCount,
 		read: () =>
 			(snapshot ??= {
 				version: 1,
@@ -439,7 +441,6 @@ export function projectRemoteEcology(initial: EcologySnapshot): {
 					const previous = graph.nodes.get(node.key)
 					return (
 						node.type !== previous?.type ||
-						node.observerCount !== previous.observerCount ||
 						node.dependencies !== previous.dependencies ||
 						node.dependenciesTruncated !== previous.dependenciesTruncated ||
 						!same(node.family, previous.family)

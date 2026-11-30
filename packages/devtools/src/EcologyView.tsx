@@ -1,6 +1,6 @@
 /** @jsxImportSource @atom.io/spa */
 import type { SpaElement } from "@atom.io/spa"
-import { onCleanup, onCommit, onMount, useId } from "@atom.io/spa"
+import { onCleanup, onCommit, onMount, useGetter, useId } from "@atom.io/spa"
 import type { FutureActivity } from "atom.io/introspection"
 import { animate } from "motion"
 
@@ -180,6 +180,9 @@ export function EcologyView(props: {
 }): SpaElement {
 	const { store, worker } = props.tools
 	const [observerRevision, setObserverRevision] = useLocal(store, 0)
+	const readCountsRevision = worker
+		? useGetter(worker.observerRevision)
+		: observerRevision
 	const refreshObservers = () => {
 		setObserverRevision((previous) => previous + 1)
 	}
@@ -322,7 +325,7 @@ export function EcologyView(props: {
 			<ecology-body>
 				<ecology-map>
 					<EcologyViewport
-						observerRevision={observerRevision()}
+						observerRevision={readCountsRevision()}
 						tools={props.tools}
 						context={props.context}
 						cylinderHeight={state().cylinderHeight}

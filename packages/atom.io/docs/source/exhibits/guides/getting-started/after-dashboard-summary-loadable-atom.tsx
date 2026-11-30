@@ -2,6 +2,8 @@ import { useLoadable } from "@atom.io/react"
 import { atom, type Loadable } from "atom.io"
 import type { JSX } from "react/jsx-runtime"
 
+import { delayedValue } from "../../delayed-value.ts"
+
 type DashboardStats = {
 	openTicketCount: number
 	overdueTicketCount: number
@@ -14,21 +16,18 @@ const EMPTY_DASHBOARD_STATS: DashboardStats = {
 	medianResponseTime: `--`,
 }
 
-async function fetchDashboardStats(): Promise<DashboardStats> {
-	const response = await fetch(`/api/dashboard/stats`)
-	if (!response.ok) {
-		throw new Error(`Could not load dashboard stats.`)
-	}
-	return response.json()
-}
-
 const dashboardStatsAtom = atom<Loadable<DashboardStats>, Error>({
 	key: `dashboardStats`,
-	default: fetchDashboardStats,
+	default: () =>
+		delayedValue({
+			openTicketCount: 12,
+			overdueTicketCount: 3,
+			medianResponseTime: `8 min`,
+		}),
 	catch: [Error],
 })
 
-export function DashboardSummary(): JSX.Element {
+export default function DashboardSummary(): JSX.Element {
 	const stats = useLoadable(dashboardStatsAtom, EMPTY_DASHBOARD_STATS)
 
 	if (stats.error) {

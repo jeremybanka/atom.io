@@ -1,17 +1,16 @@
 import { useLoadable } from "@atom.io/react"
 import { atom, type Loadable } from "atom.io"
 
+import { delayedValue } from "../delayed-value.ts"
+
 const myApiDataAtom = atom<Loadable<{ name: string }>, Error>({
 	key: `myApiData`,
-	default: async () => {
-		const response = await fetch(`https://api.github.com/users/jeremybanka`)
-		return response.json()
-	},
+	default: () => delayedValue({ name: `Ada Lovelace` }),
 	catch: [Error],
 })
 
-export function UrlDisplay(): React.JSX.Element {
-	const myApiData = useLoadable(myApiDataAtom, { name: `Jeremy Banka` })
+export default function AccountName(): React.JSX.Element {
+	const myApiData = useLoadable(myApiDataAtom, { name: `Guest` })
 	return (
 		<div>
 			<h1>

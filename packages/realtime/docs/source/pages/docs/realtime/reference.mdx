@@ -9,6 +9,7 @@ envelope validators are exported beside the functions listed here.
 
 For exhaustive entrypoint inventories, use the package pages for
 [`@atom.io/realtime/client`](/docs/realtime-client),
+[`@atom.io/realtime/spa`](/docs/realtime-client#spa-components),
 [`@atom.io/realtime/react`](/docs/realtime-react),
 [`@atom.io/realtime/server`](/docs/realtime-server), and
 [`@atom.io/realtime/testing/headless`](/docs/realtime-testing).
@@ -190,6 +191,7 @@ For exhaustive entrypoint inventories, use the package pages for
 - `pullMutableAtom` and `pullMutableAtomFamilyMember`
 - `pullSelector` and `pullSelectorFamilyMember`
 - `pushState`
+- `preparePushStore`
 - shared client state for the authenticated socket/user and subscriptions
 
 Every pull/push function accepts an explicit Store and socket and returns a
@@ -383,6 +385,14 @@ disposer.
 		</tbody>
 	</table>
 </table-wrapper>
+
+## <low-emphasis>@atom.io</low-emphasis>/realtime/spa
+
+`usePullAtom` subscribes to an atom and returns its SPA getter. `usePush`
+returns `PushControls` with `getOwnsLease`, `getLease`, and the lease-checked
+`push` command. `useRealtimeService` starts a service after commit and releases
+it with its component. See [SPA components](/docs/realtime-client#spa-components)
+for socket lifetimes and Astro store preparation.
 
 ## <low-emphasis>@atom.io</low-emphasis>/realtime/react
 

@@ -1,6 +1,7 @@
-import { useI } from "@atom.io/react"
+import { StoreContext, useI } from "@atom.io/react"
 import type { Socket } from "@atom.io/realtime"
 import * as RTC from "@atom.io/realtime/client"
+import { IMPLICIT, installIntoStore } from "atom.io/internal"
 import * as React from "react"
 
 export type RealtimeServiceCounter = {
@@ -39,6 +40,10 @@ export const RealtimeProvider: React.FC<{
 	const services = React.useRef(
 		new Map<RealtimeServiceKey, RealtimeServiceCounter>(),
 	).current
+	const store = React.useContext(StoreContext)
+	if (!store.atoms.has(RTC.mySocketKeyAtom.key)) {
+		installIntoStore([RTC.mySocketKeyAtom], store, IMPLICIT.STORE)
+	}
 	const setMySocketKey = useI(RTC.mySocketKeyAtom)
 	React.useEffect(() => {
 		const handleConnect = () => {

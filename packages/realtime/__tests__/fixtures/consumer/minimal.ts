@@ -14,6 +14,7 @@ const require = createRequire(import.meta.url)
 for (const peer of [
 	`react`,
 	`@atom.io/react`,
+	`@atom.io/spa`,
 	`lexical`,
 	`socket.io`,
 	`socket.io-client`,

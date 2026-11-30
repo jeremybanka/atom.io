@@ -10,7 +10,7 @@ export function pullAtom<J extends Json.Serializable>(
 	socket: Socket,
 	token: AtomIO.RegularAtomToken<J, any, any>,
 ): () => void {
-	return createSubscriber(socket, token.key, (key) => {
+	const open = (key: string) => {
 		const stopWatching = employSocket(socket, `serve:${key}`, (data: J) => {
 			setIntoStore(store, token, data)
 		})
@@ -19,5 +19,6 @@ export function pullAtom<J extends Json.Serializable>(
 			socket.emit(`unsub:${key}`)
 			stopWatching()
 		}
-	})
+	}
+	return createSubscriber(socket, token.key, open, { store })
 }

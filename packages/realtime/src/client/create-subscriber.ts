@@ -1,7 +1,9 @@
 import type { Clock, Socket } from "@atom.io/realtime"
 import { systemClock } from "@atom.io/realtime"
+import type { Store } from "atom.io/internal"
 
 type SubData = {
+	store: Store | undefined
 	clock: Clock
 	close: () => void
 	coalesceMs: number
@@ -18,6 +20,8 @@ export const SUBSCRIPTION_COALESCE_MS = 50
 export type SubscriberOptions = {
 	/** Injectable for deterministic coalescing tests. Defaults to wall time. */
 	readonly clock?: Clock
+	/** Store that receives updates for this socket subscription. */
+	readonly store?: Store
 	readonly coalesceMs?: number
 }
 
@@ -44,6 +48,11 @@ export function createSubscriber<K extends string>(
 	let sub = subMap.get(key)
 
 	if (sub) {
+		if (sub.store !== options.store) {
+			throw new Error(
+				`Subscriber "${key}" on this socket is bound to another store. Use one socket per client store.`,
+			)
+		}
 		if (sub.clock !== clock || sub.coalesceMs !== coalesceMs) {
 			throw new Error(
 				`Subscriber "${key}" cannot change its clock or coalescing delay while active`,
@@ -78,6 +87,7 @@ export function createSubscriber<K extends string>(
 		socket.on(`connect`, reconnect)
 		sub = {
 			clock,
+			store: options.store,
 			close: open(key),
 			coalesceMs,
 			completion: null,

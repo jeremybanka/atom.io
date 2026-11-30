@@ -5,6 +5,7 @@ Realtime collaboration for atom.io. Read the package-owned guides in `docs/sourc
 - Shared models and protocol: `@atom.io/realtime`.
 - Framework-neutral clients: `@atom.io/realtime/client`.
 - Node and Socket.IO servers: `@atom.io/realtime/server`.
+- SPA lifecycle bindings: `@atom.io/realtime/spa`.
 - React bindings and Lexical adapter: `@atom.io/realtime/react` and `@atom.io/realtime/react/lexical`.
 - Test clients: `@atom.io/realtime/testing/headless` and `@atom.io/realtime/testing/react`.
 

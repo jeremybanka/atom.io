@@ -6,6 +6,7 @@ const config: UserConfig = defineConfig({
 		"core/index": `src/core/index.ts`,
 		"client/index": `src/client/index.ts`,
 		"server/index": `src/server/index.ts`,
+		"spa/index": `src/spa/index.ts`,
 		"react/index": `src/react/index.ts`,
 		"react/lexical/index": `src/react/lexical/index.ts`,
 		"testing/headless/index": `src/testing/headless/index.ts`,

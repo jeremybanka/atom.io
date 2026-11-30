@@ -16,7 +16,7 @@ export function pullAtomFamilyMember<
 	key: NoInfer<K>,
 ): () => void {
 	const token = findInStore(store, family, key)
-	return createSubscriber(socket, token.key, () => {
+	const open = () => {
 		const stopWatching = employSocket(
 			socket,
 			`serve:${token.key}`,
@@ -29,5 +29,6 @@ export function pullAtomFamilyMember<
 			socket.emit(`unsub:${token.key}`)
 			stopWatching()
 		}
-	})
+	}
+	return createSubscriber(socket, token.key, open, { store })
 }

@@ -8,16 +8,32 @@ import {
 import type { WritableToken } from "atom.io"
 import type { Json } from "atom.io/foundations/json"
 import type { Store } from "atom.io/internal"
-import { setIntoStore, subscribeToState } from "atom.io/internal"
+import {
+	eldest,
+	IMPLICIT,
+	installIntoStore,
+	setIntoStore,
+	subscribeToState,
+} from "atom.io/internal"
 
 import { createSubscriber } from "./create-subscriber.ts"
+
+/** Install the lease and mutex families before rendering or resuming a client. */
+export function preparePushStore(store: Store): void {
+	const root = eldest(store)
+	for (const family of [realtimeLeaseAtoms, mutexAtoms]) {
+		if (!root.families.has(family.key))
+			installIntoStore([family], root, IMPLICIT.STORE)
+	}
+}
 
 export function pushState<J extends Json.Serializable>(
 	store: Store,
 	socket: Socket,
 	token: WritableToken<J>,
 ): () => void {
-	return createSubscriber(socket, `push:${token.key}`, () => {
+	preparePushStore(store)
+	const open = () => {
 		let lease: Extract<RealtimeLeaseStatus, { state: `owned` }> | null = null
 		let publicationSequence = 0
 		let renewTimer: ReturnType<typeof setTimeout> | undefined
@@ -122,5 +138,6 @@ export function pushState<J extends Json.Serializable>(
 			setIntoStore(store, mutexAtoms, token.key, false)
 			setIntoStore(store, realtimeLeaseAtoms, token.key, { state: `idle` })
 		}
-	})
+	}
+	return createSubscriber(socket, `push:${token.key}`, open, { store })
 }

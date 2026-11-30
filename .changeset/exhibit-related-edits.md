@@ -3,4 +3,4 @@
 "atom.io.fyi": patch
 ---
 
-Edit playlist membership from both perspectives and compare per-glyph undo with coordinated transaction history in interactive examples.
+The documentation’s playlist example now shows how adding or removing a track updates both sides of a join. The timeline example lets readers compare undoing one glyph’s move with undoing the transaction across both timelines.

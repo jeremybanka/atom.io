@@ -3,4 +3,4 @@
 "atom.io.fyi": patch
 ---
 
-Let readers resolve overlapping requests in either order and follow both requests and the published value with segmented loading bars in the documentation previews.
+The async state example in the documentation now lets readers resolve two requests in either order. Segmented loading bars show when each request settles and when the atom publishes the newer value.

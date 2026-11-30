@@ -14,6 +14,7 @@ import {
 } from "atom.io/introspection"
 import { takeSnapshot } from "atom.io/testing"
 import { UList } from "atom.io/transceivers/u-list"
+import { Silo as LegacySilo } from "atom-io-legacy"
 import { expect, it, vi } from "vitest"
 
 function setup() {
@@ -26,6 +27,47 @@ function setup() {
 	store.loggers = []
 	return { silo, store }
 }
+
+it(`delivers observer changes and returns working unsubscribe handles during a legacy write batch`, async () => {
+	const legacy = new LegacySilo({
+		name: `legacy`,
+		lifespan: `ephemeral`,
+		isProduction: true,
+	})
+	const store = legacy.store
+	const oldAtom = legacy.atom<number>({ key: `old`, default: 0 })
+	const newAtom = createRegularAtom<number, never, never>(
+		store,
+		{ key: `new`, default: 1 },
+		undefined,
+	)
+	legacy.getState(oldAtom)
+	legacy.getState(newAtom)
+	const observe = vi.fn<(changes: StoreChanges) => void>()
+	const stop = observeStore(store, observe)
+	try {
+		legacy.setState(oldAtom, 4)
+		expect(store.observation!.batch).not.toHaveProperty(`observers`)
+		const first = legacy.subscribe(newAtom, () => {})
+		const second = legacy.subscribe(newAtom, () => {})
+		await Promise.resolve()
+		expect(
+			observe.mock.calls.map(([change]) => [...change.values]),
+		).toContainEqual([oldAtom.key])
+		expect(
+			observe.mock.calls.flatMap(([change]) => [...(change.observers ?? [])]),
+		).toEqual([newAtom.key])
+		expect(store.atoms.get(newAtom.key)!.subject.subscribers.size).toBe(2)
+		observe.mockClear()
+		first()
+		second()
+		await Promise.resolve()
+		expect(store.atoms.get(newAtom.key)!.subject.subscribers.size).toBe(0)
+		expect(observe.mock.lastCall?.[0].observers).toEqual(new Set([newAtom.key]))
+	} finally {
+		stop()
+	}
+})
 
 it(`reports restored state subscriptions to listeners on the surviving store`, async () => {
 	const { silo, store } = setup()

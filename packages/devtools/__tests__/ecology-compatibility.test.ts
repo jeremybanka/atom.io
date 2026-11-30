@@ -1,5 +1,4 @@
 import { createRegularAtom, type RootStore } from "atom.io/internal"
-import { observeStore, type StoreChanges } from "atom.io/introspection"
 import { Silo } from "atom-io-legacy"
 import { expect, it, vi } from "vitest"
 
@@ -24,34 +23,6 @@ function mixedStore() {
 	legacy.getState(newAtom)
 	return { legacy, store, oldAtom, newAtom }
 }
-
-it(`delivers observer changes and returns working unsubscribe handles during a legacy write batch`, async () => {
-	const { legacy, store, oldAtom, newAtom } = mixedStore()
-	const observe = vi.fn<(changes: StoreChanges) => void>()
-	const stop = observeStore(store, observe)
-	try {
-		legacy.setState(oldAtom, 4)
-		expect(store.observation!.batch).not.toHaveProperty(`observers`)
-		const first = legacy.subscribe(newAtom, () => {})
-		const second = legacy.subscribe(newAtom, () => {})
-		await Promise.resolve()
-		expect(
-			observe.mock.calls.map(([change]) => [...change.values]),
-		).toContainEqual([oldAtom.key])
-		expect(
-			observe.mock.calls.flatMap(([change]) => [...(change.observers ?? [])]),
-		).toEqual([newAtom.key])
-		expect(store.atoms.get(newAtom.key)!.subject.subscribers.size).toBe(2)
-		observe.mockClear()
-		first()
-		second()
-		await Promise.resolve()
-		expect(store.atoms.get(newAtom.key)!.subject.subscribers.size).toBe(0)
-		expect(observe.mock.lastCall?.[0].observers).toEqual(new Set([newAtom.key]))
-	} finally {
-		stop()
-	}
-})
 
 it(`shows live counts only for capable definitions and keeps legacy value previews current`, async () => {
 	const { legacy, store, oldAtom, newAtom } = mixedStore()

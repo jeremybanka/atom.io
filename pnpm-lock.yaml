@@ -480,6 +480,9 @@ importers:
       arktype:
         specifier: 2.2.10
         version: 2.2.10
+      atom-io-legacy:
+        specifier: npm:atom.io@0.54.14
+        version: atom.io@0.54.14(happy-dom@21.0.4)
       breakage:
         specifier: 0.10.2
         version: 0.10.2(supports-color@10.2.2)(zod@4.6.7)

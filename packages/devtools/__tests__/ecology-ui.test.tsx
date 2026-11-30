@@ -2303,11 +2303,20 @@ it(`switches between inspected roots and follows component reads into the editor
 		expect(output.textContent).toBe(`Row · 1 direct read`)
 		const button = (key: string) =>
 			field.querySelector<HTMLButtonElement>(`button[data-key="${key}"]`)!
-		const observers = () => button(`total`).firstElementChild!.textContent
-		expect(observers()).toBe(`selector · 0 observers`)
+		const observers = () => button(`total`).querySelector(`[data-observers]`)!
+		expect(observers().textContent).toBe(``)
+		expect(
+			observers().querySelector(`[data-editor-icon="eyeClosed"]`),
+		).not.toBeNull()
 		await f.click(`Observe total`)
 		await paint()
-		expect(observers()).toBe(`selector · 1 observer`)
+		expect(observers().textContent).toBe(`1`)
+		expect(
+			observers().querySelector(`[data-editor-icon="eyeOpen"]`),
+		).not.toBeNull()
+		expect(button(`total`).getAttribute(`aria-label`)).toBe(
+			`total · selector · 1 observer`,
+		)
 		expect(output.textContent).toBe(`Row · 1 direct read`)
 		button(`total`).click()
 		await paint()

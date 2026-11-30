@@ -272,15 +272,15 @@ it(`updates page geometry on source mutations and scroll, and clears a removed s
 		draw()
 		const button = rail.querySelector(`button`)!
 		expect(button.textContent).toBe(`Stateunrecorded`)
-		expect(stage.querySelector<SVGElement>(`path`)!.style.stroke).toBe(
-			`var(--accent)`,
-		)
+		expect(
+			stage.querySelector<SVGElement>(`[data-field] > svg > path`)!.style.stroke,
+		).toBe(`var(--accent)`)
 		const bounds = vi
 			.spyOn(button, `getBoundingClientRect`)
 			.mockReturnValue(new DOMRect(0, 300, 30, 20))
 		scroll(rail)
 		draw()
-		expect(stage.querySelector(`path`)).toBeNull()
+		expect(stage.querySelector(`[data-field] > svg > path`)).toBeNull()
 		bounds.mockRestore()
 		component.subscribe(store, `second`)
 		draw()

@@ -7,6 +7,7 @@ import { projectPage } from "./ecology-page-projection.ts"
 import type { EcologyPageSource, PageComponent } from "./ecology-page-source.ts"
 import { tracePageReads } from "./ecology-page-trace.ts"
 import css from "./EcologyPage.module.css"
+import { EditorIcon } from "./EditorIcon.tsx"
 
 export function EcologyPage(props: {
 	page: EcologyPageSource
@@ -31,7 +32,8 @@ export function EcologyPage(props: {
 		const stage = root.querySelector<HTMLElement>(`[data-stage]`)!
 		const field = root.querySelector<HTMLElement>(`[data-field]`)!
 		const rail = root.querySelector<HTMLElement>(`[data-states]`)!
-		const wires = root.querySelector(`svg`)!
+		const wires = field.querySelector(`:scope > svg`)!
+		const icons = root.querySelector(`ecology-eye-icons`)!
 		const picker = root.querySelector(`select`)!
 		const slider = root.querySelector(`input`)!
 		slider.value = win.matchMedia(`(prefers-reduced-motion: reduce)`).matches
@@ -150,11 +152,30 @@ export function EcologyPage(props: {
 				oldButtons.delete(key)
 				button.setAttribute(`aria-pressed`, String(key === selected))
 				if (node) button.style.setProperty(`--node-color`, ecologyColor(node))
+				button.firstElementChild!.textContent = role
 				const count = props.observerCount(key)
-				button.firstElementChild!.textContent =
-					count === undefined
-						? role
-						: `${role} · ${count} observer${count === 1 ? `` : `s`}`
+				const previous = button.querySelector<HTMLElement>(`[data-observers]`)
+				if (count === undefined) {
+					previous?.remove()
+					button.removeAttribute(`aria-label`)
+				} else {
+					const description = `${count} observer${count === 1 ? `` : `s`}`
+					button.setAttribute(`aria-label`, `${key} · ${role} · ${description}`)
+					if (previous?.dataset[`observers`] !== String(count)) {
+						const badge = previous ?? doc.createElement(`span`)
+						badge.dataset[`observers`] = String(count)
+						badge.title = description
+						badge.setAttribute(`aria-hidden`, `true`)
+						const eye = count
+							? icons.firstElementChild!
+							: icons.lastElementChild!
+						badge.replaceChildren(
+							count ? String(count) : ``,
+							eye.cloneNode(true),
+						)
+						button.append(badge)
+					}
+				}
 				button.style.order = String(states.size)
 				states.set(key, button)
 			}
@@ -321,6 +342,10 @@ export function EcologyPage(props: {
 				/>
 			</ecology-page-field>
 			<output aria-live="polite" />
+			<ecology-eye-icons hidden>
+				<EditorIcon name="eyeOpen" />
+				<EditorIcon name="eyeClosed" />
+			</ecology-eye-icons>
 		</ecology-page>
 	)
 }

@@ -58,7 +58,7 @@ try {
 	await clickWord(`Stoneware`)
 	await name(`stoneware`).waitFor()
 	assert.equal(await name(`linen`).count(), 0)
-	const wires = inspector.locator(`svg path`)
+	const wires = inspector.locator(`[data-field] > svg > path`)
 	assert.equal(await wires.count(), 2)
 	const output = process.env[`ECOLOGY_PAGE_SCREENSHOTS`]
 	async function picture(filename: string) {

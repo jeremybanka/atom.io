@@ -443,6 +443,64 @@ try {
 		assert.equal(await recached.text(), freshHtml)
 	}
 
+	const ecology = page.getByRole(`link`, { name: `Ecology`, exact: true })
+	if (development) {
+		await ecology.click()
+		const panel = page.getByTestId(`atom-io-devtools`)
+		await panel.getByRole(`tab`, { name: `selectors` }).click()
+		await panel.getByRole(`tab`, { name: `ecology` }).click()
+		const pageMode = panel.getByRole(`button`, { name: `Page`, exact: true })
+		await pageMode.click()
+		await page.locator(`ecology-page`).waitFor()
+		await page.getByRole(`button`, { name: `Graph`, exact: true }).click()
+		await page.locator(`ecology-page`).waitFor({ state: `detached` })
+		await pageMode.click()
+		const projection = page.locator(`ecology-page`)
+		await page.locator(`#inventory input`).first().fill(`42`)
+		await projection.getByText(`42`, { exact: true }).waitFor()
+		await projection.getByText(`House`, { exact: true }).click()
+		await projection.getByRole(`button`, { name: /product\(1\)/ }).click()
+		await projection.getByText(`Consumers of product(1)`).waitFor()
+		assert.ok((await projection.locator(`svg path`).count()) > 0)
+		await projection.getByText(`Purchase`, { exact: true }).click()
+		const related = projection.getByRole(`group`, { name: `Related states` })
+		await related.getByRole(`button`, { name: /purchaseOrderUnits/ }).click()
+		await related.getByRole(`button`, { name: /reorderUnits\(1\)/ }).click()
+		await related.getByRole(`button`, { name: /targetStock\(1\)/ }).click()
+		assert.equal(await related.getByText(`marketReserve`).count(), 0)
+		const inventory = page.locator(`#inventory`)
+		await inventory.getByRole(`button`, { name: `Market day` }).click()
+		await related.getByText(`marketReserve`, { exact: true }).waitFor()
+		await inventory.getByRole(`slider`).fill(`18`)
+		await inventory
+			.locator(`.order-line`)
+			.first()
+			.getByText(`Order 6 units`)
+			.waitFor()
+
+		await page.emulateMedia({ colorScheme: `light` })
+		await page.getByRole(`button`, { name: `Dark mode` }).click()
+		await page.waitForFunction(
+			() =>
+				getComputedStyle(document.querySelector(`debugger-panel`)!)
+					.colorScheme === `dark`,
+		)
+
+		await page.getByRole(`link`, { name: `Stockroom`, exact: true }).click()
+		await page.waitForSelector(`astro-island[client="load"]:not([ssr])`)
+		await panel.waitFor({ state: `detached` })
+		assert.equal(await cards.first().locator(`input`).inputValue(), `42`)
+		assert.equal(
+			await page
+				.getByRole(`button`, { name: `Dark mode` })
+				.getAttribute(`aria-pressed`),
+			`true`,
+		)
+	} else {
+		assert.equal(await ecology.count(), 0)
+		assert.equal((await fetch(origin + `/ecology`)).status, 404)
+	}
+
 	assert.deepEqual(errors, [])
 	const executable = await Promise.all(scripts)
 	assert.ok(executable.length > 0)

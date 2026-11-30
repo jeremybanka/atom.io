@@ -12,6 +12,35 @@ export default defineConfig({
 		// Cache the public HTML and its resumption sidecar as one snapshot.
 		[`/`]: { maxAge: 60 },
 	},
-	integrations: [resumability(), spa()],
+	integrations: [
+		resumability(),
+		spa(),
+		{
+			name: `stockroom-ecology`,
+			hooks: {
+				"astro:config:setup"({ command, injectRoute, updateConfig }) {
+					if (command === `dev`) {
+						// Discover the inspector before the first click so Vite can keep the live store.
+						updateConfig({
+							vite: {
+								optimizeDeps: {
+									include: [
+										`@atom.io/devtools`,
+										`@atom.io/devtools/ecology`,
+										`@atom.io/devtools > motion`,
+										`@atom.io/devtools > three`,
+									],
+								},
+							},
+						})
+						injectRoute({
+							pattern: `/ecology`,
+							entrypoint: `./src/ecology/Inspector.astro`,
+						})
+					}
+				},
+			},
+		},
+	],
 	vite: { plugins: [reylo()] },
 })

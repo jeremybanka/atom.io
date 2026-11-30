@@ -7,6 +7,23 @@ ecology-toolbar.class {
 		background: var(--window-content-fill);
 		border-bottom: 1px solid var(--line);
 	}
+	> ecology-modes {
+		display: flex;
+		align-items: stretch;
+		height: 32px;
+		max-width: 55%;
+		overflow-x: auto;
+	}
+	> ecology-modes > button {
+		height: 100%;
+		white-space: nowrap;
+		padding-inline: 7px;
+		border: 1px solid var(--line);
+	}
+	> ecology-modes > button[aria-pressed="true"] {
+		color: var(--accent);
+		box-shadow: inset 0 -2px var(--accent);
+	}
 	> ecology-actions {
 		display: flex;
 		gap: 3px;
@@ -20,6 +37,9 @@ ecology-toolbar.class {
 		height: 32px;
 		padding: 0;
 		border: 1px solid var(--line);
+	}
+	> ecology-actions > button[hidden] {
+		display: none;
 	}
 	> button[data-action="search"] {
 		display: none;

@@ -43,6 +43,7 @@ export function createEcologyController(
 	committed(): void
 	refresh(generatedKey?: string): void
 	setHistory(id: string, history?: GraphHistory): void
+	selectPageState(key: string | null): void
 	viewOutcome(owner: string, outcome: string): boolean
 } {
 	const document = host.ownerDocument
@@ -826,6 +827,10 @@ export function createEcologyController(
 		scheduleLive()
 	})
 	return {
+		selectPageState(stateKey) {
+			if (stateKey !== null) select(`state:${stateKey}`, true)
+			else if (context.selected !== null) action(`clear`)
+		},
 		refresh,
 		viewOutcome(owner, outcome) {
 			if (!model?.all.has(owner)) return false

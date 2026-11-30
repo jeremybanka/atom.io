@@ -358,6 +358,7 @@ export default {
 		},
 		"templates/spa-astro-ssr": {
 			entry: [
+				"src/ecology/Inspector.astro",
 				"src/pages/**/*.astro!",
 				"src/pages/**/*.{ts,tsx}!",
 				"astro.config.ts!",

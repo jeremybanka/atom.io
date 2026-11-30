@@ -64,6 +64,12 @@ ecology-view.class {
 			var(--action-inset) + var(--action-size) + var(--action-gap)
 		);
 	}
+	> ecology-body[data-page="true"] {
+		grid-template-columns: minmax(0, 1fr) minmax(220px, 26%);
+	}
+	> ecology-body[data-page="true"] > ecology-map > ecology-map-actions {
+		display: none;
+	}
 	@container atom-io-devtools (max-width: 650px) {
 		> ecology-body {
 			display: flex;

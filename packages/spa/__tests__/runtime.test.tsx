@@ -840,3 +840,46 @@ describe(`server rendering and hydration`, () => {
 		warning.mockRestore()
 	})
 })
+
+it(`reports DOM ownership and active reads for each inspected component lifetime`, () => {
+	const { silo, countAtom, host } = fixture()
+	const stopRead = vi.fn(),
+		dispose = vi.fn()
+	const region = {
+		component: vi.fn(),
+		node: vi.fn(),
+		subscribe: vi.fn(() => stopRead),
+	}
+	const component = vi.fn(() => region)
+	const inspectPage = vi.fn(() => ({
+		component,
+		node: vi.fn(),
+		subscribe: vi.fn(),
+		dispose,
+	}))
+	function Counter() {
+		const read = useGetter(countAtom)
+		return <strong>{read()}</strong>
+	}
+	// Anonymous render functions still receive a usable inspection label.
+	const Anonymous = () => <i />
+	Object.defineProperty(Anonymous, `name`, { value: `` })
+	const root = render(
+		() => (
+			<>
+				<Counter />
+				<Anonymous />
+			</>
+		),
+		host,
+		{ store: silo.store, inspectPage },
+	)
+	expect(inspectPage).toHaveBeenCalledWith(host, silo.store)
+	expect(component).toHaveBeenCalledWith(`Component`)
+	expect(component).toHaveBeenCalledWith(`Counter`)
+	expect(region.node).toHaveBeenCalledWith(host.querySelector(`strong`))
+	expect(region.subscribe).toHaveBeenCalledWith(silo.store, countAtom.key)
+	root.dispose()
+	expect(stopRead).toHaveBeenCalledTimes(1)
+	expect(dispose).toHaveBeenCalledTimes(1)
+})

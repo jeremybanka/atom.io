@@ -22,64 +22,38 @@
 	src: url("./fonts/Theia0.3-500.otf") format("opentype");
 }
 :where(debugger-panel, ecology-panel, window-overlay, [data-atom-io-theme]) {
-	--bg-color: #111;
-	--bg-tint-1: #171717;
-	--bg-tint-2: #1c1c1c;
-	--bg-tint-3: #222;
-	--bg-shade-1: #0a0a0a;
-	--bg-shade-2: #070707;
-	--bg-shade-3: #000;
-	--ink: #fff;
-	--ink-muted: #aaa;
-	--ink-disabled: #888;
-	--ink-strong: #fff;
-	--line: #444;
+	--bg-color: light-dark(#f9f9f9, #111);
+	--bg-tint-1: light-dark(#fdfdfd, #171717);
+	--bg-tint-2: light-dark(#fff, #1c1c1c);
+	--bg-tint-3: light-dark(#fff, #222);
+	--bg-shade-1: light-dark(#f6f6f6, #0a0a0a);
+	--bg-shade-2: light-dark(#f0f0f0, #070707);
+	--bg-shade-3: light-dark(#e8e8e8, #000);
+	--ink: light-dark(#333, #fff);
+	--ink-muted: light-dark(#666, #aaa);
+	--ink-disabled: light-dark(#777, #888);
+	--ink-strong: light-dark(#222, #fff);
+	--line: light-dark(#ccc, #444);
 	--line-strong: #888;
-	--accent: #83c6ff;
-	--error-ink: #ff9ab1;
-	--error-surface: #2c1219;
-	--change-added: #143520;
-	--change-removed: #381722;
+	--accent: light-dark(#0059b3, #83c6ff);
+	--error-ink: light-dark(#9a0026, #ff9ab1);
+	--error-surface: light-dark(#ffe8ee, #2c1219);
+	--change-added: light-dark(#e5f5e9, #143520);
+	--change-removed: light-dark(#ffe8ee, #381722);
 	--surface-shell: var(--bg-shade-2);
 	--surface-inactive: var(--bg-shade-1);
 	--surface-content: var(--bg-color);
-	--surface-graph: #050505;
+	--surface-graph: light-dark(#f7f7f5, #050505);
 	--surface-search: var(--bg-shade-1);
 	--surface-hover: var(--bg-tint-3);
 	--surface-focus: var(--bg-color);
 	--drawer-surface: var(--bg-shade-1);
-	--bg-hard-1: var(--bg-shade-1);
-	--bg-hard-2: var(--bg-shade-2);
-	--bg-soft-1: var(--bg-tint-1);
-	--bg-soft-2: var(--bg-tint-2);
+	--bg-hard-1: light-dark(var(--bg-tint-1), var(--bg-shade-1));
+	--bg-hard-2: light-dark(var(--bg-tint-2), var(--bg-shade-2));
+	--bg-soft-1: light-dark(var(--bg-shade-1), var(--bg-tint-1));
+	--bg-soft-2: light-dark(var(--bg-shade-2), var(--bg-tint-2));
 	--brand-color: #c03;
-	color-scheme: dark;
-	@media (prefers-color-scheme: light) {
-		--bg-color: #f9f9f9;
-		--surface-graph: #f7f7f5;
-		--bg-tint-1: #fdfdfd;
-		--bg-tint-2: #fff;
-		--bg-tint-3: #fff;
-		--bg-shade-1: #f6f6f6;
-		--bg-shade-2: #f0f0f0;
-		--bg-shade-3: #e8e8e8;
-		--ink: #333;
-		--ink-muted: #666;
-		--ink-disabled: #777;
-		--ink-strong: #222;
-		--line: #ccc;
-		--line-strong: #888;
-		--accent: #0059b3;
-		--error-ink: #9a0026;
-		--error-surface: #ffe8ee;
-		--change-added: #e5f5e9;
-		--change-removed: #ffe8ee;
-		--bg-hard-1: var(--bg-tint-1);
-		--bg-hard-2: var(--bg-tint-2);
-		--bg-soft-1: var(--bg-shade-1);
-		--bg-soft-2: var(--bg-shade-2);
-		color-scheme: light;
-	}
+	color-scheme: var(--atom-io-color-scheme, light dark);
 }
 
 /* Scoped native control and typography resets shared by all debugger components. */

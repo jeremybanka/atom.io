@@ -3,7 +3,64 @@ import { useGetter, useId, useLoadable, useSetter, useStore } from "@atom.io/spa
 import { resetInStore } from "atom.io/internal"
 
 import { api, type Product } from "./api.ts"
-import { productAtoms, productIds, saveStatusAtoms } from "./state.ts"
+import {
+	marketDayAtom,
+	marketReserveAtom,
+	productAtoms,
+	productIds,
+	purchaseOrderSelector,
+	reorderSelectors,
+	saveStatusAtoms,
+} from "./state.ts"
+
+function PurchaseOrder(): SpaElement {
+	const total = useGetter(purchaseOrderSelector)
+	const marketDay = useGetter(marketDayAtom)
+	const setMarketDay = useSetter(marketDayAtom)
+	const reserve = useGetter(marketReserveAtom)
+	const setReserve = useSetter(marketReserveAtom)
+	return (
+		<section class="plan-summary" aria-label="Purchase order">
+			<strong>
+				Purchase order ·{" "}
+				{total() === null ? `Awaiting counts` : `${total()} units`}
+			</strong>
+			<button
+				type="button"
+				aria-pressed={marketDay()}
+				onClick={() => {
+					setMarketDay(!marketDay())
+				}}
+			>
+				Market day
+			</button>
+			{marketDay() ? (
+				<label>
+					Reserve per product · {reserve()} units{" "}
+					<input
+						type="range"
+						min="0"
+						max="24"
+						step="1"
+						value={reserve()}
+						onInput={(event) => {
+							setReserve(event.currentTarget.valueAsNumber)
+						}}
+					/>
+				</label>
+			) : null}
+		</section>
+	)
+}
+
+function OrderLine(props: { id: number }): SpaElement {
+	const units = useGetter(reorderSelectors, props.id)
+	return (
+		<p class="order-line">
+			{units() === null ? `Awaiting count` : `Order ${units()} units`}
+		</p>
+	)
+}
 
 function StockCard(props: { id: number }): SpaElement {
 	const store = useStore()
@@ -72,6 +129,7 @@ function StockCard(props: { id: number }): SpaElement {
 			<p class="preview" data-preview>
 				{product().value.stock} units available
 			</p>
+			<OrderLine id={props.id} />
 			<p role="status">{product().error?.message ?? status().message}</p>
 			<footer>
 				<button
@@ -98,10 +156,13 @@ function StockCard(props: { id: number }): SpaElement {
 
 export default function Inventory(props: { id: string }): SpaElement {
 	return (
-		<div class="product-grid" data-island={props.id}>
-			{productIds.map((id) => (
-				<StockCard key={id} id={id} />
-			))}
+		<div data-island={props.id}>
+			<PurchaseOrder />
+			<div class="product-grid">
+				{productIds.map((id) => (
+					<StockCard key={id} id={id} />
+				))}
+			</div>
 		</div>
 	)
 }

@@ -198,6 +198,15 @@ async function checkVisualTreatment(
 				b = inactive.getBoundingClientRect(),
 				selected = getComputedStyle(active),
 				rest = getComputedStyle(inactive)
+			const swatch = document.createElement(`span`)
+			swatch.style.cssText = `color:var(--bg-hard-1);background-color:var(--bg-shade-1);border-color:var(--bg-tint-1)`
+			el.append(swatch)
+			const {
+				color: hard,
+				backgroundColor: shade,
+				borderTopColor: tint,
+			} = getComputedStyle(swatch)
+			swatch.remove()
 			return {
 				noise: {
 					opacity: noise.opacity,
@@ -229,9 +238,9 @@ async function checkVisualTreatment(
 					content: getComputedStyle(el.querySelector(`debugger-content`)!)
 						.backgroundColor,
 					inactive: rest.backgroundColor,
-					hard: getComputedStyle(el).getPropertyValue(`--bg-hard-1`).trim(),
-					shade: getComputedStyle(el).getPropertyValue(`--bg-shade-1`).trim(),
-					tint: getComputedStyle(el).getPropertyValue(`--bg-tint-1`).trim(),
+					hard,
+					shade,
+					tint,
 				},
 			}
 		})

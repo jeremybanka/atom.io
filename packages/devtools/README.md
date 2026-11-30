@@ -358,6 +358,25 @@ export function attachEcology(host: HTMLElement, store: RootStore): () => void {
 
 ```
 
+The experimental Page view inspects local DOM roots rendered or hydrated with SPA's development build. Pass the inspection callback when mounting the application. Open Ecology on the same store and click Page in the toolbar. When multiple roots are registered, each has its own button.
+
+```ts
+import { inspectEcologyPage } from "@atom.io/devtools/ecology"
+import { type Children, render, type SpaRoot } from "@atom.io/spa"
+import type { RootStore } from "atom.io/internal"
+
+export function mountInspectedApp(
+	host: HTMLElement,
+	store: RootStore,
+	view: () => Children,
+): SpaRoot {
+	return render(view, host, { store, inspectPage: inspectEcologyPage })
+}
+
+```
+
+Click a region of the projected page, or pick its mounted component from the list, to see its active atom and selector reads. Click a state to inspect its dependencies, or select an atom in the editor to highlight visible consumers reached through selectors. Each related state shows its live observer count when the core provides it. The editor’s eye toggle keeps its subscription when you switch between Page and Graph. Layer spacing adjusts the perspective down to a flat view. The projection samples boxes, text, and loaded images into inert layers. Range sliders, number fields, checkboxes, and radio buttons show their live values in those layers. Click a projected control to inspect its component and edit the original control to change the value. Complex clipping, native controls, and custom graphics have approximate representations.
+
 The ecology tab captures the store on entry and updates as state and observed dependencies change. Affected cards briefly flash, including family cards for changes to their members. Reduced-motion preferences skip the flash. SPA’s Three.js Canvas places atoms and atom families on a descending helix around an invisible cylinder, with selectors ascending on a parallel helix 180° opposite at equal height. Cylinder proportions follow the canvas aspect ratio; resizing preserves orbit direction and relative zoom without recapturing application state. A subtle ground grid follows the camera perspective and fades into the distance below the nodes, against a near-black or off-white backdrop with the shared noise texture. Viewer-facing DOM cards show names, Atom/Selector categories and a short cached-value preview, or a grey en dash when uncached. Family cards show member counts. Painted cards show bounded custom toString output, array lengths, Map and Set sizes, and class names. Plain objects keep their shallow marker. Graph captures use shallow previews. Pending Futures show a springy loader with a one-second minimum cycle, a brief windback when their fate changes, and a one-second completion badge. Caught errors play an explosion as striped bands close in from the top and bottom of the card. The bands settle quickly and stay visible after the animation. Reduced-motion preferences keep the indicators still.
 
 Transactions, timelines, and timeline families appear on a third helix. They have color-matched icons and can be searched by name or primitive type in local and remote Ecology. Timelines show their current cursor and retained step count. Timeline families include empty definitions and expand to show instantiated members.
@@ -435,7 +454,7 @@ Sizes are exact minified and level-9 gzip JavaScript byte counts. Declarations, 
 
 | Recipe                        | Entry                         | Minified JS |   Gzip JS |
 | ----------------------------- | ----------------------------- | ----------: | --------: |
-| Interactive app with debugger | `tonnage-recipes/debugger.ts` | 1,056,492 B | 316,795 B |
+| Interactive app with debugger | `tonnage-recipes/debugger.ts` | 1,069,338 B | 321,483 B |
 
 Report maintained with [tonnage](https://github.com/jeremybanka/tonnage).
 

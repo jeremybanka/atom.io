@@ -6,6 +6,7 @@ import css from "./EcologyGuide.module.css"
 export function EcologyGuide(props: {
 	marker: string
 	notice: string
+	pageAvailable?: boolean
 }): SpaElement {
 	return (
 		<ecology-guide class={css.class}>
@@ -27,6 +28,18 @@ export function EcologyGuide(props: {
 					</button>
 				</guide-heading>
 				<article tabIndex={0} aria-label="Ecology user guide">
+					{props.pageAvailable ? (
+						<section>
+							<h3>Inspect the page</h3>
+							<p>
+								Choose Page, then click a region or pick a component to see its
+								active reads. Solid wires connect components to states they
+								observe. Dashed lines connect selectors to their dependencies.
+								Select a state to trace its visible consumers. Move Layer spacing
+								to zero for a flat view.
+							</p>
+						</section>
+					) : null}
 					<h3>Navigate the graph</h3>
 					<p>
 						Drag to orbit, right-drag to pan, and scroll to zoom. On touch

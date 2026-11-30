@@ -7,6 +7,7 @@ export type {
 	Accessor,
 	Children,
 	Component,
+	PageInspection,
 	RootOptions,
 	SpaElement,
 	TimelineControls,

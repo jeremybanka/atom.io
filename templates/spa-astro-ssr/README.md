@@ -46,6 +46,8 @@ SSG is also compatible with resumption: the seed data is produced during the bui
 
 Both views use the same two module-scoped product tokens in one browser store and resumption scope. The initial stock counts come directly from SQLite during SSR. The first island hydrates its existing DOM without making an RPC request. Change a quantity before scrolling to the second view: that delayed island mounts fresh and immediately shows the edit. Editing, saving, or reloading a product updates both views; other products retain their values. Reload from database resets the atom, whose client closure calls tRPC for the latest row. Saving checks the database revision and increments it. If another count has been saved since yours loaded, the mutation rejects the stale write; reload before trying again.
 
+In development, open Ecology from the navigation. The floating atom.io debugger inspects the same store as the live inventory. Select its Ecology tab and click Page. Click a projected stock card to see the atoms it reads, or click an atom to see its consumers. Drag Layer spacing to separate the cards in depth. The purchase order sums two per-product reorder selectors. Each compares the live count with its shelf target. Turn on Market day to include the shared reserve, then adjust it or edit a count to see the order change. The editable inventory shares state with the stock-counting page. Dark mode follows the system until you choose a theme in the navigation.
+
 Visit How it works and return. Astro's ClientRouter removes the old DOM and SPA releases the island subscriptions, while the application store and resumption scope stay alive. Returning islands render fresh from those live values, so an incoming server response cannot overwrite your edits. Refresh explicitly to fetch new server data. A full page load starts a new application from SSR again. Shared client requests receive the application scope's AbortSignal; navigation keeps that scope alive, while a full page exit aborts it. Resetting does not cancel earlier requests by itself.
 
 ## Integrations
@@ -65,7 +67,36 @@ export default defineConfig({
 		// Cache the public HTML and its resumption sidecar as one snapshot.
 		[`/`]: { maxAge: 60 },
 	},
-	integrations: [resumability(), spa()],
+	integrations: [
+		resumability(),
+		spa(),
+		{
+			name: `stockroom-ecology`,
+			hooks: {
+				"astro:config:setup"({ command, injectRoute, updateConfig }) {
+					if (command === `dev`) {
+						// Discover the inspector before the first click so Vite can keep the live store.
+						updateConfig({
+							vite: {
+								optimizeDeps: {
+									include: [
+										`@atom.io/devtools`,
+										`@atom.io/devtools/ecology`,
+										`@atom.io/devtools > motion`,
+										`@atom.io/devtools > three`,
+									],
+								},
+							},
+						})
+						injectRoute({
+							pattern: `/ecology`,
+							entrypoint: `./src/ecology/Inspector.astro`,
+						})
+					}
+				},
+			},
+		},
+	],
 	vite: { plugins: [reylo()] },
 })
 
@@ -163,7 +194,13 @@ Reylo infers the row type from SQL and the database schema. The return type flow
 ## Module-scoped atom defaults
 
 ```ts
-import { atomFamily, type Loadable } from "atom.io"
+import {
+	atom,
+	atomFamily,
+	type Loadable,
+	selector,
+	selectorFamily,
+} from "atom.io"
 import { resumable } from "resumability"
 
 import { api, type Product } from "./api.ts"
@@ -191,6 +228,45 @@ export const saveStatusAtoms = atomFamily<
 >({
 	key: `saveStatus`,
 	default: { saving: false, message: `` },
+})
+
+export const marketDayAtom = atom<boolean>({ key: `marketDay`, default: false })
+export const marketReserveAtom = atom<number>({
+	key: `marketReserve`,
+	default: 12,
+})
+const shelfTargetAtoms = atomFamily<number, number>({
+	key: `shelfTarget`,
+	default: (id) => (id === 1 ? 30 : 20),
+})
+const targetSelectors = selectorFamily<number, number>({
+	key: `targetStock`,
+	get:
+		(id) =>
+		({ get }) =>
+			get(shelfTargetAtoms, id) +
+			(get(marketDayAtom) ? get(marketReserveAtom) : 0),
+})
+export const reorderSelectors = selectorFamily<number | null, number>({
+	key: `reorderUnits`,
+	get:
+		(id) =>
+		({ get }) => {
+			const product = get(productAtoms, id)
+			if (product instanceof Promise || product instanceof Error) return null
+			return Math.max(0, get(targetSelectors, id) - product.stock)
+		},
+})
+export const purchaseOrderSelector = selector<number | null>({
+	key: `purchaseOrderUnits`,
+	get: ({ get }) => {
+		const quantities = productIds.map((id) => get(reorderSelectors, id))
+		return quantities.reduce<number | null>(
+			(total, units) =>
+				total === null || units === null ? null : total + units,
+			0,
+		)
+	},
 })
 
 ```

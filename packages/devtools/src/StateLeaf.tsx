@@ -2,9 +2,10 @@
 import type { Children, SpaElement } from "@atom.io/spa"
 import { onCleanup, onMount, useGetter, useSetter } from "@atom.io/spa"
 import type { ReadableToken, WritableToken } from "atom.io"
-import { disposeFromStore, getFromStore, resetInStore } from "atom.io/internal"
+import { disposeFromStore, resetInStore } from "atom.io/internal"
 import { peekState, peekStateDefinition } from "atom.io/introspection"
 
+import type { EcologyObservers } from "./ecology-observers.ts"
 import { EditorButton } from "./EditorButton.tsx"
 import { JsonEditor } from "./JsonEditor.tsx"
 import type { RemoteCachedValue } from "./remote-protocol.ts"
@@ -13,6 +14,7 @@ import type { EditorTools } from "./store.ts"
 
 type Token = ReadableToken<unknown, any, any>
 export function StateLeaf(props: {
+	observers?: EcologyObservers
 	tools: EditorTools
 	token: Token
 	grouped?: boolean
@@ -31,7 +33,10 @@ export function StateLeaf(props: {
 	const canOperate = worker?.canControl() !== false
 	const projection = worker?.cache(token.key)
 	const watch =
-		projection && worker!.canGenerate() && token.type.includes(`selector`)
+		projection &&
+		(!props.cachedOnly || !worker!.canObserve()) &&
+		worker!.canGenerate() &&
+		token.type.includes(`selector`)
 			? worker!.watchSelector(token.key)
 			: undefined
 	if (watch) onCleanup(watch.dispose)
@@ -62,6 +67,28 @@ export function StateLeaf(props: {
 	const requireCurrent = () => {
 		if (definition() !== captured) throw new Error(`State was disposed.`)
 	}
+	const observed = () => {
+		props.capture
+		if (projection) getValue()
+		return props.observers!.has(token.key)
+	}
+	const eye = () =>
+		props.observers &&
+		(!worker || worker.canObserve()) && (
+			<EditorButton
+				icon={observed() ? `eyeOpen` : `eyeClosed`}
+				label={`Observe ${token.key}`}
+				pressed={observed()}
+				onClick={() => {
+					props.tools.attempt(() => {
+						requireCurrent()
+						const uncached = !cache!().present
+						props.observers!.set(token.key, !observed())
+						if (uncached && !worker) props.onInitialize?.()
+					})
+				}}
+			/>
+		)
 	const resetButton = () =>
 		!worker &&
 		writableToken && (
@@ -117,22 +144,20 @@ export function StateLeaf(props: {
 				<node-heading>
 					{props.label ?? <h3>{token.family?.subKey ?? token.key}</h3>}
 					<span>–</span>
-					{canOperate && (
-						<EditorButton
-							icon="generate"
-							label={`Generate ${token.key}`}
-							onClick={() => {
-								props.tools.attempt(() => {
-									requireCurrent()
-									if (projection) generate()
-									else {
-										getFromStore(props.tools.store, token)
-										props.onInitialize?.()
-									}
-								})
-							}}
-						/>
-					)}
+					{eye()}
+					{worker?.canGenerate() &&
+						(!props.observers || !worker.canObserve()) && (
+							<EditorButton
+								icon="generate"
+								label={`Generate ${token.key}`}
+								onClick={() => {
+									props.tools.attempt(() => {
+										requireCurrent()
+										generate()
+									})
+								}}
+							/>
+						)}
 					{resetButton()}
 				</node-heading>
 			) : (
@@ -145,6 +170,7 @@ export function StateLeaf(props: {
 					}
 					actions={
 						<>
+							{eye()}
 							{resetButton()}
 							{token.family && canOperate && (
 								<EditorButton

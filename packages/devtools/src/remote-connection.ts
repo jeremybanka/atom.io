@@ -19,7 +19,12 @@ import {
 } from "./transport.ts"
 
 export interface RemotePanelConnection {
+	observerRevision: RegularAtomToken<number>
+	observerCount(key: string): number | undefined
 	views: RemoteStoreViews
+	canObserve(): boolean
+	observed(key: string): boolean
+	observe(key: string, observed: boolean): void
 	canGenerate(): boolean
 	error: RegularAtomToken<string>
 	ready: RegularAtomToken<boolean>
@@ -60,6 +65,7 @@ export function connectRemoteStore(transport: DevtoolsPanelTransport): {
 	})
 	const projection = createRemoteProjection(silo)
 	let closed = false
+	let supportsObservers = false
 	let control = false
 	let mode: `store` | `snapshot` | undefined
 	let nextSequence = 1
@@ -148,6 +154,7 @@ export function connectRemoteStore(transport: DevtoolsPanelTransport): {
 			}
 			mode = data.type
 			if (data.type === `store`) {
+				supportsObservers = data.snapshot.supportsObservers === true
 				control = data.snapshot.control
 				projection.apply(data.snapshot)
 			} else {
@@ -170,6 +177,19 @@ export function connectRemoteStore(transport: DevtoolsPanelTransport): {
 	}
 	const worker: RemotePanelConnection = {
 		views: projection.views,
+		observerRevision: projection.observerRevision,
+		observerCount: projection.observerCount,
+		canObserve: () => control && supportsObservers,
+		observed: projection.observed,
+		observe(key, observed) {
+			if (closed && !observed) return
+			try {
+				command({ type: `observe`, key, observed })
+			} catch (error) {
+				connectionLost()
+				if (observed) throw error
+			}
+		},
 		canGenerate: () => control && mode === `store`,
 		error: errorAtom,
 		ready: readyAtom,

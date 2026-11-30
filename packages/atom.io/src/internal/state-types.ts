@@ -30,7 +30,8 @@ export type AtomIOState = {
 	key: string
 	family?: FamilyMetadata
 	install: (store: RootStore) => void
-	subject: Subject<StateUpdate<any>>
+	/** Only subjects that announce membership changes expose a live count. */
+	subject: Subject<StateUpdate<any>> & { readonly observerCount?: number }
 }
 export type RegularAtom<T, E> = Flat<
 	AtomIOState & {

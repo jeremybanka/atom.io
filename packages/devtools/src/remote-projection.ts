@@ -26,6 +26,7 @@ import type {
 import type { RemoteStoreViews, StateTokenIndex, TimelineView } from "./store.ts"
 
 type StateEntry = {
+	observed?: boolean
 	source: RemoteStateToken
 	cache: RegularAtomToken<RemoteCachedValue>
 	revision: number | undefined
@@ -34,6 +35,9 @@ type TransactionHistory = readonly TransactionOutcomeEvent<
 	TransactionToken<any>
 >[]
 interface RemoteProjection {
+	observerRevision: RegularAtomToken<number>
+	observerCount(key: string): number | undefined
+	observed(key: string): boolean
 	views: RemoteStoreViews
 	apply(snapshot: RemoteStoreSnapshot): void
 	update(update: RemoteStoreUpdate): void
@@ -65,6 +69,7 @@ export function createRemoteProjection(silo: Silo): RemoteProjection {
 			{ key: projectionKey(key), default: () => initial },
 			undefined,
 		)
+	const observerRevision = owned(`observer revision`, 0)
 	const atomIndex = owned<StateTokenIndex>(`atoms`, new Map())
 	const selectorIndex = owned<StateTokenIndex>(`selectors`, new Map())
 	const pendingIndexes = new Map<
@@ -138,7 +143,7 @@ export function createRemoteProjection(silo: Silo): RemoteProjection {
 	}
 
 	function updateStates(changed: RemoteStoreUpdate[`states`]) {
-		for (const { token, cache, revision, editable } of changed) {
+		for (const { token, cache, revision, editable, observed } of changed) {
 			let entry = states.get(token.key)
 			if (
 				entry &&
@@ -153,6 +158,7 @@ export function createRemoteProjection(silo: Silo): RemoteProjection {
 				entry = addState(token)
 				states.set(token.key, entry)
 			}
+			entry.observed = observed === true
 			entry.revision = editable ? revision : undefined
 			if (cache.status === `value`) setCachedValue(store, token.key, cache.value)
 			else deleteCachedValue(store, token.key)
@@ -236,8 +242,16 @@ export function createRemoteProjection(silo: Silo): RemoteProjection {
 			if (previous.length !== history.length || history.append.length > 0)
 				silo.setState(view, () => readHistory(previous, history))
 		}
-		if (change.ecology && ecology!.update(change.ecology))
-			for (const listener of listeners) listener()
+		if (change.ecology) {
+			const graph = ecology!
+			const countsChanged = change.ecology.nodes.upsert.some(
+				(node) => node.observerCount !== graph.observerCount(node.key),
+			)
+			const topologyChanged = graph.update(change.ecology)
+			if (countsChanged)
+				silo.setState(observerRevision, (revision) => revision + 1)
+			if (topologyChanged) for (const listener of listeners) listener()
+		}
 	}
 
 	return {
@@ -257,6 +271,9 @@ export function createRemoteProjection(silo: Silo): RemoteProjection {
 		update,
 		updateStates,
 		cache: (key) => states.get(key)?.cache,
+		observerRevision,
+		observerCount: (key) => ecology?.observerCount(key),
+		observed: (key) => states.get(key)?.observed === true,
 		revision: (key) => states.get(key)?.revision,
 		timelineRevision: (key) => timelines.get(key)?.revision,
 		ecology: () => ecology?.read(),

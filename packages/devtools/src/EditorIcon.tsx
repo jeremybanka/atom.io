@@ -2,6 +2,8 @@
 import type { SpaElement } from "@atom.io/spa"
 
 const paths = {
+	eyeOpen: `M1 8q7-10 14 0Q8 18 1 8Zm9 0a2 2 0 1 0-4 0 2 2 0 0 0 4 0Z`,
+	eyeClosed: `M1 4.5q7 8 14 0M4 7.5l-2 2m6-1v3m4-4 2 2`,
 	generate: `M9 1 3 9h4l-1 6 7-8H9l1-6Z`,
 	reset: `M3 6a5 5 0 1 1 0 4M3 3v3h3`,
 	add: `M8 3v10M3 8h10`,

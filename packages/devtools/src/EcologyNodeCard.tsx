@@ -2,7 +2,7 @@
 import { onCleanup, onMount, type SpaElement, useStore } from "@atom.io/spa"
 import type { MotionAttributes } from "@atom.io/spa/motion"
 import { bindScene } from "@atom.io/spa/renderer"
-import { peekState } from "atom.io/introspection"
+import { peekState, peekStateDefinition } from "atom.io/introspection"
 import type { Scene } from "three"
 // eslint-disable-next-line import/extensions -- Three addon exports require the .js suffix.
 import { CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js"
@@ -25,6 +25,7 @@ import { type createEcologyMotion, FAMILY_SPRING } from "./ecology-motion.ts"
 import css from "./EcologyNodeCard.module.css"
 import { EcologyPrimitiveIcon } from "./EcologyPrimitiveIcon.tsx"
 import type { EcologyActivity } from "./EcologyView.tsx"
+import { EditorIcon } from "./EditorIcon.tsx"
 import { type EditorTools, useLocal } from "./store.ts"
 import { cardValuePreview } from "./value.ts"
 
@@ -37,6 +38,7 @@ export function EcologyNodeCard(props: {
 	item: GraphItem
 	expanded?: boolean | undefined
 	tools: EditorTools
+	observerRevision?: number | undefined
 	activity?: EcologyActivity | undefined
 	completedLoads: WeakSet<object>
 	reducedMotion: MediaQueryList
@@ -87,9 +89,21 @@ export function EcologyNodeCard(props: {
 				: `${ecologyOperationLabels.timeline} · ${ecologyTimelinePosition(source, timeline?.())}`
 		return `${source.kind === `atom` ? `Atom` : `Selector`} · ${detailValue()}`
 	}
+	const observerCount = () => {
+		const { source } = props.item
+		if (!(`kind` in source)) return undefined
+		const { worker, store } = props.tools
+		// Subscription churn updates labels without rebuilding the graph or its search index.
+		props.observerRevision
+		return worker
+			? worker.observerCount(source.key)
+			: peekStateDefinition(store, source.key)?.subject.observerCount
+	}
+	const observerLabel = () =>
+		`${observerCount()} observer${observerCount() === 1 ? `` : `s`}`
 	const description = () => {
 		const item = props.item
-		return `${item.history ? item.label : item.key} · ${detail(item.source)}`
+		return `${item.history ? item.label : item.key} · ${detail(item.source)}${observerCount() === undefined ? `` : ` · ${observerLabel()}`}`
 	}
 	const title = () => {
 		const item = props.item
@@ -358,6 +372,16 @@ export function EcologyNodeCard(props: {
 					<EcologyPrimitiveIcon source={props.item.source} placement="detail" />
 					{detail(props.item.source)}
 				</small>
+				{observerCount() !== undefined && (
+					<span
+						data-observers={observerCount()}
+						title={observerLabel()}
+						aria-hidden="true"
+					>
+						{observerCount()! > 0 && <span>{observerCount()}</span>}
+						<EditorIcon name={observerCount() ? `eyeOpen` : `eyeClosed`} />
+					</span>
+				)}
 				{feedbackState().future && (
 					<span data-future-indicator aria-hidden="true">
 						<span data-loading-glyph />

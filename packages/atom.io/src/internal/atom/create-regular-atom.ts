@@ -6,14 +6,13 @@ import type {
 	UpdateHandler,
 } from "atom.io"
 import type { Canonical } from "atom.io/foundations/canonical"
-import { Subject } from "atom.io/foundations/subject"
 
 import { eldest, newest } from "../lineage.ts"
 import { resetInStore, setIntoStore } from "../set-state/index.ts"
 import type { RegularAtom } from "../state-types.ts"
 import type { Store } from "../store/index.ts"
 import { deposit } from "../store/index.ts"
-import { recordStoreChange } from "../store-observation.ts"
+import { recordStoreChange, StateSubject } from "../store-observation.ts"
 import { subscribeToState } from "../subscribe/index.ts"
 import type { RootStore } from "../transaction/index.ts"
 import type { InternalRole } from "./has-role.ts"
@@ -39,7 +38,10 @@ export function createRegularAtom<T, K extends Canonical, E>(
 		)
 		return deposit(existing) as RegularAtomToken<T, K, E>
 	}
-	const subject = new Subject<{ newValue: T; oldValue: T }>()
+	const subject = new StateSubject<{ newValue: T; oldValue: T }>(
+		store,
+		options.key,
+	)
 	const newAtom: RegularAtom<T, E> = {
 		...options,
 		type,

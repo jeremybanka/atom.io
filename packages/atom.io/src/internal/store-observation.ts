@@ -1,5 +1,7 @@
 import type { TransactionOutcomeEvent, TransactionToken } from "atom.io"
+import { Subject } from "atom.io/foundations/subject"
 
+import { eldest } from "./lineage.ts"
 import { isReservedIntrospectionKey } from "./reserved-keys.ts"
 import type { Store } from "./store/index.ts"
 import type { RootStore } from "./transaction/is-root-store.ts"
@@ -16,6 +18,8 @@ export interface StoreChanges {
 	readonly values: ReadonlySet<string>
 	/** State keys registered, replaced, or disposed. */
 	readonly states: ReadonlySet<string>
+	/** State keys whose subscriber membership changed in this batch. */
+	readonly observers?: ReadonlySet<string>
 	/** State family keys registered or replaced. */
 	readonly families: ReadonlySet<string>
 	/** Timeline family keys registered in this batch, when present. */
@@ -45,6 +49,7 @@ type Listener = (changes: StoreChanges) => void
 type Edge = { upstream: string; downstream: string; source: string | undefined }
 type Batch = {
 	values: Set<string>
+	observers: Set<string>
 	states: Set<string>
 	families: Set<string>
 	timelineFamilies: Set<string>
@@ -81,6 +86,7 @@ function getBatch(store: Store, observation: StoreObservation): Batch {
 	if (observation.batch) return observation.batch
 	const batch = {
 		values: new Set<string>(),
+		observers: new Set<string>(),
 		states: new Set<string>(),
 		families: new Set<string>(),
 		timelineFamilies: new Set<string>(),
@@ -109,6 +115,7 @@ function getBatch(store: Store, observation: StoreObservation): Batch {
 		const {
 			values,
 			states,
+			observers,
 			families,
 			timelineFamilies,
 			futures,
@@ -120,6 +127,7 @@ function getBatch(store: Store, observation: StoreObservation): Batch {
 		if (
 			values.size ||
 			states.size ||
+			observers.size ||
 			families.size ||
 			timelineFamilies.size ||
 			dependencies.size ||
@@ -132,6 +140,7 @@ function getBatch(store: Store, observation: StoreObservation): Batch {
 					listener({
 						values,
 						states,
+						...(observers.size > 0 && { observers }),
 						families,
 						...(timelineFamilies.size > 0 && { timelineFamilies }),
 						dependencies,
@@ -143,6 +152,26 @@ function getBatch(store: Store, observation: StoreObservation): Batch {
 					})
 	})
 	return batch
+}
+
+/** Report subscription changes for state subjects, including selector roots and timeline scopes. */
+export class StateSubject<T> extends Subject<T> {
+	private readonly store: RootStore
+	private readonly key: string
+
+	public constructor(store: Store, key: string) {
+		super()
+		this.store = eldest(store)
+		this.key = key
+	}
+
+	public get observerCount(): number {
+		return this.subscribers.size
+	}
+
+	protected override subscribersChanged(): void {
+		recordStoreChange(this.store, `observers`, this.key)
+	}
 }
 
 export function recordFutureActivity(
@@ -164,6 +193,7 @@ export function recordStoreChange(
 	kind:
 		| `values`
 		| `states`
+		| `observers`
 		| `families`
 		| `timelines`
 		| `timelineDefinitions`
@@ -172,8 +202,16 @@ export function recordStoreChange(
 	key: string,
 ): void {
 	const observation = store.observation
-	if (observation && !isReservedIntrospectionKey(key))
-		getBatch(store, observation)[kind].add(key)
+	if (!observation || isReservedIntrospectionKey(key)) return
+	const batch = getBatch(store, observation)
+	if (kind === `observers` && !batch.observers) {
+		// An older runtime owns this flush and cannot deliver observer keys.
+		// Share its listener set and coalesce these keys in a separate microtask.
+		batch.observers = getBatch(store, {
+			listeners: observation.listeners,
+		}).observers
+	}
+	batch[kind].add(key)
 }
 
 export function recordTransactionRegistration(store: Store, key: string): void {

@@ -5,6 +5,7 @@ import { peekStateDefinition } from "atom.io/introspection"
 
 import type { GraphItem } from "./ecology-graph.ts"
 import { EDITOR_SPRING } from "./ecology-motion.ts"
+import type { EcologyObservers } from "./ecology-observers.ts"
 import css from "./EcologyEditorRow.module.css"
 import { EcologyNodeName } from "./EcologyNodeName.tsx"
 import { EcologyOperationHistory } from "./EcologyOperationHistory.tsx"
@@ -18,6 +19,7 @@ export type EcologyEditorSection = `selected` | `related` | `rest`
 export function EcologyEditorRow(props: {
 	layoutGroup: string
 	release(id: string): void
+	observers: EcologyObservers
 	tools: EditorTools
 	item: GraphItem
 	section: EcologyEditorSection
@@ -119,6 +121,7 @@ export function EcologyEditorRow(props: {
 				/>
 			) : definition() ? (
 				<StateLeaf
+					observers={props.observers}
 					key={identity()}
 					tools={props.tools}
 					token={deposit(definition()!)}

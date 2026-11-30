@@ -54,11 +54,12 @@ export function EcologyGuide(props: {
 					<p>
 						The ecology editor stays beside the graph on wide screens and below
 						it on narrow screens. Selected, related and other nodes have separate
-						sections. Cached values have nested editors; Generate explicitly
-						reads a missing value and can evaluate a default or selector. Reset
-						restores writable state to its defaults. Node details retain
-						dependency information and root tracing. Show more nodes admits
-						additional rows.
+						sections. State cards show how many active subscriptions each state
+						has. Open the eye in an editor row to read the state and attach an
+						experimental devtools observer. Close it to release that
+						subscription. Reset restores writable state to its defaults. Node
+						details retain dependency information and root tracing. Show more
+						nodes admits additional rows.
 					</p>
 					<h3>Search and filter</h3>
 					<p>
@@ -101,9 +102,8 @@ export function EcologyGuide(props: {
 						stays visible in a muted color until another load or an error.
 						Observed dependencies can be stale, incomplete or truncated. Search
 						covers only captured metadata; full store totals are unknown after a
-						truncated capture. Generate reads or evaluates a state. Expanding
-						object properties and changing editor values are explicit
-						interactions.
+						truncated capture. Expanding object properties and changing editor
+						values are explicit interactions.
 					</p>
 				</article>
 			</dialog>

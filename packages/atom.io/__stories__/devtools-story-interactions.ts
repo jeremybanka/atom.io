@@ -231,7 +231,7 @@ export const playOrderRoots: Play = async (context) => {
 				await tools.choose(key)
 				await expect(
 					within(tools.inspector()).getByRole(`button`, {
-						name: `Generate ${key}`,
+						name: `Observe ${key}`,
 					}),
 				).toBeVisible()
 			}

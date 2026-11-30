@@ -3,8 +3,12 @@ export class Subject<T> {
 
 	public subscribers: Map<string, this[`Subscriber`]> = new Map()
 
+	protected subscribersChanged?(): void
+
 	public subscribe(key: string, subscriber: this[`Subscriber`]): () => void {
+		const size = this.subscribers.size
 		this.subscribers.set(key, subscriber)
+		if (size !== this.subscribers.size) this.subscribersChanged?.()
 		const unsubscribe = () => {
 			this.unsubscribe(key)
 		}
@@ -12,7 +16,7 @@ export class Subject<T> {
 	}
 
 	private unsubscribe(key: string) {
-		this.subscribers.delete(key)
+		if (this.subscribers.delete(key)) this.subscribersChanged?.()
 	}
 
 	public next(value: T): void {

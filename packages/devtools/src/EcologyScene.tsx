@@ -49,6 +49,7 @@ export function EcologyScene(props: {
 	cylinderHeight: number
 	generation: number
 	items: GraphItem[]
+	observerRevision?: number | undefined
 	activity?: ReadonlyMap<string, EcologyActivity>
 	edges: EcologyLine[]
 	familyConnections?: readonly FamilyConnection[] | undefined
@@ -367,6 +368,7 @@ export function EcologyScene(props: {
 						isHistoryOwner(item) ? props.expanded?.has(item.id) : undefined
 					}
 					tools={props.tools}
+					observerRevision={props.observerRevision}
 					activity={props.activity?.get(item.id)}
 					completedLoads={props.context.completedLoads}
 					reducedMotion={reducedMotion}

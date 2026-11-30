@@ -439,14 +439,14 @@ it(`projects retained history and the observed graph and time travels in the wor
 
 		await tab(`ecology`)
 		expect(silo.store.valueMap.has(doubleSelector.key)).toBe(false)
-		const generate = await vi.waitFor(() => {
+		const observe = await vi.waitFor(() => {
 			const button = host.querySelector<HTMLButtonElement>(
-				`button[aria-label="Generate double"]`,
+				`button[aria-label="Observe double"]`,
 			)
 			expect(button).not.toBeNull()
 			return button!
 		})
-		generate.click()
+		observe.click()
 		await flush()
 		expect(worker.postMessage).toHaveBeenLastCalledWith(
 			expect.objectContaining({
@@ -461,7 +461,27 @@ it(`projects retained history and the observed graph and time travels in the wor
 				}),
 			}),
 		)
+		const eye = () =>
+			host.querySelector<HTMLButtonElement>(
+				`button[aria-label="Observe double"]`,
+			)!
+		expect(eye().getAttribute(`aria-pressed`)).toBe(`true`)
+		eye().click()
+		await flush()
+		expect(eye().getAttribute(`aria-pressed`)).toBe(`false`)
+		expect(
+			silo.store.readonlySelectors.get(doubleSelector.key)!.subject.subscribers
+				.size,
+		).toBe(0)
+		eye().click()
+		await flush()
+		page.postMessage.mockClear()
 		await tab(`selectors`)
+		expect(page.postMessage).toHaveBeenCalledWith({
+			type: `observe`,
+			key: doubleSelector.key,
+			observed: false,
+		})
 		expect(
 			host.querySelector<HTMLInputElement>(`[aria-label="double"]`)?.value,
 		).toBe(`14`)
@@ -592,14 +612,23 @@ it(`batches tab generation and only sends changed state and graph records`, asyn
 				selectors.map(({ key }, watch) => ({ key, watch })),
 			),
 		})
-		expect(worker.postMessage).not.toHaveBeenCalled()
+		expect(worker.postMessage).toHaveBeenCalledOnce()
+		expect(update().states).toEqual([])
+		expect(update().ecology?.nodes.upsert).toContainEqual(
+			expect.objectContaining({ key: selectors[0].key, observerCount: 0 }),
+		)
 		expect(
 			host.querySelector<HTMLInputElement>(`input[aria-label="cached"]`)?.value,
 		).toBe(`8`)
 		page.postMessage.mockClear()
+		worker.postMessage.mockClear()
 		await tab(`selectors`)
 		expect(page.postMessage).toHaveBeenCalledOnce()
-		expect(worker.postMessage).not.toHaveBeenCalled()
+		expect(worker.postMessage).toHaveBeenCalledOnce()
+		expect(update().states).toEqual([])
+		expect(update().ecology?.nodes.upsert).toContainEqual(
+			expect.objectContaining({ key: selectors[0].key, observerCount: 1 }),
+		)
 	} finally {
 		panel.dispose()
 		stop()
@@ -686,6 +715,205 @@ it(`watches remote selectors only while their rows are displayed`, async () => {
 		panel.dispose()
 		stop()
 	}
+})
+
+it(`disconnects and releases all remote observers if a teardown send fails`, async () => {
+	const { silo, host, page, worker } = fixture()
+	const firstSelector = silo.selector<number>({ key: `first`, get: () => 1 })
+	const secondSelector = silo.selector<number>({ key: `second`, get: () => 2 })
+	localStorage.setItem(`🔍 Worker Devtools View`, JSON.stringify(`ecology`))
+	const panel = mountWorkerAtomIODevtools(host, page.port)
+	const stop = exposeDevtoolsStore(worker.port, silo)
+	try {
+		for (const { key } of [firstSelector, secondSelector]) {
+			const eye = await vi.waitFor(() => {
+				const button = host.querySelector<HTMLButtonElement>(
+					`[aria-label="Observe ${key}"]`,
+				)
+				expect(button).not.toBeNull()
+				return button!
+			})
+			eye.click()
+			await flush()
+			expect(
+				silo.store.readonlySelectors.get(key)!.subject.subscribers.size,
+			).toBe(1)
+		}
+		page.postMessage.mockImplementationOnce(() => {
+			throw new Error(`release failed`)
+		})
+		host.querySelector<HTMLButtonElement>(`[data-testid="view-atoms"]`)!.click()
+		await flush()
+		expect(host.querySelector(`[role="alert"]`)?.textContent).toBe(
+			`Remote devtools disconnected`,
+		)
+		for (const { key } of [firstSelector, secondSelector])
+			expect(
+				silo.store.readonlySelectors.get(key)!.subject.subscribers.size,
+			).toBe(0)
+		expect(worker.close).toHaveBeenCalledOnce()
+	} finally {
+		panel.dispose()
+		stop()
+	}
+})
+
+it(`updates a remote observer badge without scheduling graph jobs`, async () => {
+	const { silo, host, page, worker } = fixture()
+	const countAtom = silo.atom<number>({ key: `count`, default: 4 })
+	silo.getState(countAtom)
+	const first = silo.subscribe(countAtom, () => {})
+	localStorage.setItem(`🔍 Worker Devtools View`, JSON.stringify(`ecology`))
+	const panel = mountWorkerAtomIODevtools(host, page.port)
+	const stop = exposeDevtoolsStore(worker.port, silo)
+	const view = () => host.querySelector<HTMLElement>(`ecology-view`)!
+	const badge = () =>
+		view().querySelector(`[data-graph-id="state:count"] [data-observers]`)
+	const expectCount = async (count: number) => {
+		await vi.waitFor(() => {
+			expect(view().dataset[`ready`]).toBe(`true`)
+			expect(badge()?.getAttribute(`data-observers`)).toBe(String(count))
+			expect(badge()?.textContent).toBe(count ? String(count) : ``)
+		})
+	}
+	try {
+		await expectCount(1)
+		const jobs = view().dataset[`jobs`]
+		expect(Number(jobs)).toBeGreaterThan(0)
+		vi.useFakeTimers()
+		const settle = async () => {
+			await flush()
+			await vi.runAllTimersAsync()
+		}
+		const second = silo.subscribe(countAtom, () => {})
+		await settle()
+		await expectCount(2)
+		expect(view().dataset[`jobs`]).toBe(jobs)
+		const eye = host.querySelector<HTMLButtonElement>(
+			`[aria-label="Observe count"]`,
+		)!
+		eye.click()
+		await settle()
+		await expectCount(3)
+		eye.click()
+		second()
+		first()
+		await settle()
+		await expectCount(0)
+		expect(view().dataset[`jobs`]).toBe(jobs)
+
+		silo.atom<number>({ key: `added`, default: 0 })
+		await settle()
+		expect(view().querySelector(`[data-graph-id="state:added"]`)).not.toBeNull()
+		expect(Number(view().dataset[`jobs`])).toBeGreaterThan(Number(jobs))
+	} finally {
+		vi.useRealTimers()
+		panel.dispose()
+		stop()
+	}
+})
+
+it(`omits observer counts when a worker exposes only selected values`, async () => {
+	const { silo, host, page, worker } = fixture()
+	const countAtom = silo.atom<number>({ key: `count`, default: 0 })
+	localStorage.setItem(`🔍 Worker Devtools View`, JSON.stringify(`ecology`))
+	const panel = mountWorkerAtomIODevtools(host, page.port)
+	const stop = exposeDevtoolsStore(worker.port, silo, [{ token: countAtom }])
+	try {
+		await vi.waitFor(() => {
+			const card = host.querySelector(
+				`ecology-node-card [data-graph-id="state:count"]`,
+			)
+			expect(card).not.toBeNull()
+			expect(card!.querySelector(`[data-observers]`)).toBeNull()
+		})
+	} finally {
+		panel.dispose()
+		stop()
+	}
+})
+
+it(`generates an uncached Ecology value on a worker without observer support`, async () => {
+	const { silo, host, page, worker } = fixture()
+	const countAtom = silo.atom<number>({ key: `count`, default: 6 })
+	const legacySelector = silo.selector<number>({
+		key: `legacy`,
+		get: ({ get }) => get(countAtom) + 1,
+	})
+	worker.postMessage.mockImplementation((data) => {
+		const message = data as RemoteMessage
+		queueMicrotask(() => {
+			page.receive(
+				message.type === `store`
+					? {
+							...message,
+							snapshot: { ...message.snapshot, supportsObservers: false },
+						}
+					: message,
+			)
+		})
+	})
+	localStorage.setItem(`🔍 Worker Devtools View`, JSON.stringify(`ecology`))
+	const panel = mountWorkerAtomIODevtools(host, page.port)
+	const stop = exposeDevtoolsStore(worker.port, silo)
+	try {
+		await flush()
+		const generate = await vi.waitFor(() => {
+			const button = host.querySelector<HTMLButtonElement>(
+				`[aria-label="Generate legacy"]`,
+			)
+			expect(button).not.toBeNull()
+			return button!
+		})
+		host
+			.querySelector<HTMLButtonElement>(`[aria-label="Generate count"]`)!
+			.click()
+		await flush()
+		expect(page.postMessage).toHaveBeenCalledWith({
+			type: `generate`,
+			key: countAtom.key,
+		})
+		expect(silo.store.valueMap.has(legacySelector.key)).toBe(false)
+		generate.click()
+		await flush()
+		expect(page.postMessage).toHaveBeenCalledWith({
+			type: `generate`,
+			key: `legacy`,
+			watch: expect.any(Number),
+		})
+		const subject = silo.store.readonlySelectors.get(legacySelector.key)!.subject
+		expect(subject.subscribers.size).toBe(1)
+		silo.setState(countAtom, 8)
+		await vi.waitFor(() => {
+			expect(
+				host.querySelector<HTMLInputElement>(`input[aria-label="legacy"]`)
+					?.value,
+			).toBe(`9`)
+		})
+		host.querySelector<HTMLButtonElement>(`[data-testid="view-atoms"]`)!.click()
+		await flush()
+		expect(subject.subscribers.size).toBe(0)
+	} finally {
+		panel.dispose()
+		stop()
+	}
+})
+
+it(`sends an immediate selector watch once and tolerates cleanup after disconnect`, async () => {
+	const { page } = channel()
+	const connection = connectRemoteStore(messagePortTransport(page.port))
+	const watch = connection.worker.watchSelector(`selector`)
+	watch.generate(true)
+	watch.generate()
+	await flush()
+	expect(page.postMessage.mock.calls).toEqual([
+		[{ type: `generate`, key: `selector`, watch: 0 }],
+	])
+	connection.close()
+	connection.worker.observe(`selector`, false)
+	expect(() => {
+		connection.worker.observe(`selector`, true)
+	}).toThrow(`disconnected`)
 })
 
 it(`discards a queued watch when its row unmounts before sending`, async () => {
@@ -849,6 +1077,9 @@ it(`updates affected Ecology members and adjacency without revisiting unrelated 
 
 		silo.disposeState(itemsAtoms, `one`)
 		related.mockClear()
+		expect(
+			track.update(ecologyChanges({ values: [member.key] })),
+		).toBeUndefined()
 		const removed = track.update(ecologyChanges({ states: [member.key] }))!
 		expect(related).not.toHaveBeenCalled()
 		expect(removed.nodes.remove).toEqual([member.key])

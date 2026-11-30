@@ -4,14 +4,13 @@ import type {
 	MutableAtomToken,
 	UpdateHandler,
 } from "atom.io"
-import { Subject } from "atom.io/foundations/subject"
 
 import { eldest, newest } from "../lineage.ts"
 import { createStandaloneSelector } from "../selector/index.ts"
 import { resetInStore, setIntoStore } from "../set-state/index.ts"
 import type { MutableAtom } from "../state-types.ts"
 import { deposit, type Store } from "../store/index.ts"
-import { recordStoreChange } from "../store-observation.ts"
+import { recordStoreChange, StateSubject } from "../store-observation.ts"
 import { subscribeToState } from "../subscribe/index.ts"
 import type { RootStore } from "../transaction/index.ts"
 import { Tracker } from "./tracker.ts"
@@ -41,10 +40,10 @@ export function createMutableAtom<T extends Transceiver<any, any, any>>(
 		)
 		return deposit(existing)
 	}
-	const subject = new Subject<{
+	const subject = new StateSubject<{
 		newValue: T
 		oldValue: T
-	}>()
+	}>(store, options.key)
 	const newAtom: MutableAtom<T> = {
 		...options,
 		type,

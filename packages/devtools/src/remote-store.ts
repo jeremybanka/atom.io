@@ -19,6 +19,7 @@ import {
 	peekStateDefinition,
 } from "atom.io/introspection"
 
+import { createEcologyObservers } from "./ecology-observers.ts"
 import {
 	appendTransactionHistory,
 	historyOutcomeSequence,
@@ -124,6 +125,8 @@ export function exposeWholeStore(
 	const watches = new Map<string, { ids: Set<number>; stop(): void }>()
 	const revisions = new Map<string, number>()
 	const changedStates = new Set<string>()
+	const observers = createEcologyObservers(store)
+	const changedObservers = new Set<string>()
 	const changedDefinitions = new Set<string>()
 	const changedFamilies = new Set<string>()
 	const changedDependencies = new Set<string>()
@@ -160,6 +163,7 @@ export function exposeWholeStore(
 		sentStates.add(key)
 		return {
 			token,
+			...(observers.has(key) && { observed: true }),
 			cache: cached.present
 				? { status: `value`, value }
 				: { status: `uncached` },
@@ -189,6 +193,7 @@ export function exposeWholeStore(
 			store.writableSelectors,
 		]
 		const snapshot: RemoteStoreSnapshot = {
+			supportsObservers: true,
 			control,
 			states: [],
 			timelines: [],
@@ -232,7 +237,7 @@ export function exposeWholeStore(
 			else if (sentStates.delete(key)) update.removedStates.push(key)
 		}
 		const graph = ecology.update({
-			values: changedStates,
+			values: new Set([...changedStates, ...changedObservers]),
 			states: changedDefinitions,
 			families: changedFamilies,
 			dependencies: changedDependencies,
@@ -241,6 +246,7 @@ export function exposeWholeStore(
 		})
 		if (graph) update.ecology = graph
 		changedStates.clear()
+		changedObservers.clear()
 		changedDefinitions.clear()
 		changedFamilies.clear()
 		changedDependencies.clear()
@@ -285,6 +291,7 @@ export function exposeWholeStore(
 		if (closed) return
 		closed = true
 		for (const stop of cleanup) stop()
+		observers.dispose()
 		for (const { stop } of watches.values()) stop()
 		closeDevtoolsTransport(transport, notify)
 	}
@@ -304,6 +311,12 @@ export function exposeWholeStore(
 		try {
 			if (!control) throw new Error(`Remote devtools is inspection only`)
 			if (!visible(data.key)) throw new Error(`Remote state is unavailable`)
+			if (data.type === `observe`) {
+				observers.set(data.key, data.observed)
+				changedStates.add(data.key)
+				schedule()
+				return
+			}
 			if (data.type === `release`) {
 				const watch = watches.get(data.key)
 				if (watch?.ids.delete(data.watch) && watch.ids.size === 0) {
@@ -378,6 +391,7 @@ export function exposeWholeStore(
 	try {
 		cleanup.push(
 			observeStore(store, (changes) => {
+				for (const key of changes.observers ?? []) changedObservers.add(key)
 				const { states, values, families, dependencies, timelines } = changes
 				for (const key of new Set([...states, ...values])) {
 					revisions.set(key, (revisions.get(key) ?? 0) + 1)

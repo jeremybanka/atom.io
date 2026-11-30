@@ -1,5 +1,5 @@
 import type { RootStore } from "atom.io/internal"
-import { IMPLICIT, Store } from "atom.io/internal"
+import { IMPLICIT, installStoreDefinitions, Store } from "atom.io/internal"
 
 /**
  * A snapshot of the store state that can be restored.
@@ -22,7 +22,14 @@ export function takeSnapshot(store: RootStore = IMPLICIT.STORE): Snapshot {
 			for (const disposable of store.miscResources.values()) {
 				disposable[Symbol.dispose]()
 			}
-			Object.assign(store, new Store(baseConfig, template))
+			const previous = { ...store }
+			Object.assign(store, new Store(baseConfig))
+			try {
+				installStoreDefinitions(store, template)
+			} catch (error) {
+				Object.assign(store, previous)
+				throw error
+			}
 			if (isImplicitStore) {
 				globalThis.ATOM_IO_IMPLICIT_STORE = store
 			}

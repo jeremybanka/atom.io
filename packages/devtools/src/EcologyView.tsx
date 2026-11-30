@@ -1,6 +1,6 @@
 /** @jsxImportSource @atom.io/spa */
 import type { SpaElement } from "@atom.io/spa"
-import { onCleanup, onCommit, onMount, useId } from "@atom.io/spa"
+import { onCleanup, onCommit, onMount, useGetter, useId } from "@atom.io/spa"
 import type { FutureActivity } from "atom.io/introspection"
 import { animate } from "motion"
 
@@ -12,6 +12,7 @@ import type {
 	GraphModel,
 } from "./ecology-graph.ts"
 import type { EcologyLine } from "./ecology-lines.ts"
+import { createEcologyObservers } from "./ecology-observers.ts"
 import { EcologyEditor } from "./EcologyEditor.tsx"
 import { EcologyGuide } from "./EcologyGuide.tsx"
 import type { CameraCommand } from "./EcologyScene.tsx"
@@ -177,6 +178,38 @@ export function EcologyView(props: {
 	context: GraphContext
 	scope(): HTMLElement
 }): SpaElement {
+	const { store, worker } = props.tools
+	const [observerRevision, setObserverRevision] = useLocal(store, 0)
+	const readCountsRevision = worker
+		? useGetter(worker.observerRevision)
+		: observerRevision
+	const refreshObservers = () => {
+		setObserverRevision((previous) => previous + 1)
+	}
+	const localObservers = worker
+		? undefined
+		: createEcologyObservers(store, refreshObservers)
+	const remoteObservers = new Set<string>()
+	onCleanup(() => {
+		localObservers?.dispose()
+		for (const key of remoteObservers) worker!.observe(key, false)
+	})
+	const observers = {
+		has(key: string) {
+			observerRevision()
+			return worker?.observed(key) ?? localObservers!.has(key)
+		},
+		set(key: string, observed: boolean) {
+			if (worker) {
+				worker.observe(key, observed)
+				if (observed) remoteObservers.add(key)
+				else remoteObservers.delete(key)
+			} else {
+				localObservers!.set(key, observed)
+				refreshObservers()
+			}
+		},
+	}
 	const marker = `ecology-${useId()}`
 	const presentation = usePresentation<EcologyPresentation>(props.tools.store, {
 		cylinderHeight: 8,
@@ -292,6 +325,7 @@ export function EcologyView(props: {
 			<ecology-body>
 				<ecology-map>
 					<EcologyViewport
+						observerRevision={readCountsRevision()}
 						tools={props.tools}
 						context={props.context}
 						cylinderHeight={state().cylinderHeight}
@@ -334,6 +368,7 @@ export function EcologyView(props: {
 					</ecology-map-actions>
 				</ecology-map>
 				<EcologyEditor
+					observers={observers}
 					tools={props.tools}
 					state={state()}
 					hovered={hovered()}

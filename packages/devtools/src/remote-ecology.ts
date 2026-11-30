@@ -150,9 +150,14 @@ export function trackRemoteEcology(
 			const node = graph.nodes.get(key)
 			if (!node) continue
 			const value = ecologyValue(store, key)
-			if (same(value, node.value)) continue
+			const state = definition(key)
+			if (!state) continue
+			const { observerCount } = state.subject
+			if (observerCount === node.observerCount && same(value, node.value))
+				continue
 			const updated: EcologyNode = {
 				...node,
+				...(observerCount !== undefined && { observerCount }),
 				value,
 				dependencies:
 					node.kind === `atom`
@@ -382,6 +387,7 @@ function apply<T>(
 
 export function projectRemoteEcology(initial: EcologySnapshot): {
 	read(): EcologySnapshot
+	observerCount(key: string): number | undefined
 	update(change: RemoteEcologyUpdate): boolean
 } {
 	const graph = index(initial)
@@ -398,6 +404,7 @@ export function projectRemoteEcology(initial: EcologySnapshot): {
 	}
 	let snapshot: EcologySnapshot | undefined
 	return {
+		observerCount: (key) => graph.nodes.get(key)?.observerCount,
 		read: () =>
 			(snapshot ??= {
 				version: 1,

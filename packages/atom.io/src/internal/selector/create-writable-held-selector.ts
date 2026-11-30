@@ -3,13 +3,12 @@ import type {
 	WritableHeldSelectorOptions,
 	WritableHeldSelectorToken,
 } from "atom.io"
-import { Subject } from "atom.io/foundations/subject"
 
 import { writeToCache } from "../caching.ts"
 import { newest } from "../lineage.ts"
 import type { WritableHeldSelector } from "../state-types.ts"
 import type { Store } from "../store/index.ts"
-import { recordStoreChange } from "../store-observation.ts"
+import { recordStoreChange, StateSubject } from "../store-observation.ts"
 import type { RootStore } from "../transaction/index.ts"
 import { clearSelectorDependencies } from "./clear-selector-dependencies.ts"
 import { registerSelector } from "./register-selector.ts"
@@ -20,7 +19,10 @@ export function createWritableHeldSelector<T extends object>(
 	family: FamilyMetadata | undefined,
 ): WritableHeldSelectorToken<T> {
 	const target = newest(store)
-	const subject = new Subject<{ newValue: T; oldValue: T }>()
+	const subject = new StateSubject<{ newValue: T; oldValue: T }>(
+		store,
+		options.key,
+	)
 	const covered = new Set<string>()
 	const { key, const: constant } = options
 	const type = `writable_held_selector` as const

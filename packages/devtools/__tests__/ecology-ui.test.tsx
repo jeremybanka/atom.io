@@ -103,7 +103,7 @@ it(`mounts Ecology in a plain host and reports errors within that explorer`, asy
 	expect(f.host.querySelector(`ecology-scene canvas`)).not.toBeNull()
 	expect(f.host.querySelector(`debugger-panel`)).toBeNull()
 	expect(failing).not.toHaveBeenCalled()
-	await f.click(`Generate failing`)
+	await f.click(`Observe failing`)
 	expect(failing).toHaveBeenCalledTimes(1)
 	expect(f.host.querySelector(`[role="alert"]`)?.textContent).toBe(
 		`generation failed`,
@@ -142,7 +142,7 @@ it(`uses the supplied store from a SPA root that uses a different store`, async 
 	expect([...f.silo.store.atoms.keys()]).toEqual([`count`])
 })
 
-it(`opens/searches/selects/traces/expands passively and evaluates only with Generate`, async () => {
+it(`opens/searches/selects/traces/expands passively and evaluates only with Observe`, async () => {
 	const f = setup(),
 		lazy = vi.fn(() => 1),
 		getter = vi.fn(() => 2)
@@ -209,7 +209,7 @@ it(`opens/searches/selects/traces/expands passively and evaluates only with Gene
 	).toEqual(before)
 	expect(f.silo.store.selectorGraph.toJSON()).toEqual(graph)
 	await f.select(`state:dormant`)
-	await f.click(`Generate dormant`)
+	await f.click(`Observe dormant`)
 	expect(getter).toHaveBeenCalledTimes(1)
 	expect(
 		f.host.querySelector(`ecology-editor input`)?.hasAttribute(`readonly`),
@@ -729,9 +729,7 @@ it(`links whole-row and card hover without evaluating state, rebuilding the grap
 			.getAttribute(`aria-pressed`),
 	).toBe(`true`)
 	await pointer(
-		pair(`state:other`).row.querySelector(
-			`button[aria-label="Generate other"]`,
-		)!,
+		pair(`state:other`).row.querySelector(`button[aria-label="Observe other"]`)!,
 		`pointerover`,
 	)
 	active(`state:other`)
@@ -1289,7 +1287,7 @@ it(`reuses the live editor for writable state, handles disposed selection and pr
 	f.mount()
 	await settle()
 	await f.select(`state:count`)
-	await f.click(`Generate count`)
+	await f.click(`Observe count`)
 	const input = f.host.querySelector<HTMLInputElement>(
 		`ecology-editor input[aria-label="count"]`,
 	)!
@@ -1585,7 +1583,7 @@ it(`previews visible cached values without evaluating state or invoking property
 		f.host.querySelector(`ecology-editor input[aria-label="number"]`),
 	).not.toBeNull()
 	expect(
-		f.host.querySelector(`button[aria-label="Generate missing"]`),
+		f.host.querySelector(`button[aria-label="Observe missing"]`),
 	).not.toBeNull()
 	expect(read).not.toHaveBeenCalled()
 })
@@ -1930,14 +1928,18 @@ it(`generates missing state explicitly and reuses nested, writable and readonly 
 	await f.select(`state:object`)
 	expect(get).not.toHaveBeenCalled()
 	expect(
-		f.host.querySelector(`button[aria-label="Generate object"] svg`),
+		f.host.querySelector(`button[aria-label="Observe object"] svg`),
 	).not.toBeNull()
-	await f.click(`Generate object`)
+	await f.click(`Observe object`)
 	expect(get).toHaveBeenCalledTimes(1)
 	expect(document.activeElement?.getAttribute(`aria-label`)).toBe(
 		`Expand object`,
 	)
-	expect(f.host.querySelector(`button[aria-label="Generate object"]`)).toBeNull()
+	expect(
+		f.host
+			.querySelector(`button[aria-label="Observe object"]`)
+			?.getAttribute(`aria-pressed`),
+	).toBe(`true`)
 	await f.click(`Expand object`)
 	const input = f.host.querySelector<HTMLInputElement>(
 		`ecology-editor input[aria-label="quantity"]`,
@@ -1962,7 +1964,7 @@ it(`generates missing state explicitly and reuses nested, writable and readonly 
 	expect(f.silo.store.valueMap.get(uncachedAtom.key)).toBe(1)
 	expect(document.activeElement?.getAttribute(`aria-label`)).toBe(`uncached`)
 	await f.select(`state:readonly`)
-	await f.click(`Generate readonly`)
+	await f.click(`Observe readonly`)
 	expect(document.activeElement?.getAttribute(`aria-label`)).toBe(`readonly`)
 	expect(
 		f.host
@@ -1971,12 +1973,65 @@ it(`generates missing state explicitly and reuses nested, writable and readonly 
 	).toBe(true)
 	expect(f.host.querySelector(`button[aria-label="Reset readonly"]`)).toBeNull()
 	await f.select(`state:failed`)
-	await f.click(`Generate failed`)
+	await f.click(`Observe failed`)
 	expect(failed).toHaveBeenCalledTimes(1)
 	expect(f.host.textContent).toContain(`generation failed`)
 })
 
-it(`refuses to generate a replacement atom from a stale row`, async () => {
+it(`counts independent observers and releases only Ecology's own subscription`, async () => {
+	const f = setup()
+	const countAtom = f.silo.atom<number>({ key: `count`, default: 1 })
+	const doubleSelector = f.silo.selector<number>({
+		key: `double`,
+		get: ({ get }) => 2 * get(countAtom),
+	})
+	f.mount()
+	await settle()
+	const badge = () =>
+		f.host.querySelector(`[data-graph-id="state:double"] [data-observers]`)
+			?.textContent
+	const eye = () => f.host.querySelector(`[aria-label="Observe double"]`)
+	const indicator = () =>
+		f.host.querySelector(`[data-graph-id="state:double"] [data-observers]`)!
+	expect(badge()).toBe(``)
+	expect(indicator().getAttribute(`title`)).toBe(`0 observers`)
+	expect(
+		indicator().querySelector(`[data-editor-icon="eyeClosed"]`),
+	).not.toBeNull()
+	const first = f.silo.subscribe(doubleSelector, () => {})
+	await settle()
+	expect(indicator().firstElementChild?.textContent).toBe(`1`)
+	expect(
+		indicator().lastElementChild?.querySelector(`[data-editor-icon="eyeOpen"]`),
+	).not.toBeNull()
+	expect(badge()).toBe(`1`)
+	const jobs = f.host.querySelector(`ecology-view`)!.getAttribute(`data-jobs`)
+	const second = f.silo.subscribe(doubleSelector, () => {})
+	await settle()
+	expect(badge()).toBe(`2`)
+	expect(f.host.querySelector(`ecology-view`)!.getAttribute(`data-jobs`)).toBe(
+		jobs,
+	)
+	expect(eye()?.getAttribute(`aria-pressed`)).toBe(`false`)
+	await f.click(`Observe double`)
+	expect(badge()).toBe(`3`)
+	expect(eye()?.querySelector(`[data-editor-icon="eyeOpen"]`)).not.toBeNull()
+	await f.search(`count`)
+	await f.search(``)
+	await f.click(`Observe double`)
+	expect(badge()).toBe(`2`)
+	first()
+	await settle()
+	expect(badge()).toBe(`1`)
+	await f.click(`Observe double`)
+	dispose()
+	const subject = f.silo.store.readonlySelectors.get(doubleSelector.key)!.subject
+	expect(subject.subscribers.size).toBe(1)
+	second()
+	expect(subject.subscribers.size).toBe(0)
+})
+
+it(`refuses to observe a replacement atom from a stale row`, async () => {
 	const f = setup()
 	const read = vi.fn(() => 1)
 	const itemsAtoms = f.silo.atomFamily<number, string>({
@@ -1989,7 +2044,7 @@ it(`refuses to generate a replacement atom from a stale row`, async () => {
 	await settle()
 	await f.click(`Expand items`)
 	const generate = f.host.querySelector<HTMLButtonElement>(
-		`button[aria-label='Generate items("one")']`,
+		`button[aria-label='Observe items("one")']`,
 	)!
 	f.silo.disposeState(itemsAtoms, `one`)
 	family.create(`one`)
@@ -2001,7 +2056,7 @@ it(`refuses to generate a replacement atom from a stale row`, async () => {
 
 it(`progressively admits editor rows without changing the bounded canvas`, async () => {
 	const f = setup()
-	for (let index = 0; index < 220; index++)
+	for (let index = 0; index < 101; index++)
 		f.silo.atom<number>({ key: `node${index}`, default: 0 })
 	f.mount()
 	await settle()
@@ -2010,15 +2065,18 @@ it(`progressively admits editor rows without changing the bounded canvas`, async
 	).toHaveLength(50)
 	expect(
 		f.host.querySelectorAll(`ecology-node-card:not([hidden])`),
-	).toHaveLength(220)
+	).toHaveLength(101)
 	await f.click(`Show more nodes`)
 	expect(
 		f.host.querySelectorAll(`ecology-editor-row:not([hidden])`),
 	).toHaveLength(100)
-	for (let more = 0; more < 3; more++) await f.click(`Show more nodes`)
+	await f.click(`Show more nodes`)
 	expect(
 		f.host.querySelectorAll(`ecology-editor-row:not([hidden])`),
-	).toHaveLength(220)
+	).toHaveLength(101)
+	expect(
+		f.host.querySelectorAll(`ecology-node-card:not([hidden])`),
+	).toHaveLength(101)
 	expect(
 		[...f.host.querySelectorAll(`button`)].find(
 			(node) => node.textContent === `Show more nodes`,
@@ -2043,7 +2101,7 @@ it(`focuses generated controls even when the new value leaves the filter, and re
 	f.mount()
 	await settle()
 	await f.search(`not cached`)
-	await f.click(`Generate emptyValue`)
+	await f.click(`Observe emptyValue`)
 	expect(document.activeElement!.tagName).toBe(`SELECT`)
 	expect(
 		f.host.querySelector(
@@ -2051,12 +2109,12 @@ it(`focuses generated controls even when the new value leaves the filter, and re
 		),
 	).not.toBeNull()
 	await f.search(``)
-	await f.click(`Generate noValue`)
+	await f.click(`Observe noValue`)
 	expect((document.activeElement as HTMLElement).dataset[`graphId`]).toBe(
 		`state:noValue`,
 	)
 	await f.click(`Expand ephemeral`)
-	await f.click(`Generate ephemeral("one")`)
+	await f.click(`Observe ephemeral("one")`)
 	expect(
 		f.host.querySelector(`[data-graph-id='state:ephemeral("one")']`),
 	).toBeNull()

@@ -169,10 +169,12 @@ export function EcologyPage(props: {
 						const eye = count
 							? icons.firstElementChild!
 							: icons.lastElementChild!
-						badge.replaceChildren(
-							count ? String(count) : ``,
-							eye.cloneNode(true),
-						)
+						badge.replaceChildren(eye.cloneNode(true))
+						if (count) {
+							const number = doc.createElement(`span`)
+							number.textContent = String(count)
+							badge.prepend(number)
+						}
 						button.append(badge)
 					}
 				}

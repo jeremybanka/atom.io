@@ -401,6 +401,22 @@ export function EcologyScene(props: {
 				viewport = node
 			}}
 			tabIndex={0}
+			onKeyDown={(event) => {
+				if (
+					controls &&
+					event.target === viewport &&
+					event.shiftKey &&
+					event.key.toLowerCase() === `r` &&
+					!event.ctrlKey &&
+					!event.altKey &&
+					!event.metaKey &&
+					!event.repeat &&
+					!reducedMotion.matches
+				) {
+					event.preventDefault()
+					controls.autoRotate = !controls.autoRotate
+				}
+			}}
 			role="group"
 			aria-label="Observed dependency graph"
 			data-unavailable={failed()}
@@ -428,10 +444,15 @@ export function EcologyScene(props: {
 						renderer = new CSS2DRenderer({ element: layer! })
 						renderer.setSize(size().width, size().height)
 						controls = new OrbitControls(camera, viewport)
+						controls.autoRotateSpeed = 0.5 // One turn every two minutes.
 						controls.minDistance = 4
 						controls.maxDistance = 50_000
 						controls.listenToKeyEvents(viewport!)
 						controls.addEventListener(`change`, invalidate)
+						const stopOrbit = () => {
+							if (reducedMotion.matches) controls!.autoRotate = false
+						}
+						reducedMotion.addEventListener(`change`, stopOrbit)
 						if (props.context.camera) {
 							const saved = props.context.camera
 							camera.position.fromArray(saved.position)
@@ -443,13 +464,17 @@ export function EcologyScene(props: {
 						invalidate()
 						return () => {
 							scene.remove(familySpine, selectedSpine)
+							reducedMotion.removeEventListener(`change`, stopOrbit)
 							controls!.dispose()
 							renderer = undefined
 							controls = undefined
 						}
 					}}
-					renderWhen={() => dirty}
-					onFrame={draw}
+					renderWhen={() => dirty || controls!.autoRotate}
+					onFrame={({ delta }) => {
+						if (controls!.autoRotate) controls!.update(Math.min(delta, 0.1))
+						draw()
+					}}
 				>
 					<EcologyGround height={cylinder().height} />
 				</canvas.Canvas>

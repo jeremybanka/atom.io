@@ -16,7 +16,7 @@ export function pullMutableAtom<T extends Transceiver<any, any, any>>(
 ): () => void {
 	const jsonToken = getJsonTokenFromStore(store, token)
 	const updateToken = getUpdateToken(token)
-	return createSubscriber(socket, token.key, () => {
+	const open = () => {
 		const stopWatchingForInit = employSocket(
 			socket,
 			`init:${token.key}`,
@@ -37,5 +37,6 @@ export function pullMutableAtom<T extends Transceiver<any, any, any>>(
 			stopWatchingForInit()
 			stopWatchingForUpdate()
 		}
-	})
+	}
+	return createSubscriber(socket, token.key, open, { store })
 }

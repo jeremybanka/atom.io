@@ -23,7 +23,7 @@ export function pullMutableAtomFamilyMember<
 	const token = findInStore(store, family, key)
 	const jsonToken = getJsonTokenFromStore(store, token)
 	const trackerToken = getUpdateToken(token)
-	return createSubscriber(socket, token.key, () => {
+	const open = () => {
 		const stopWatchingForInit = employSocket(
 			socket,
 			`init:${token.key}`,
@@ -44,5 +44,6 @@ export function pullMutableAtomFamilyMember<
 			stopWatchingForInit()
 			stopWatchingForUpdate()
 		}
-	})
+	}
+	return createSubscriber(socket, token.key, open, { store })
 }

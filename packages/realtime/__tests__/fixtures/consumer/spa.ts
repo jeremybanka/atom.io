@@ -6,9 +6,9 @@ import { atom } from "atom.io"
 
 const countAtom = atom<number>({ default: 4, key: `count` })
 const html = renderToString(() => {
-	const count = usePullAtom(null, countAtom)
+	const getCount = usePullAtom(null, countAtom)
 	const { push } = usePush(null, countAtom)
 	assert.equal(push(5), false)
-	return count
+	return getCount
 })
 assert.match(html, />4</)

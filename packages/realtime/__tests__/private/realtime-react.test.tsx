@@ -4,9 +4,12 @@ import {
 	RealtimeContext,
 	RealtimeProvider,
 	type RealtimeServiceKey,
+	usePush,
+	usePushStatus,
 	useRealtimeService,
 } from "@atom.io/realtime/react"
-import { cleanup, render } from "@testing-library/react"
+import { DeterministicSocket } from "@atom.io/realtime/testing/headless"
+import { act, cleanup, render } from "@testing-library/react"
 import * as AtomIO from "atom.io"
 import { IMPLICIT } from "atom.io/internal"
 import { useId } from "react"
@@ -119,6 +122,44 @@ describe(`RealtimeProvider`, () => {
 		expect(second.listeners.get(`connect`)?.size ?? 0).toBe(0)
 		expect(second.listeners.get(`disconnect`)?.size ?? 0).toBe(0)
 	})
+})
+
+test(`a React provider can claim and observe a lease in a bare Silo`, () => {
+	setNodeEnv(`production`)
+	const silo = new AtomIO.Silo({
+		name: `writer`,
+		lifespan: `ephemeral`,
+		isProduction: false,
+	})
+	const countAtom = silo.atom<number>({ key: `count`, default: 0 })
+	const socket = new DeterministicSocket({
+		id: `client`,
+		role: `client`,
+		session: `test`,
+	})
+	function Writer() {
+		const status = usePushStatus(countAtom)
+		const push = usePush(countAtom)
+		return (
+			<output>
+				{status.state}:{String(push !== null)}
+			</output>
+		)
+	}
+	const view = render(
+		<StoreProvider store={silo.store}>
+			<RealtimeProvider socket={socket}>
+				<Writer />
+			</RealtimeProvider>
+		</StoreProvider>,
+	)
+	expect(view.container.textContent).toBe(`idle:false`)
+	act(() => {
+		socket.receive(`claim-result:count`, [true])
+	})
+	expect(view.container.textContent).toBe(`idle:true`)
+	expect(silo.getState(mySocketKeyAtom)).toBe(`socket::client`)
+	view.unmount()
 })
 
 describe(`createSubscriber`, () => {

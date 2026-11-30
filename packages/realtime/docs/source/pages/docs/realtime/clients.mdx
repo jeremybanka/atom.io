@@ -45,7 +45,7 @@ TypeScript surface.
 			</tr>
 			<tr>
 				<td>Rigid publication</td>
-				<td><code>pushState</code></td>
+				<td><code>pushState</code>, <code>preparePushStore</code></td>
 				<td>—</td>
 			</tr>
 			<tr>
@@ -155,16 +155,27 @@ Import `usePullAtom` and `usePush` from `@atom.io/realtime/spa`. Pass the
 client socket during component setup. Use one socket per client Store and pass
 it to each component that shares that Store. A server render reads the local
 value. Hydration starts the subscription after the DOM commit, and the last
-consumer releases it on disposal.
+consumer releases it on disposal. The socket and Store are fixed for that
+component instance. When a socket arrives asynchronously or a session changes,
+render a keyed `Root` from a session getter, as in `ConnectedCounter` below.
+Give each new socket its own Store and session key. Reconnects on the same
+socket retain the component and its subscriptions.
 
 <Exhibit src="realtime/use-spa-rigid-state.tsx" />
 
-`usePullAtom` returns a SPA getter. `usePush` returns a lease getter and a
+`usePullAtom` returns a SPA getter. `usePush` returns a detailed `getLease` getter, a
+`getOwnsLease` getter that also supports legacy claim results, and a
 `push` command that checks ownership on every call. Its boolean result reports
 whether the write was applied locally. For other client services, call
 `useRealtimeService(socket, start)` during setup. The binding passes the
 component Store and socket to `start` and calls its returned disposer on cleanup.
 Passing `null` skips transport setup for that component instance.
+
+For an Astro island with a custom Store and `awaitState`, set the island’s
+`prepareStore` callback to `preparePushStore` from `@atom.io/realtime/client`
+(or call it from existing preparation). This installs the families before Astro
+looks up the lease and mutex tokens recorded by the server. The callback is
+safe to call for multiple islands sharing a Store.
 
 ## Atomic Mosaic client
 

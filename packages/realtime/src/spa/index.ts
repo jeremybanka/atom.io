@@ -4,7 +4,7 @@ import {
 	type RealtimeLeaseStatus,
 	type Socket,
 } from "@atom.io/realtime"
-import { pullAtom, pushState } from "@atom.io/realtime/client"
+import { preparePushStore, pullAtom, pushState } from "@atom.io/realtime/client"
 import {
 	type Accessor,
 	onCommit,
@@ -14,9 +14,9 @@ import {
 } from "@atom.io/spa"
 import type { RegularAtomToken, Setter, ViewOf, WritableToken } from "atom.io"
 import type { Json } from "atom.io/foundations/json"
-import { IMPLICIT, installIntoStore, type RootStore } from "atom.io/internal"
+import type { RootStore } from "atom.io/internal"
 
-/** Start a client service after DOM commit and release it with the component. */
+/** Bind this socket and store for one component lifetime. Key the root by session to replace them. */
 export function useRealtimeService(
 	socket: Socket | null,
 	start: (store: RootStore, socket: Socket) => () => void,
@@ -42,7 +42,8 @@ export function usePullAtom<J extends Json.Serializable>(
 }
 
 export interface PushControls<J extends Json.Serializable> {
-	readonly lease: Accessor<RealtimeLeaseStatus>
+	readonly getOwnsLease: Accessor<boolean>
+	readonly getLease: Accessor<RealtimeLeaseStatus>
 	/** Apply a local write if this mounted client currently owns the lease. */
 	push(value: J | Setter<J>): boolean
 }
@@ -51,14 +52,10 @@ export function usePush<J extends Json.Serializable>(
 	socket: Socket | null,
 	token: WritableToken<J>,
 ): PushControls<J> {
-	const store = useStore()
-	// An isolated Silo may only contain the application's writable atom.
-	for (const family of [realtimeLeaseAtoms, mutexAtoms]) {
-		if (!store.families.has(family.key))
-			installIntoStore([family], store, IMPLICIT.STORE)
-	}
-	const lease = useGetter(realtimeLeaseAtoms, token.key)
-	const ownsLease = useGetter(mutexAtoms, token.key)
+	preparePushStore(useStore())
+	const getLease = useGetter(realtimeLeaseAtoms, token.key)
+	const getMutex = useGetter(mutexAtoms, token.key)
+	const getOwnsLease = () => socket !== null && getMutex()
 	const set = useSetter(token)
 	let active = false
 	useRealtimeService(socket, (clientStore, connection) => {
@@ -70,9 +67,10 @@ export function usePush<J extends Json.Serializable>(
 		}
 	})
 	return {
-		lease,
+		getLease,
+		getOwnsLease,
 		push(value) {
-			if (!active || !ownsLease()) return false
+			if (!active || !getOwnsLease()) return false
 			set(value)
 			return true
 		},

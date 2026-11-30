@@ -170,6 +170,7 @@
 			"inputs": [
 				"$TURBO_DEFAULT$",
 				"$TURBO_ROOT$/scripts/**",
+				"$TURBO_ROOT$/packages/realtime/docs/source/**",
 				"$TURBO_ROOT$/packages/spa/exhibits/**",
 				"$TURBO_ROOT$/packages/devtools/exhibits/**",
 				"$TURBO_ROOT$/templates/spa-astro-ssr/src/**",

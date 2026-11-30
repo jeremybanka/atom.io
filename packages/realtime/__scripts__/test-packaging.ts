@@ -16,6 +16,7 @@ try {
 	for (const [name, directory] of [
 		[`core`, `atom.io`],
 		[`react`, `react`],
+		[`spa`, `spa`],
 		[`realtime`, `realtime`],
 	]) {
 		pnpm(
@@ -25,7 +26,14 @@ try {
 			join(staging, `${name}.tgz`),
 		)
 	}
-	for (const mode of [`minimal`, `server`, `react18`, `react19`, `lexical`]) {
+	for (const mode of [
+		`minimal`,
+		`server`,
+		`spa`,
+		`react18`,
+		`react19`,
+		`lexical`,
+	]) {
 		const app = join(staging, mode)
 		await mkdir(app)
 		const deps: Record<string, string> = {
@@ -34,6 +42,7 @@ try {
 			typescript: `7.0.2`,
 			"@types/node": `26.6.5`,
 		}
+		if (mode === `spa`) deps[`@atom.io/spa`] = `file:../spa.tgz`
 		if (mode.startsWith(`react`) || mode === `lexical`) {
 			const react18 = mode === `react18`
 			Object.assign(deps, {

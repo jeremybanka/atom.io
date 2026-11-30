@@ -149,6 +149,23 @@ remote state, projects accepted values into the Store, and returns a disposer.
 `pushState` publishes under explicit lease ownership rather than pretending
 every local write can succeed.
 
+## SPA components
+
+Import `usePullAtom` and `usePush` from `@atom.io/realtime/spa`. Pass the
+client socket during component setup. Use one socket per client Store and pass
+it to each component that shares that Store. A server render reads the local
+value. Hydration starts the subscription after the DOM commit, and the last
+consumer releases it on disposal.
+
+<Exhibit src="realtime/use-spa-rigid-state.tsx" />
+
+`usePullAtom` returns a SPA getter. `usePush` returns a lease getter and a
+`push` command that checks ownership on every call. Its boolean result reports
+whether the write was applied locally. For other client services, call
+`useRealtimeService(socket, start)` during setup. The binding passes the
+component Store and socket to `start` and calls its returned disposer on cleanup.
+Passing `null` skips transport setup for that component instance.
+
 ## Atomic Mosaic client
 
 `syncMosaic` returns a `MosaicController`; `useMosaic` wraps it for React. Both

@@ -788,6 +788,9 @@ importers:
       '@atom.io/solid':
         specifier: workspace:*
         version: link:../solid
+      '@atom.io/spa':
+        specifier: workspace:*
+        version: link:../spa
       '@lexical/react':
         specifier: 0.53.0
         version: 0.53.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2)

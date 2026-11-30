@@ -162,6 +162,7 @@ export default {
 				"src/core/index.ts!",
 				"src/client/index.ts!",
 				"src/server/index.ts!",
+				"src/spa/index.ts!",
 				"src/react/index.ts!",
 				"src/react/lexical/index.ts!",
 				"src/testing/headless/index.ts!",

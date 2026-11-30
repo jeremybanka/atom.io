@@ -24,7 +24,9 @@ it(`releases experimental observers when family members are disposed`, async () 
 		silo.disposeState(itemAtoms, `one`)
 		await Promise.resolve()
 		expect(observers.has(item.key)).toBe(false)
-		expect(() => observers.set(item.key, true)).toThrow(`State was disposed.`)
+		expect(() => {
+			observers.set(item.key, true)
+		}).toThrow(`State was disposed.`)
 	} finally {
 		observers.dispose()
 	}
@@ -42,7 +44,9 @@ it(`does not attach an observer if reading a selector disposes it`, () => {
 	const item = silo.store.families.get(itemSelectors.key)!.create(`one`)
 	const observers = createEcologyObservers(silo.store)
 	try {
-		expect(() => observers.set(item.key, true)).toThrow(`State was disposed.`)
+		expect(() => {
+			observers.set(item.key, true)
+		}).toThrow(`State was disposed.`)
 		expect(observers.has(item.key)).toBe(false)
 	} finally {
 		observers.dispose()

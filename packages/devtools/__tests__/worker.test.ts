@@ -742,7 +742,7 @@ it(`generates an uncached Ecology value on a worker without observer support`, a
 	silo.selector<number>({ key: `legacy`, get: () => 7 })
 	worker.postMessage.mockImplementation((data) => {
 		const message = data as RemoteMessage
-		queueMicrotask(() =>
+		queueMicrotask(() => {
 			page.receive(
 				message.type === `store`
 					? {
@@ -750,8 +750,8 @@ it(`generates an uncached Ecology value on a worker without observer support`, a
 							snapshot: { ...message.snapshot, supportsObservers: false },
 						}
 					: message,
-			),
-		)
+			)
+		})
 	})
 	localStorage.setItem(`🔍 Worker Devtools View`, JSON.stringify(`ecology`))
 	const panel = mountWorkerAtomIODevtools(host, page.port)
@@ -790,9 +790,9 @@ it(`sends an immediate selector watch once and tolerates cleanup after disconnec
 	])
 	connection.close()
 	connection.worker.observe(`selector`, false)
-	expect(() => connection.worker.observe(`selector`, true)).toThrow(
-		`disconnected`,
-	)
+	expect(() => {
+		connection.worker.observe(`selector`, true)
+	}).toThrow(`disconnected`)
 })
 
 it(`discards a queued watch when its row unmounts before sending`, async () => {

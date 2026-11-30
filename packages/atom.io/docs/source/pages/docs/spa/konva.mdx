@@ -43,3 +43,7 @@ Components accept native Konva configuration properties. Mouse, pointer, touch, 
 Refs receive native Konva nodes and null on cleanup. SPA destroys owned nodes and removes their listeners when the view is removed. Removing Stage releases the stage and its scene subtree.
 
 The exported konvaRenderer can also render into a borrowed container dedicated to its scene children. For declarative animation of numeric attributes and colors, register [motionCapability](/docs/spa/motion) on the SPA root.
+
+## Scene edits in Vite
+
+Editing an imported scene child keeps the Stage and its DOM surface mounted. Native pan and zoom survive when application props leave them uncontrolled. SPA rebuilds the scene children, so a cached shape needs to recreate its cache and a Transformer needs to attach to the current shapes during setup. Dragging or transforming may end when its target is replaced. Editing the Stage host or changing its key can recreate the Stage.

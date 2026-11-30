@@ -127,6 +127,12 @@ const renderer = createSceneRenderer<Konva.Node>({
 	},
 	update: updateNode,
 	children(parent, children) {
+		// The Transformer owns its native anchors and back shape.
+		if (parent instanceof Konva.Transformer) {
+			if (children.length)
+				throw new Error(`spa/konva: attach Transformer targets with nodes()`)
+			return
+		}
 		if (children.length && !(parent instanceof Konva.Container))
 			throw new Error(`spa/konva: shapes cannot contain children`)
 		if (parent instanceof Konva.Container) {

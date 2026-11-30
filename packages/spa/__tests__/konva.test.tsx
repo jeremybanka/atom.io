@@ -3,7 +3,7 @@ import { Silo } from "atom.io"
 import Konva from "konva"
 import { expect, it, vi } from "vitest"
 
-import { Group, konvaRenderer, Rect } from "../src/konva.ts"
+import { Group, konvaRenderer, Rect, Transformer } from "../src/konva.ts"
 
 it(`updates native attrs and event handlers and removes owned nodes`, () => {
 	vi.spyOn(Konva.Util, `isCanvasFarblingActive`).mockReturnValue(false)
@@ -77,4 +77,37 @@ it(`routes pointer capture and transform completion with optional native events`
 	} finally {
 		root.dispose()
 	}
+})
+
+it(`retains native Transformer handles and accepts targets through nodes()`, () => {
+	vi.spyOn(Konva.Util, `isCanvasFarblingActive`).mockReturnValue(false)
+	const parent = new Konva.Group()
+	const root = konvaRenderer.render(
+		() => (
+			<>
+				<Rect />
+				<Transformer />
+			</>
+		),
+		parent,
+	)
+	try {
+		const [rect, transformer] = parent.getChildren()
+		const controls = transformer as Konva.Transformer
+		controls.nodes([rect])
+		expect(controls.findOne(`.bottom-right`)).toBeDefined()
+		expect(controls.nodes()).toEqual([rect])
+	} finally {
+		root.dispose()
+	}
+	expect(() =>
+		konvaRenderer.render(
+			() => (
+				<Transformer>
+					<Rect />
+				</Transformer>
+			),
+			parent,
+		),
+	).toThrow(`attach Transformer targets`)
 })

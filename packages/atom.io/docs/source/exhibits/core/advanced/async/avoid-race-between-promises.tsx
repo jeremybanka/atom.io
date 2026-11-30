@@ -26,7 +26,14 @@ export default function PromiseRace(): React.JSX.Element {
 			<button type="button" disabled={older.loading} onClick={replay}>
 				Replay race
 			</button>
-			<p>Older request: {older.loading ? `Pending…` : older.value}</p>
+			<p>
+				Older request:{" "}
+				{older.loading ? (
+					<progress aria-label="Waiting for older request" />
+				) : (
+					older.value
+				)}
+			</p>
 			<output>Published name: {name.loading ? `Pending…` : name.value}</output>
 		</section>
 	)

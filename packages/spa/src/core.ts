@@ -63,16 +63,31 @@ export type Children =
 	| undefined
 	| readonly Children[]
 	| Accessor<Children>
+/** Optional development instrumentation for one DOM root and its component instances. */
+export interface PageInspection {
+	component(name: string): PageInspection
+	node(node: Node): void
+	subscribe(store: RootStore, key: string): Cleanup
+}
 export interface RootOptions {
+	/** Enabled by the development DOM renderer. */
+	inspectPage?: (
+		host: Element,
+		store: RootStore,
+	) => PageInspection & { dispose(): void }
 	capabilities?: readonly Capability[]
 	store?: RootStore
 	idPrefix?: string
 	onError?: (error: unknown) => void
 }
-interface BoundaryOptions extends Omit<RootOptions, `capabilities`> {
+interface BoundaryOptions extends Omit<
+	RootOptions,
+	`capabilities` | `inspectPage`
+> {
 	_capabilities?: Map<string, Capability>
 }
 export interface Scope {
+	_inspection?: PageInspection
 	_exiting?: boolean
 	_exits?: Set<ExitParticipant>
 	_targets?: Set<PresenceTarget>
@@ -173,6 +188,8 @@ export function createScope(parent?: Scope): Scope {
 		_updates: [],
 		_dead: false,
 	}
+	if (import.meta.env.DEV && parent?._inspection)
+		child._inspection = parent._inspection
 	parent?._cleanups.add(child)
 	return child
 }
@@ -307,7 +324,7 @@ export function reportScopeError(scope: Scope, error: unknown): void {
 
 /** Override root options for these children while sharing their parent's ownership. */
 export function RootBoundary(
-	props: RootOptions & { children?: Children },
+	props: Omit<RootOptions, `inspectPage`> & { children?: Children },
 ): Children {
 	const scope = owner!
 	const { store, idPrefix, onError, capabilities } = props
@@ -558,8 +575,18 @@ export function useGetter(token: any, key?: Canonical): Accessor<any> {
 	token = resolveStateToken(token, key)
 	const root = owner!._root
 	const store = useStore()
-	const subscribe: Subscribe = (notify) =>
-		subscribeToState(store, token, `spa:${serial++}`, notify)
+	const subscribe: Subscribe = (notify) => {
+		const release = subscribeToState(store, token, `spa:${serial++}`, notify)
+		// observe installs the subscription inside the reading scope, even for a passed getter.
+		if (import.meta.env.DEV && owner?._inspection) {
+			const forget = owner._inspection.subscribe(store, token.key)
+			return () => {
+				forget()
+				release()
+			}
+		}
+		return release
+	}
 	return () => {
 		const value = getFromStore(store, token)
 		root._onRead?.(value, token, store)

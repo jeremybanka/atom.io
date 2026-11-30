@@ -62,6 +62,9 @@ function createHotRuntime() {
 				},
 				{ spa: true },
 			)
+			Object.defineProperty(created.proxy, `name`, {
+				value: implementation.name || name,
+			})
 			record = created
 			components.set(key, record)
 		}

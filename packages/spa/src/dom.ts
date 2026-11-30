@@ -86,6 +86,7 @@ function take(
 			cursor.node = found.nextSibling
 		}
 	} else parent.insertBefore(node, cursor ? cursor.node : before)
+	if (import.meta.env.DEV && node.nodeType !== 8) owner._inspection?.node(node)
 	owner._cleanups.add(() => {
 		;(node as ChildNode).remove()
 	})
@@ -335,6 +336,12 @@ function mount(
 	}
 	if (typeof vnode.type === `function`) {
 		const childOwner = createScope(owner)
+		if (import.meta.env.DEV && owner._inspection) {
+			const instance = owner._inspection.component(
+				vnode.type.name || `Component`,
+			)
+			childOwner._inspection = instance
+		}
 		const output = within(childOwner, () =>
 			untrack(() => (vnode.type as Function)(props)),
 		)
@@ -467,6 +474,11 @@ function start(
 		root._prefix = prefix
 	if (import.meta.env.DEV) trackRoot(root)
 	try {
+		if (import.meta.env.DEV && options.inspectPage) {
+			const inspection = options.inspectPage(host, root._store)
+			root._inspection = inspection
+			root._cleanups.add(inspection.dispose)
+		}
 		comment(`w:${root._prefix}`, host, before, root, cursor)
 		within(root, () => {
 			mount(

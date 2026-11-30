@@ -1,11 +1,15 @@
 /** @jsxImportSource @atom.io/spa */
 import type { SpaElement } from "@atom.io/spa"
 
+import type { EcologyPageSource } from "./ecology-page-source.ts"
 import { EcologySearch } from "./EcologySearch.tsx"
 import css from "./EcologyToolbar.module.css"
 import type { EcologyPresentation } from "./EcologyView.tsx"
 
 export function EcologyToolbar(props: {
+	pages: EcologyPageSource[]
+	page: EcologyPageSource | null
+	onPage(page: EcologyPageSource | null): void
 	marker: string
 	state: EcologyPresentation
 }): SpaElement {
@@ -44,6 +48,25 @@ export function EcologyToolbar(props: {
 					<path d="m10.5 10.5 3.5 3.5" />
 				</svg>
 			</button>
+			{props.pages.length ? (
+				<select
+					aria-label="Ecology view"
+					title="Graph or experimental Page view"
+					value={props.page ? String(props.pages.indexOf(props.page)) : `graph`}
+					onChange={(event) => {
+						props.onPage(props.pages[Number(event.currentTarget.value)] ?? null)
+					}}
+				>
+					<option value="graph">Graph</option>
+					{props.pages.map((source, index) => (
+						<option key={index} value={String(index)}>
+							{props.pages.length === 1
+								? `Page`
+								: `Page · ${source.host.id || index + 1}`}
+						</option>
+					))}
+				</select>
+			) : null}
 			<ecology-actions role="group" aria-label="Ecology actions">
 				{[
 					[`reset`, `Reset view`, `m2 7 6-5 6 5M4 6v8h8V6`],
@@ -56,6 +79,7 @@ export function EcologyToolbar(props: {
 					<button
 						key={action}
 						type="button"
+						hidden={action === `reset` && props.page !== null}
 						data-action={action}
 						aria-label={label}
 						title={label}

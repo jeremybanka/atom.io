@@ -1,0 +1,61 @@
+body {
+	margin: 0;
+	background: #deded4;
+	color: #233b30;
+}
+#shop {
+	width: 450px;
+	font: 16px/1.4 system-ui, sans-serif;
+}
+#shop main {
+	box-sizing: border-box;
+	padding: 22px;
+	background: #e7e8d9;
+}
+#shop header, #shop footer, #shop article {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+#shop header {
+	border-bottom: 1px solid #5c7164;
+	padding-bottom: 12px;
+}
+#shop header span:first-child {
+	font: 22px Georgia, serif;
+}
+#shop header span:last-child {
+	font: 13px monospace;
+}
+#shop h1 {
+	margin: 17px 0 13px;
+	font: 40px Georgia, serif;
+}
+#shop article {
+	position: relative;
+	z-index: 1;
+	background: #fafaf0;
+	margin: 4px 0;
+	padding: 14px 12px;
+	border: 1px solid #b6bea8;
+}
+#shop article b {
+	flex: 1;
+}
+#shop article span {
+	color: #54644d;
+	margin-right: 20px;
+}
+#shop footer {
+	position: relative;
+	z-index: 9999;
+	margin-top: 12px;
+	padding: 14px 12px;
+	background: #284c3b;
+	color: #fffdee;
+	font-size: 18px;
+}
+#inspector {
+	width: 1100px;
+	height: 540px;
+}

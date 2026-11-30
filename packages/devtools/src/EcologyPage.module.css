@@ -1,0 +1,127 @@
+ecology-page.class {
+	& {
+		display: flex;
+		flex-direction: column;
+		position: absolute;
+		inset: 0;
+		min-height: 0;
+	}
+	ecology-page-controls, output {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 8px 14px;
+		padding: 8px 12px;
+		color: var(--ink-muted);
+		font-size: 12px;
+	}
+	ecology-page-controls {
+		border-bottom: 1px solid var(--line);
+		justify-content: space-between;
+	}
+	select {
+		max-width: 100%;
+	}
+	label {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+	}
+	input {
+		width: 68px;
+		accent-color: var(--accent);
+	}
+	ecology-page-field {
+		position: relative;
+		display: flex;
+		flex: 1;
+		min-height: 0;
+		isolation: isolate;
+		overflow: hidden;
+		background-image: radial-gradient(var(--line) 0.7px, transparent 0.7px);
+		background-size: 16px 16px;
+	}
+	ecology-page-stage {
+		flex: 1;
+		position: relative;
+		min-width: 0;
+		overflow: clip;
+	}
+	/* @lasertag-disable [dead-selector] Page projection creates the measured planes, marks, and images at capture time. */
+	div[data-surface] {
+		top: 50%;
+		left: 50%;
+		position: absolute;
+		transform-style: preserve-3d;
+	}
+	div[data-plane] {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		transform: translateZ(calc(var(--rank) * var(--step)));
+	}
+	div[data-plane] > span {
+		position: absolute;
+		display: block;
+		white-space: pre;
+	}
+	span[data-component] {
+		pointer-events: auto;
+		cursor: pointer;
+	}
+	span[data-highlight] {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
+	canvas {
+		width: 100%;
+		height: 100%;
+	}
+	/* @lasertag-enable [dead-selector] */
+	svg {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		pointer-events: none;
+		fill: none;
+		stroke-width: 2;
+	}
+	ecology-page-states {
+		align-self: center;
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		padding: 8px 20px 8px 8px;
+		width: clamp(90px, 28%, 220px);
+		max-height: 100%;
+		overflow: auto;
+		z-index: 1;
+	}
+	/* @lasertag-disable [dead-selector] The active trace creates keyed state buttons and SVG wires. */
+	ecology-page-states button {
+		display: grid;
+		height: auto;
+		text-align: left;
+		padding: 6px 9px;
+		overflow-wrap: anywhere;
+		border: 1px solid var(--line);
+		border-left: 3px solid var(--node-color, var(--accent));
+		background: var(--surface-content);
+	}
+	ecology-page-states button[aria-pressed="true"] {
+		border-color: var(--node-color, var(--accent));
+	}
+	path[data-relation="dependency"] {
+		stroke: var(--ink-muted);
+		stroke-dasharray: 3 2;
+	}
+	small {
+		font-size: 11px;
+		color: var(--ink-muted);
+	}
+	/* @lasertag-enable [dead-selector] */
+	output {
+		border-top: 1px solid var(--line);
+	}
+}

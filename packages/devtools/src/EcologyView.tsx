@@ -13,8 +13,10 @@ import type {
 } from "./ecology-graph.ts"
 import type { EcologyLine } from "./ecology-lines.ts"
 import { createEcologyObservers } from "./ecology-observers.ts"
+import { ecologyPages, type EcologyPageSource } from "./ecology-page-source.ts"
 import { EcologyEditor } from "./EcologyEditor.tsx"
 import { EcologyGuide } from "./EcologyGuide.tsx"
+import { EcologyPage } from "./EcologyPage.tsx"
 import type { CameraCommand } from "./EcologyScene.tsx"
 import { EcologyToolbar } from "./EcologyToolbar.tsx"
 import css from "./EcologyView.module.css"
@@ -210,6 +212,11 @@ export function EcologyView(props: {
 			}
 		},
 	}
+	const [pages, setPages] = useLocal<EcologyPageSource[]>(props.tools.store, [])
+	const [page, setPage] = useLocal<EcologyPageSource | null>(
+		props.tools.store,
+		null,
+	)
 	const marker = `ecology-${useId()}`
 	const presentation = usePresentation<EcologyPresentation>(props.tools.store, {
 		cylinderHeight: 8,
@@ -286,6 +293,18 @@ export function EcologyView(props: {
 		)
 	}
 	onMount(() => {
+		if (!props.tools.worker) {
+			const registry = ecologyPages(props.tools.store)
+			const sync = () => {
+				const sources = [...registry.pages].filter(
+					(source) => source.host.ownerDocument === host!.ownerDocument,
+				)
+				setPages(sources)
+				if (page() && !sources.includes(page()!)) setPage(sources[0] ?? null)
+			}
+			sync()
+			onCleanup(registry.listen(sync))
+		}
 		controller = createEcologyController(
 			host!,
 			props.scope(),
@@ -313,7 +332,13 @@ export function EcologyView(props: {
 				setHovered(undefined)
 			}}
 		>
-			<EcologyToolbar marker={marker} state={state()} />
+			<EcologyToolbar
+				marker={marker}
+				state={state()}
+				pages={pages()}
+				page={page()}
+				onPage={setPage}
+			/>
 			{state().historyOwners.map((item) => (
 				<ObserveHistory
 					key={item.id}
@@ -322,34 +347,50 @@ export function EcologyView(props: {
 					onChange={(id, history) => controller?.setHistory(id, history)}
 				/>
 			))}
-			<ecology-body>
+			<ecology-body data-page={Boolean(page())}>
 				<ecology-map>
-					<EcologyViewport
-						observerRevision={readCountsRevision()}
-						tools={props.tools}
-						context={props.context}
-						cylinderHeight={state().cylinderHeight}
-						generation={state().generation}
-						items={state().cards}
-						activity={state().activity}
-						edges={state().edges}
-						familyConnections={state().familyConnections}
-						historyConnections={state().historyConnections}
-						expanded={state().expanded}
-						selected={state().selectedCard}
-						selectedFamily={selectedFamily()}
-						selectedIds={
-							state().selectedHistory === state().selectedCard &&
-							state().selectedHistory
-								? undefined
-								: state().selectedIds
-						}
-						traced={state().traced}
-						focused={state().focused}
-						matches={state().matches}
-						command={state().cameraCommand}
-						hovered={hovered()}
-					/>
+					{page() ? (
+						<EcologyPage
+							key={page()!.id}
+							page={page()!}
+							selected={
+								state().selected?.kind === `atom` ||
+								state().selected?.kind === `selector`
+									? state().selected?.key
+									: undefined
+							}
+							generation={state().generation}
+							snapshot={() => props.context.snapshot}
+							select={(key) => controller?.selectPageState(key)}
+						/>
+					) : (
+						<EcologyViewport
+							observerRevision={readCountsRevision()}
+							tools={props.tools}
+							context={props.context}
+							cylinderHeight={state().cylinderHeight}
+							generation={state().generation}
+							items={state().cards}
+							activity={state().activity}
+							edges={state().edges}
+							familyConnections={state().familyConnections}
+							historyConnections={state().historyConnections}
+							expanded={state().expanded}
+							selected={state().selectedCard}
+							selectedFamily={selectedFamily()}
+							selectedIds={
+								state().selectedHistory === state().selectedCard &&
+								state().selectedHistory
+									? undefined
+									: state().selectedIds
+							}
+							traced={state().traced}
+							focused={state().focused}
+							matches={state().matches}
+							command={state().cameraCommand}
+							hovered={hovered()}
+						/>
+					)}
 					<ecology-map-actions>
 						<ViewportAction
 							action="expand"
@@ -380,7 +421,11 @@ export function EcologyView(props: {
 					}}
 				/>
 			</ecology-body>
-			<EcologyGuide marker={marker} notice={state().notice} />
+			<EcologyGuide
+				pageAvailable={pages().length > 0}
+				marker={marker}
+				notice={state().notice}
+			/>
 		</ecology-view>
 	)
 }

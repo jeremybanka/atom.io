@@ -7,6 +7,12 @@ ecology-toolbar.class {
 		background: var(--window-content-fill);
 		border-bottom: 1px solid var(--line);
 	}
+	> select {
+		align-self: center;
+		width: auto;
+		max-width: 150px;
+		padding-inline: 6px;
+	}
 	> ecology-actions {
 		display: flex;
 		gap: 3px;
@@ -20,6 +26,9 @@ ecology-toolbar.class {
 		height: 32px;
 		padding: 0;
 		border: 1px solid var(--line);
+	}
+	> ecology-actions > button[hidden] {
+		display: none;
 	}
 	> button[data-action="search"] {
 		display: none;

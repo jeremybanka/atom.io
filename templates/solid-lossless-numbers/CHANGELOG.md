@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.0.66
+
+### Patch Changes
+
+- Updated dependencies [82978c2]
+- Updated dependencies [769ce94]
+- Updated dependencies [5808a5f]
+- Updated dependencies [691dd6f]
+- Updated dependencies [ea17665]
+  - atom.io@0.54.16
+  - @atom.io/solid@0.1.6
+
 ## 0.0.65
 
 ### Patch Changes

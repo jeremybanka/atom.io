@@ -1,5 +1,24 @@
 # atom.io.fyi
 
+## 0.2.121
+
+### Patch Changes
+
+- 82978c2: The documentation’s playlist example now shows how adding or removing a track updates both sides of a join. The timeline example lets readers compare undoing one glyph’s move with undoing the transaction across both timelines.
+- 769ce94: The documentation now shows ESLint rules, intermediate search steps, and timeline reference snippets as code only. The completed examples still have interactive previews.
+- 5808a5f: The dashboard and React loadable examples in the documentation now use simulated responses so readers can see the loading and loaded states in Preview. The SPA store isolation example shows two editors with independent document state.
+- 691dd6f: The async state example in the documentation now lets readers resolve two requests in either order. Segmented loading bars show when each request settles and when the atom publishes the newer value.
+- Updated dependencies [82978c2]
+- Updated dependencies [769ce94]
+- Updated dependencies [5808a5f]
+- Updated dependencies [691dd6f]
+- Updated dependencies [ea17665]
+  - atom.io@0.54.16
+  - @atom.io/devtools@0.2.1
+  - @atom.io/react@0.2.1
+  - @atom.io/solid@0.1.6
+  - @atom.io/spa@0.0.12
+
 ## 0.2.120
 
 ### Patch Changes

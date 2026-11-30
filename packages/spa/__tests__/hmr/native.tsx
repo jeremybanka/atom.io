@@ -2,11 +2,20 @@ import { render } from "@atom.io/spa"
 import { Stage } from "@atom.io/spa/konva"
 import { Canvas } from "@atom.io/spa/three"
 import type Konva from "konva"
-import { type Scene, WebGLRenderer } from "three"
+import {
+	Group,
+	Mesh,
+	type MeshBasicMaterial,
+	type Scene,
+	WebGLRenderer,
+} from "three"
+// eslint-disable-next-line import/extensions -- Three addon exports require the .js suffix.
+import { OrbitControls } from "three/addons/controls/OrbitControls.js"
 
 import { KonvaScene } from "./KonvaScene.tsx"
 import { lifecycle, nativeClicksAtom } from "./native-state.ts"
 import { firstStore } from "./state.ts"
+import { camera, threeCounts } from "./three-probes.ts"
 import { ThreeScene } from "./ThreeScene.tsx"
 
 const three = location.search === `?three`
@@ -14,12 +23,17 @@ let renderer: WebGLRenderer | undefined
 let scene: Scene | undefined
 let stage: Konva.Stage | undefined
 
+let controls: OrbitControls | undefined
+const overlay = new Group()
+let lastFrame: number | undefined
+
 function Host() {
 	return (
 		<>
 			<input aria-label="Draft" />
 			{three ? (
 				<Canvas
+					camera={camera}
 					width={96}
 					height={96}
 					createRenderer={(options) => {
@@ -37,8 +51,19 @@ function Host() {
 					}}
 					onCreated={(host) => {
 						scene = host.scene
+						scene.add(overlay)
+						controls = new OrbitControls(host.camera, host.renderer.domElement)
+						threeCounts.created++
+						return () => {
+							overlay.removeFromParent()
+							controls!.dispose()
+							controls = undefined
+							threeCounts.cleaned++
+						}
 					}}
-					onFrame={({ scene: frameScene }) => {
+					onFrame={({ scene: frameScene, time }) => {
+						if (lastFrame === time) threeCounts.duplicateFrames++
+						lastFrame = time
 						lifecycle.frameRevision =
 							frameScene.children.find((node) => node.name.startsWith(`child-v`))
 								?.name ?? ``
@@ -84,11 +109,23 @@ const nativeHmr = {
 		const input = document.querySelector(`input`)
 		const canvas = document.querySelector(`canvas`)
 		const layer = stage?.getLayers()[0]
-		const child = scene?.children[0] ?? layer?.getChildren()[0]
+		const mesh = scene?.children.find((node) => node instanceof Mesh)
+		const child = mesh ?? layer?.getChildren()[0]
 		return {
 			...lifecycle,
+			three: {
+				...threeCounts,
+				camera: id(controls?.object),
+				controls: id(controls),
+				distance: camera.position.length(),
+				captured: canvas?.hasPointerCapture(threeCounts.pointerId),
+				overlayAttached: overlay.parent === scene,
+				color: (
+					mesh?.material as MeshBasicMaterial | undefined
+				)?.color.getHexString(),
+			},
 			storeValue: firstStore.getState(nativeClicksAtom),
-			name: scene?.children[0]?.name ?? layer?.getChildren()[0]?.name(),
+			name: mesh?.name ?? layer?.getChildren()[0]?.name(),
 			ids: {
 				input: id(input),
 				canvas: id(canvas),

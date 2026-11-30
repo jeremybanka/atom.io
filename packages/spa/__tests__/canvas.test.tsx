@@ -3,6 +3,7 @@ import { Silo } from "atom.io"
 import * as THREE from "three"
 import { afterEach, expect, it, vi } from "vitest"
 
+import { refresh, registerComponent } from "../src/hot.ts"
 import { BoxGeometry, Canvas, Mesh } from "../src/three.ts"
 
 const renderers = vi.hoisted(() => [] as any[])
@@ -317,4 +318,24 @@ it(`skips idle GPU draws while continuing frame callbacks and resumes when inval
 	f.tick()
 	expect(frame).toHaveBeenCalledTimes(3)
 	expect(renderers[0].render).toHaveBeenCalledOnce()
+})
+
+it(`keeps objects installed by onCreated attached across a scene refresh`, () => {
+	const f = fixture()
+	const overlay = new THREE.Group()
+	const Child = registerComponent(`canvas-overlay`, `Child`, () => <Mesh />)
+	const root = f.mount(() => (
+		<Canvas
+			onCreated={({ scene }) => {
+				scene.add(overlay)
+			}}
+		>
+			<Child />
+		</Canvas>
+	))
+	const scene = overlay.parent!
+	refresh(`canvas-overlay`)
+	expect(overlay.parent).toBe(scene)
+	expect(scene.children).toHaveLength(2)
+	root.dispose()
 })

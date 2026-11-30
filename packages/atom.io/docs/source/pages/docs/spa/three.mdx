@@ -66,3 +66,7 @@ Canvas accepts rendererOptions for constructor-time settings such as alpha and p
 Use onCreated to configure tone mapping, output color space, scene background, or controls after the scene mounts and sizes, before the first draw. Return a cleanup callback for controls or other acquired resources. Numeric dpr selects a fixed positive ratio; a min/max tuple clamps devicePixelRatio and follows window resize events. The default remains 1. Width and height remain reactive positive CSS-pixel dimensions. Canvas updates its default perspective camera projection; supplied cameras are borrowed and retain their own projection. Use onResize to update an external perspective/orthographic camera explicitly. onFrame and pointer routing always use the current camera prop, with one frame loop using the installed Motion clock or requestAnimationFrame.
 
 <Exhibit src="spa/exhibits/configurable-canvas.tsx" />
+
+## Scene edits in Vite
+
+Editing an imported scene-child component keeps the Canvas element, WebGL context, renderer, scene, and borrowed camera mounted. Controls installed by onCreated keep their identity. The edited subtree can replace its meshes and releases the geometries, materials, handlers, and pointer captures that it owns. An active gesture may end. Editing the host component or replacing a keyed Canvas to change constructor options can recreate the renderer.

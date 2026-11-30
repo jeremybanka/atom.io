@@ -5,12 +5,11 @@ import type {
 	WritablePureSelectorToken,
 } from "atom.io"
 import type { Canonical } from "atom.io/foundations/canonical"
-import { Subject } from "atom.io/foundations/subject"
 
 import { newest } from "../lineage.ts"
 import type { WritablePureSelector } from "../state-types.ts"
 import type { Store } from "../store/index.ts"
-import { recordStoreChange } from "../store-observation.ts"
+import { recordStoreChange, StateSubject } from "../store-observation.ts"
 import type { RootStore } from "../transaction/index.ts"
 import { clearSelectorDependencies } from "./clear-selector-dependencies.ts"
 import { registerSelector } from "./register-selector.ts"
@@ -21,7 +20,7 @@ export function createWritablePureSelector<T, K extends Canonical, E>(
 	family: FamilyMetadata<K> | undefined,
 ): WritablePureSelectorToken<T, K, E> {
 	const target = newest(store)
-	const subject = new Subject<StateUpdate<E | T>>()
+	const subject = new StateSubject<StateUpdate<E | T>>(store, options.key)
 	const covered = new Set<string>()
 	const key = options.key
 	const type = `writable_pure_selector` as const

@@ -150,9 +150,15 @@ export function trackRemoteEcology(
 			const node = graph.nodes.get(key)
 			if (!node) continue
 			const value = ecologyValue(store, key)
-			if (same(value, node.value)) continue
+			const observerCount = definition(key)?.subject.subscribers.size
+			if (
+				observerCount === undefined ||
+				(observerCount === node.observerCount && same(value, node.value))
+			)
+				continue
 			const updated: EcologyNode = {
 				...node,
+				observerCount,
 				value,
 				dependencies:
 					node.kind === `atom`
@@ -433,6 +439,7 @@ export function projectRemoteEcology(initial: EcologySnapshot): {
 					const previous = graph.nodes.get(node.key)
 					return (
 						node.type !== previous?.type ||
+						node.observerCount !== previous.observerCount ||
 						node.dependencies !== previous.dependencies ||
 						node.dependenciesTruncated !== previous.dependenciesTruncated ||
 						!same(node.family, previous.family)

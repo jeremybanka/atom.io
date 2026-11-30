@@ -108,6 +108,15 @@ it(`authenticates the target and relays an edit to its production Silo`, async (
 		sequence: 1,
 	})
 	expect(silo.getState(countAtom)).toBe(9)
+	socket.send(
+		JSON.stringify({ type: `observe`, key: countAtom.key, observed: true }),
+	)
+	expect(await receive(socket)).toMatchObject({
+		type: `store-update`,
+		update: {
+			ecology: { nodes: { upsert: [{ key: countAtom.key, observerCount: 1 }] } },
+		},
+	})
 	const disconnected = once(socket, `close`)
 	await viewer.close()
 	await disconnected

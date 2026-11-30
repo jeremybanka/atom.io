@@ -227,7 +227,7 @@ try {
 	await trail.getByRole(`tab`, { name: `Ecology` }).click()
 	const trailFrame = trail.frameLocator(`iframe`)
 	const generateDistance = trailFrame.getByRole(`button`, {
-		name: `Generate trailDistanceKm`,
+		name: `Observe trailDistanceKm`,
 		exact: true,
 	})
 	await generateDistance.waitFor()
@@ -245,10 +245,14 @@ try {
 	const trailDocument = (await (
 		await trail.locator(`iframe`).elementHandle()
 	).contentFrame())!
-	const generateTrail = async (id: string, distance: string) => {
+	const expectTrail = async (
+		id: string,
+		distance: string,
+		action: () => Promise<void>,
+	) => {
 		const [response] = await Promise.all([
 			page.waitForResponse(`${base}/exhibit-data/trails/${id}.json`),
-			generateDistance.click(),
+			action(),
 		])
 		assert.ok(response.ok())
 		await trailDocument.waitForFunction(
@@ -259,11 +263,12 @@ try {
 			distance,
 		)
 	}
-	await generateTrail(`lake-loop`, `4.2`)
-	await trailFrame
-		.getByRole(`textbox`, { name: `trailId`, exact: true })
-		.fill(`ridge-trail`)
-	await generateTrail(`ridge-trail`, `7.8`)
+	await expectTrail(`lake-loop`, `4.2`, () => generateDistance.click())
+	await expectTrail(`ridge-trail`, `7.8`, () =>
+		trailFrame
+			.getByRole(`textbox`, { name: `trailId`, exact: true })
+			.fill(`ridge-trail`),
+	)
 	console.log(`Loadable selector fetched both trail records.`)
 	const declaration = page.locator(`#declare-a-selector-ts`)
 	const declarationHeight = (await declaration.locator(`pre`).boundingBox())!
@@ -276,7 +281,7 @@ try {
 	)
 	await declaration
 		.frameLocator(`iframe`)
-		.getByRole(`button`, { name: `Generate quotient`, exact: true })
+		.getByRole(`button`, { name: `Observe quotient`, exact: true })
 		.waitFor()
 	const namedSilo = page.locator(`#use-a-timeline-family-in-a-silo-ts`)
 	await namedSilo.getByRole(`tab`, { name: `Ecology` }).click()
@@ -718,7 +723,7 @@ try {
 	await page.reload()
 	await loadable.getByRole(`tab`, { name: `Ecology` }).click()
 	await loadableFrame
-		.getByRole(`button`, { name: `Generate accountName` })
+		.getByRole(`button`, { name: `Observe accountName` })
 		.click()
 	const accountName = loadableFrame.getByRole(`textbox`, { name: `accountName` })
 	await accountName.waitFor()

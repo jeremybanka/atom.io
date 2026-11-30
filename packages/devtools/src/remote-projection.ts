@@ -26,6 +26,7 @@ import type {
 import type { RemoteStoreViews, StateTokenIndex, TimelineView } from "./store.ts"
 
 type StateEntry = {
+	observed?: boolean
 	source: RemoteStateToken
 	cache: RegularAtomToken<RemoteCachedValue>
 	revision: number | undefined
@@ -34,6 +35,7 @@ type TransactionHistory = readonly TransactionOutcomeEvent<
 	TransactionToken<any>
 >[]
 interface RemoteProjection {
+	observed(key: string): boolean
 	views: RemoteStoreViews
 	apply(snapshot: RemoteStoreSnapshot): void
 	update(update: RemoteStoreUpdate): void
@@ -138,7 +140,7 @@ export function createRemoteProjection(silo: Silo): RemoteProjection {
 	}
 
 	function updateStates(changed: RemoteStoreUpdate[`states`]) {
-		for (const { token, cache, revision, editable } of changed) {
+		for (const { token, cache, revision, editable, observed } of changed) {
 			let entry = states.get(token.key)
 			if (
 				entry &&
@@ -153,6 +155,7 @@ export function createRemoteProjection(silo: Silo): RemoteProjection {
 				entry = addState(token)
 				states.set(token.key, entry)
 			}
+			entry.observed = observed === true
 			entry.revision = editable ? revision : undefined
 			if (cache.status === `value`) setCachedValue(store, token.key, cache.value)
 			else deleteCachedValue(store, token.key)
@@ -257,6 +260,7 @@ export function createRemoteProjection(silo: Silo): RemoteProjection {
 		update,
 		updateStates,
 		cache: (key) => states.get(key)?.cache,
+		observed: (key) => states.get(key)?.observed === true,
 		revision: (key) => states.get(key)?.revision,
 		timelineRevision: (key) => timelines.get(key)?.revision,
 		ecology: () => ecology?.read(),

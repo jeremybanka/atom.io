@@ -40,6 +40,7 @@ export type RemoteMessage =
 
 export type PanelMessage =
 	| { type: `edit`; key: string; revision: number | undefined; value: unknown }
+	| { type: `observe`; key: string; observed: boolean }
 	| ({ type: `generate` } & RemoteGenerate)
 	| ({ type: `release` } & RemoteRelease)
 	| {
@@ -67,6 +68,7 @@ type TransactionHistory = TransactionOutcomeEvent<TransactionToken<any>> &
 	OutcomeCorrelation
 type TimelineHistory = TimelineEvent<any> & OutcomeCorrelation
 type StoreState = {
+	observed?: boolean
 	token: RemoteStateToken
 	cache: RemoteCachedValue
 	revision: number
@@ -83,6 +85,7 @@ type StoreTimeline<History> = {
 	history: History
 }
 export interface RemoteStoreSnapshot {
+	readonly supportsObservers?: true
 	control: boolean
 	states: StoreState[]
 	transactions: StoreTransaction<TransactionHistory[]>[]

@@ -1271,7 +1271,7 @@ try {
 	await choose(`state:dormant`)
 	await page
 		.getByRole(`button`, {
-			name: `Generate dormant`,
+			name: `Observe dormant`,
 			exact: true,
 		})
 		.click()
@@ -1940,7 +1940,7 @@ try {
 	)
 	assert.equal(
 		await fallback
-			.getByRole(`button`, { name: `Generate dormant`, exact: true })
+			.getByRole(`button`, { name: `Observe dormant`, exact: true })
 			.isVisible(),
 		true,
 	)

@@ -4,12 +4,50 @@ import { expect, it, vi } from "vitest"
 
 import type { EcologySnapshot } from "../src/ecology.ts"
 import { captureEcologySnapshot, traceEcologyRoots } from "../src/ecology.ts"
+import { createEcologyObservers } from "../src/ecology-observers.ts"
 import { mountAtomIODevtools } from "../src/mount.ts"
 
 const fixture = () =>
 	new Silo({ name: `ecology`, lifespan: `ephemeral`, isProduction: true })
 const byKey = (snapshot: EcologySnapshot, key: string) =>
 	snapshot.nodes.find((node) => node.key === key)!
+
+it(`releases experimental observers when family members are disposed`, async () => {
+	const silo = fixture()
+	const itemAtoms = silo.atomFamily<number, string>({ key: `item`, default: 1 })
+	const item = silo.store.families.get(itemAtoms.key)!.create(`one`)
+	const observers = createEcologyObservers(silo.store)
+	try {
+		observers.set(item.key, true)
+		observers.set(item.key, true)
+		expect(silo.store.atoms.get(item.key)!.subject.subscribers.size).toBe(1)
+		silo.disposeState(itemAtoms, `one`)
+		await Promise.resolve()
+		expect(observers.has(item.key)).toBe(false)
+		expect(() => observers.set(item.key, true)).toThrow(`State was disposed.`)
+	} finally {
+		observers.dispose()
+	}
+})
+
+it(`does not attach an observer if reading a selector disposes it`, () => {
+	const silo = fixture()
+	const itemSelectors = silo.selectorFamily<number, string>({
+		key: `item`,
+		get: (key) => () => {
+			silo.disposeState(itemSelectors, key)
+			return 1
+		},
+	})
+	const item = silo.store.families.get(itemSelectors.key)!.create(`one`)
+	const observers = createEcologyObservers(silo.store)
+	try {
+		expect(() => observers.set(item.key, true)).toThrow(`State was disposed.`)
+		expect(observers.has(item.key)).toBe(false)
+	} finally {
+		observers.dispose()
+	}
+})
 
 it(`captures commits and timeline scopes without running application code`, () => {
 	const silo = fixture()

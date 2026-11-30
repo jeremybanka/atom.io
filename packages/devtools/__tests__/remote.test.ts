@@ -447,6 +447,13 @@ it(`mirrors a store over a custom transport and enforces inspection mode at the 
 			expect(host.querySelector(`[data-state-key="doubled"]`)).not.toBeNull()
 		})
 		expect(host.querySelector(`[aria-label="Generate doubled"]`)).toBeNull()
+		tab(`ecology`)
+		await vi.waitFor(() => {
+			expect(
+				host.querySelector(`state-leaf[data-state-key="doubled"]`),
+			).not.toBeNull()
+		})
+		expect(host.querySelector(`[aria-label="Observe doubled"]`)).toBeNull()
 		tab(`timelines`)
 		await vi.waitFor(() => {
 			const timeline = host.querySelector(`[data-testid="timeline-count"]`)
@@ -457,6 +464,7 @@ it(`mirrors a store over a custom transport and enforces inspection mode at the 
 		const commands: DevtoolsPanelMessage[] = [
 			{ type: `edit`, key: countAtom.key, revision: 0, value: 100 },
 			{ type: `generate`, key: doubledSelector.key },
+			{ type: `observe`, key: doubledSelector.key, observed: true },
 			{ type: `dispose`, key: item.key },
 			{
 				type: `timeline`,

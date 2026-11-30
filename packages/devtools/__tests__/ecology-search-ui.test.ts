@@ -437,7 +437,7 @@ it(`closes a disposed live member without applying the unfinished draft`, async 
 	await settle()
 
 	await settle()
-	f.button(`Generate items("green-tea")`).click()
+	f.button(`Observe items("green-tea")`).click()
 	await settle()
 	const editor = f.host.querySelector<HTMLInputElement>(`ecology-editor input`)!
 	editor.focus()
@@ -813,7 +813,7 @@ it(`returns focus to search when disposal removes a focused editor row`, async (
 	await f.query(`green tea`)
 	f.host.querySelector<HTMLButtonElement>(`[data-results] button`)!.click()
 	await settle()
-	f.button(`Generate items("green-tea")`).click()
+	f.button(`Observe items("green-tea")`).click()
 	await settle()
 	const input = f.host.querySelector<HTMLInputElement>(`ecology-editor input`)!
 	input.focus()

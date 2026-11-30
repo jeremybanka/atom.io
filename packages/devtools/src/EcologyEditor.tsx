@@ -3,6 +3,7 @@ import { onCleanup, onMount, type SpaElement, useId } from "@atom.io/spa"
 
 import type { GraphItem } from "./ecology-graph.ts"
 import { animateEcologyEditorHeight, EDITOR_SPRING } from "./ecology-motion.ts"
+import type { EcologyObservers } from "./ecology-observers.ts"
 import css from "./EcologyEditor.module.css"
 import {
 	EcologyEditorRow,
@@ -18,6 +19,7 @@ type Entry =
 
 /** A single keyed row collection keeps drafts mounted when selection moves them between sections. */
 export function EcologyEditor(props: {
+	observers: EcologyObservers
 	tools: EditorTools
 	state: EcologyPresentation
 	hovered?: string | undefined
@@ -43,6 +45,7 @@ export function EcologyEditor(props: {
 			return previous.node
 		const node = (
 			<EcologyEditorRow
+				observers={props.observers}
 				key={entry.id}
 				tools={props.tools}
 				layoutGroup={layoutGroup}

@@ -435,12 +435,12 @@ try {
 		)
 		const uncachedRow = frame
 			.getByRole(`button`, {
-				name: /^Generate descriptiveOrderFulfillmentNote/,
+				name: /^Observe descriptiveOrderFulfillmentNote/,
 			})
 			.locator(`..`)
 		const overflow = await uncachedRow.evaluate((row) => {
 			const generate = row.querySelector<HTMLButtonElement>(
-				`button[aria-label^="Generate "]`,
+				`button[aria-label^="Observe "]`,
 			)!
 			return {
 				row: row.scrollWidth > row.clientWidth,

@@ -28,6 +28,7 @@ const release = type({ key: `string`, watch: revision })
 const panelFrame = generate
 	.merge({ type: `'generate'` })
 	.or(release.merge({ type: `'release'` }))
+	.or({ type: `'observe'`, key: `string`, observed: `boolean` })
 	.or({
 		type: `'state-requests'`,
 		generate: generate.array(),

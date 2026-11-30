@@ -817,7 +817,7 @@ try {
 			} else {
 				await checkEditorIconAlignment(page.locator(`ecology-editor`), [
 					`expand`,
-					`generate`,
+					`eyeClosed`,
 					`reset`,
 				])
 				const guideTrigger = page.getByRole(`button`, {

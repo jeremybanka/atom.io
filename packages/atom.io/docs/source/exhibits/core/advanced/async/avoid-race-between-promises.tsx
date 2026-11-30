@@ -20,20 +20,18 @@ function replay(): void {
 export default function PromiseRace(): React.JSX.Element {
 	const older = useLoadable(olderRequestAtom, `—`)
 	const name = useLoadable(nameAtom, `—`)
+	const olderResult = older.loading ? (
+		<progress aria-label="Waiting for older request" />
+	) : (
+		older.value
+	)
 
 	return (
 		<section>
 			<button type="button" disabled={older.loading} onClick={replay}>
 				Replay race
 			</button>
-			<p>
-				Older request:{" "}
-				{older.loading ? (
-					<progress aria-label="Waiting for older request" />
-				) : (
-					older.value
-				)}
-			</p>
+			<p>Older request: {olderResult}</p>
 			<output>Published name: {name.loading ? `Pending…` : name.value}</output>
 		</section>
 	)

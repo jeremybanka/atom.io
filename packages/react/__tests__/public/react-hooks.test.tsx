@@ -1,12 +1,12 @@
 import {
 	StoreProvider,
 	useAtomicRef,
-	useI,
 	useJSON,
 	useLoadable,
-	useO,
+	useSetter,
 	useSingleEffect,
-	useTL,
+	useTimeline,
+	useValue,
 } from "@atom.io/react"
 import { act, fireEvent, render } from "@testing-library/react"
 import type { Loadable, TimelineToken } from "atom.io"
@@ -66,8 +66,8 @@ describe(`regular atom`, () => {
 			default: `A`,
 		})
 		const Letter: FC = () => {
-			const setLetter = useI(letterAtom)
-			const letter = useO(letterAtom)
+			const setLetter = useSetter(letterAtom)
+			const letter = useValue(letterAtom)
 			setters.push(setLetter)
 			return (
 				<>
@@ -109,8 +109,8 @@ describe(`mutable atom`, () => {
 			class: UList,
 		})
 		const Letter: FC = () => {
-			const setLetter = useI(lettersAtom)
-			const letters = useO(lettersAtom)
+			const setLetter = useSetter(lettersAtom)
+			const letters = useValue(lettersAtom)
 			setters.push(setLetter)
 			const includesA = letters.has(`A`) ? `yes` : `no`
 			return (
@@ -153,7 +153,7 @@ describe(`useJSON`, () => {
 		})
 		const Numbers: FC = () => {
 			const numbers = useJSON(numbersAtom)
-			const setNumbers = useI(numbersAtom)
+			const setNumbers = useSetter(numbersAtom)
 			return (
 				<>
 					<div data-testid="numbers">{JSON.stringify(numbers)}</div>
@@ -185,7 +185,7 @@ describe(`useJSON`, () => {
 		})
 		const Numbers: FC = () => {
 			const numbers = useJSON(numberAtoms, `family`)
-			const setNumbers = useI(numberAtoms, `family`)
+			const setNumbers = useSetter(numberAtoms, `family`)
 			return (
 				<>
 					<div data-testid="numbers">{JSON.stringify(numbers)}</div>
@@ -222,9 +222,9 @@ describe(`timeline`, () => {
 			scope: [letterAtom],
 		})
 		const Letter: FC = () => {
-			const setLetter = useI(letterAtom)
-			const letter = useO(letterAtom)
-			const letterTimelineControls = useTL(letterTimeline)
+			const setLetter = useSetter(letterAtom)
+			const letter = useValue(letterAtom)
+			const letterTimelineControls = useTimeline(letterTimeline)
 			setters.push(setLetter)
 			return (
 				<>
@@ -348,7 +348,7 @@ describe(`timeline`, () => {
 		})()
 
 		const silo = new Silo({
-			name: `use-tl-provider-store`,
+			name: `use-timeline-provider-store`,
 			lifespan: `ephemeral`,
 			isProduction: false,
 		})
@@ -366,8 +366,8 @@ describe(`timeline`, () => {
 		})()
 
 		const Letter: FC = () => {
-			const letter = useO(siloState.letterAtom)
-			const letterTimeline = useTL(siloState.letterTimeline)
+			const letter = useValue(siloState.letterAtom)
+			const letterTimeline = useTimeline(siloState.letterTimeline)
 			return (
 				<>
 					<div data-testid="letter">{letter}</div>
@@ -429,7 +429,7 @@ describe(`timeline`, () => {
 	})
 	it(`switches keyed timeline-family members in the provider store`, () => {
 		const silo = new Silo({
-			name: `use-tl-family-provider-store`,
+			name: `use-timeline-family-provider-store`,
 			lifespan: `ephemeral`,
 			isProduction: false,
 		})
@@ -443,9 +443,9 @@ describe(`timeline`, () => {
 		})
 
 		const Count: FC<{ countKey: string }> = ({ countKey }) => {
-			const count = useO(countAtoms, countKey)
-			const setCount = useI(countAtoms, countKey)
-			const history = useTL(countHistoryTimelines, countKey)
+			const count = useValue(countAtoms, countKey)
+			const setCount = useSetter(countAtoms, countKey)
+			const history = useTimeline(countHistoryTimelines, countKey)
 			return (
 				<>
 					<div data-testid="count">{count}</div>
@@ -486,7 +486,7 @@ describe(`timeline`, () => {
 	})
 	it(`offers coordinated transaction travel at a timeline-family head`, () => {
 		const silo = new Silo({
-			name: `use-tl-transaction-head`,
+			name: `use-timeline-transaction-head`,
 			lifespan: `ephemeral`,
 			isProduction: false,
 		})
@@ -513,8 +513,8 @@ describe(`timeline`, () => {
 		silo.clearTimeline(countHistoryTimelines, `b`)
 
 		const Editor: FC = () => {
-			const countB = useO(countAtoms, `b`)
-			const historyB = useTL(countHistoryTimelines, `b`)
+			const countB = useValue(countAtoms, `b`)
+			const historyB = useTimeline(countHistoryTimelines, `b`)
 			return (
 				<>
 					<div data-testid="countB">{countB}</div>
@@ -685,12 +685,12 @@ describe(`timeline (dynamic)`, () => {
 			},
 		})
 		const Letter: FC = () => {
-			const setLetter = useI(letterAtom)
-			const setNumber = useI(numberAtom)
-			const setWhichTimeline = useI(whichTimelineAtom)
-			const letter = useO(letterAtom)
-			const number = useO(numberAtom)
-			const tl = useTL(useO(timelineSelector))
+			const setLetter = useSetter(letterAtom)
+			const setNumber = useSetter(numberAtom)
+			const setWhichTimeline = useSetter(whichTimelineAtom)
+			const letter = useValue(letterAtom)
+			const number = useValue(numberAtom)
+			const tl = useTimeline(useValue(timelineSelector))
 			return (
 				<>
 					<div data-testid={letter}>{letter}</div>

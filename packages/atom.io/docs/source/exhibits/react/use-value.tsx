@@ -1,4 +1,4 @@
-import { useO } from "@atom.io/react"
+import { useValue } from "@atom.io/react"
 import { atom } from "atom.io"
 
 function discoverUrl() {
@@ -21,6 +21,6 @@ const urlAtom = atom<string>({
 })
 
 export default function UrlDisplay(): React.JSX.Element {
-	const url = useO(urlAtom)
+	const url = useValue(urlAtom)
 	return <div>{url}</div>
 }

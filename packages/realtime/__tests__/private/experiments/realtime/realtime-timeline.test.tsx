@@ -20,7 +20,7 @@ describe(`undo/redo`, () => {
 			},
 			client: () => {
 				RTR.usePullAtom(countAtom)
-				const count = AR.useO(countAtom)
+				const count = AR.useValue(countAtom)
 				return <i data-testid={`count:${count}`} />
 			},
 		})

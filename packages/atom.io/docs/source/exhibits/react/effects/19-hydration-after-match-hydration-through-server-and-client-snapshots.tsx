@@ -1,4 +1,4 @@
-import { useO } from "@atom.io/react"
+import { useValue } from "@atom.io/react"
 import { atom } from "atom.io"
 import type { ReactNode } from "react"
 import { useSyncExternalStore } from "react"
@@ -14,7 +14,7 @@ const subscribe = () => () => {}
 const clientSnapshot = () => true
 const serverSnapshot = () => false
 function ClientGreeting() {
-	const name = useO(displayNameAtom)
+	const name = useValue(displayNameAtom)
 	return <output>Welcome, {name}</output>
 }
 export default function Greeting(): ReactNode {

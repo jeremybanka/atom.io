@@ -1,4 +1,4 @@
-import { useO } from "@atom.io/react"
+import { useValue } from "@atom.io/react"
 import { atom, selectorFamily } from "atom.io"
 import type { ReactNode } from "react"
 
@@ -28,6 +28,6 @@ export default function SavedLabel({
 }: {
 	savedAt?: number
 }): ReactNode {
-	const seconds = useO(ageSelectors, savedAt)
+	const seconds = useValue(ageSelectors, savedAt)
 	return <output>Saved {seconds} seconds ago</output>
 }

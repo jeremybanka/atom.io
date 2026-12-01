@@ -1,4 +1,4 @@
-import { useI, useO } from "@atom.io/react"
+import { useSetter, useValue } from "@atom.io/react"
 import { atom, selector } from "atom.io"
 import type { ReactNode } from "react"
 
@@ -16,8 +16,8 @@ const matchesSelector = selector<Product[]>({
 		get(productsAtom).filter((product) => product.name.includes(get(queryAtom))),
 })
 export default function ProductSearch(): ReactNode {
-	const query = useO(queryAtom)
-	const setQuery = useI(queryAtom)
-	const matches = useO(matchesSelector)
+	const query = useValue(queryAtom)
+	const setQuery = useSetter(queryAtom)
+	const matches = useValue(matchesSelector)
 	return <SearchForm query={query} onChange={setQuery} results={matches} />
 }

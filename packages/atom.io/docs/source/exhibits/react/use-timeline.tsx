@@ -1,12 +1,12 @@
-import { useI, useO, useTL } from "@atom.io/react"
+import { useSetter, useTimeline, useValue } from "@atom.io/react"
 
 import { pointAtoms } from "../core/families/declare-a-family.tsx"
 import { coordinatesTimeline } from "../core/timeline/create-a-timeline.ts"
 
 export default function CoordinateHistory(): React.JSX.Element {
-	const point = useO(pointAtoms, `example`)
-	const setPoint = useI(pointAtoms, `example`)
-	const { at, length, undo, redo } = useTL(coordinatesTimeline)
+	const point = useValue(pointAtoms, `example`)
+	const setPoint = useSetter(pointAtoms, `example`)
+	const { at, length, undo, redo } = useTimeline(coordinatesTimeline)
 	return (
 		<>
 			<output>

@@ -1,4 +1,4 @@
-import { useAtomicRef, useO } from "@atom.io/react"
+import { useAtomicRef, useValue } from "@atom.io/react"
 import type { Loadable } from "atom.io"
 import { atom, getState, setState } from "atom.io"
 import type { PointerEventHandler, TargetedPointerEvent, VNode } from "preact"
@@ -111,9 +111,9 @@ function Node({
 	) => void
 	readonly subpathId: string
 }): VNode | null {
-	const node = useO(projectedNodeSelectors, subpathId)
-	const edge = useO(projectedEdgeSelectors, subpathId)
-	const previousNode = useO(
+	const node = useValue(projectedNodeSelectors, subpathId)
+	const edge = useValue(projectedEdgeSelectors, subpathId)
+	const previousNode = useValue(
 		projectedNodeSelectors,
 		previousSubpathId ?? subpathId,
 	)
@@ -168,8 +168,8 @@ function Path({
 		point: PointXY,
 	) => void
 }): VNode {
-	const draw = useO(pathDrawSelectors, pathId)
-	const subpathOrder = useO(subpathOrderAtoms, pathId)
+	const draw = useValue(pathDrawSelectors, pathId)
+	const subpathOrder = useValue(subpathOrderAtoms, pathId)
 	const subpathIds = materializeSvgOrder(subpathOrder).map(({ value }) => value)
 	return (
 		<>
@@ -196,7 +196,7 @@ const preactLogoAtom = atom<Loadable<string>>({
 
 export default function BezierPlayground(): VNode {
 	const svgRef = useAtomicRef(svgElementAtom, useRef)
-	const pathOrder = useO(pathOrderAtom)
+	const pathOrder = useValue(pathOrderAtom)
 	const gestureClock = useRef(
 		createSvgGestureClock({
 			actor: `local-designer`,

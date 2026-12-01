@@ -427,7 +427,7 @@ atoms from multiple timelines in one transaction. Keep that state in one timelin
 
 Try **Move both**, then **Undo A**. Compare the two cursors. **Undo transaction** on B moves the remaining glyph back.
 
-React and Solid both accept a timeline family and key in `useTL`. Their hooks resolve
+React and Solid both accept a timeline family and key in `useTimeline`. Their hooks resolve
 the member in the current provider store and switch subscriptions when the key
 changes. When a transaction is at that member's current undo or redo head, the hook
 also exposes the corresponding coordinated transaction control.
@@ -557,7 +557,7 @@ The built-in transceivers you will typically use are:
 - `OList` from `atom.io/transceivers/o-list`: a trackable ordered array
 
 Read mutable atoms the same way you read regular atoms: with `getState`, `subscribe`,
-or a UI adapter like `useO`.
+or a UI adapter like `useValue`.
 
 Use `getJsonToken` when you want the mutable atom's JSON form as writable atom.io
 state. It accepts either a mutable atom token, or a mutable atom family plus a key.

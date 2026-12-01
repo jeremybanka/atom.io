@@ -1,6 +1,6 @@
 import type { RootStore } from "atom.io/internal"
 import { IMPLICIT } from "atom.io/internal"
-import { createContext } from "react"
+import { createContext, useContext } from "react"
 
 declare global {
 	var ATOM_IO_REACT_STORE_CONTEXTS:
@@ -13,6 +13,10 @@ const storeContexts = (globalThis.ATOM_IO_REACT_STORE_CONTEXTS ??= new WeakMap()
 export const StoreContext: React.Context<RootStore> =
 	storeContexts.get(createContext) ?? createContext(IMPLICIT.STORE)
 storeContexts.set(createContext, StoreContext)
+
+export function useStore(): RootStore {
+	return useContext(StoreContext)
+}
 
 export const StoreProvider: React.FC<{
 	children: React.ReactNode

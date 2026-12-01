@@ -9,9 +9,9 @@ import {
 	timeTravel,
 	timeTravelTransactionGroupInStore,
 } from "atom.io/internal"
-import { useContext, useId, useRef, useSyncExternalStore } from "react"
+import { useId, useRef, useSyncExternalStore } from "react"
 
-import { StoreContext } from "./store-context.tsx"
+import { useStore } from "./store-context.tsx"
 
 export type TimelineMeta = {
 	at: number
@@ -25,17 +25,17 @@ export type TimelineMeta = {
 	redoTransaction?: () => void
 }
 
-export function useTL(token: TimelineToken<any>): TimelineMeta
-export function useTL<K extends Canonical>(
+export function useTimeline(token: TimelineToken<any>): TimelineMeta
+export function useTimeline<K extends Canonical>(
 	family: TimelineFamilyToken<K, any>,
 	key: NoInfer<K>,
 ): TimelineMeta
-export function useTL<K extends Canonical>(
+export function useTimeline<K extends Canonical>(
 	...params:
 		| [token: TimelineToken<any>]
 		| [family: TimelineFamilyToken<K, any>, key: NoInfer<K>]
 ): TimelineMeta {
-	const store = useContext(StoreContext)
+	const store = useStore()
 	const token =
 		params.length === 1
 			? params[0]
@@ -116,7 +116,8 @@ export function useTL<K extends Canonical>(
 		return meta.current
 	}
 	return useSyncExternalStore<TimelineMeta>(
-		(dispatch) => subscribeToTimeline(store, token, `use-tl:${id}`, dispatch),
+		(dispatch) =>
+			subscribeToTimeline(store, token, `use-timeline:${id}`, dispatch),
 		retrieve,
 		retrieve,
 	)

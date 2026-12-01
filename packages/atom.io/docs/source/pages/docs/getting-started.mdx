@@ -37,12 +37,12 @@ rest of the app.
 
 <Exhibit src="guides/getting-started/wip-product-search-atom.tsx" codeOnly soft />
 
-<h3 id="replace-use-state-with-use-i-and-use-o">
-	{`replace useState with useI and useO`}
+<h3 id="replace-use-state-with-use-setter-and-use-value">
+	{`replace useState with useSetter and useValue`}
 </h3>
 
-Then replace `useState` with `useO` and `useI`. `useO` reads the atom's current value.
-`useI` returns the setter for that atom.
+Then replace `useState` with `useValue` and `useSetter`. `useValue` reads the atom's current value.
+`useSetter` returns the setter for that atom.
 
 <Exhibit src="guides/getting-started/wip-product-search-atom-hooks.tsx" codeOnly soft />
 
@@ -56,9 +56,9 @@ private to the module until another component needs it.
 
 <Exhibit src="guides/getting-started/wip-product-search-selector.tsx" codeOnly soft />
 
-<h3 id="read-the-selector-with-use-o">read the selector with useO</h3>
+<h3 id="read-the-selector-with-use-value">read the selector with useValue</h3>
 
-Finally, read the selector with `useO` too. The component now observes one atom for the
+Finally, read the selector with `useValue` too. The component now observes one atom for the
 editable value and one selector for the value derived from it.
 
 <Exhibit src="guides/getting-started/after-product-search-selector-hooks.tsx" />

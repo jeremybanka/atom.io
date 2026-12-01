@@ -1,4 +1,4 @@
-import { StoreContext, useO } from "@atom.io/react"
+import { StoreContext, useValue } from "@atom.io/react"
 import type {
 	AnyMosaicTransceiver,
 	MosaicPresenceEnvelope,
@@ -47,7 +47,7 @@ export type UseMosaicResult<
 
 /**
  * Synchronize one ordinary mutable atom through the nearest RealtimeProvider.
- * Read the document with `useO(token)` and derive from it with normal selectors;
+ * Read the document with `useValue(token)` and derive from it with normal selectors;
  * this hook only exposes the Store-owned collaboration control plane.
  */
 export function useMosaic<
@@ -71,7 +71,7 @@ export function useMosaic<
 	)
 	useRealtimeService(controller, (socket) => controller.connect(socket))
 
-	const syncState = useO(controller.syncState)
+	const syncState = useValue(controller.syncState)
 
 	return React.useMemo(
 		() => ({

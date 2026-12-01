@@ -1,4 +1,4 @@
-import { useAtomicRef, useO } from "@atom.io/react"
+import { useAtomicRef, useValue } from "@atom.io/react"
 import { atomFamily, setState } from "atom.io"
 import type { ReactNode } from "react"
 import { useRef } from "react"
@@ -31,6 +31,6 @@ const roomNodeAtoms = atomFamily<HTMLOutputElement | null, string>({
 })
 export function ChatRoom({ roomId }: { roomId: string }): ReactNode {
 	const node = useAtomicRef(roomNodeAtoms, roomId, useRef)
-	const message = useO(receivedMessageAtoms, roomId)
+	const message = useValue(receivedMessageAtoms, roomId)
 	return <output ref={node}>{message}</output>
 }

@@ -1,4 +1,4 @@
-import { useI, useO } from "@atom.io/react"
+import { useSetter, useValue } from "@atom.io/react"
 import { atom, runTransaction, transaction } from "atom.io"
 import type { JSX } from "react/jsx-runtime"
 
@@ -38,10 +38,10 @@ const markDoneTransaction = transaction<(taskId: string) => void>({
 const markDone = runTransaction(markDoneTransaction)
 
 export default function TaskBoard(): JSX.Element {
-	const todoIds = useO(todoIdsAtom)
-	const doneIds = useO(doneIdsAtom)
-	const error = useO(taskBoardErrorAtom)
-	const setError = useI(taskBoardErrorAtom)
+	const todoIds = useValue(todoIdsAtom)
+	const doneIds = useValue(doneIdsAtom)
+	const error = useValue(taskBoardErrorAtom)
+	const setError = useSetter(taskBoardErrorAtom)
 
 	return (
 		<section>

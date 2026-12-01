@@ -10,9 +10,8 @@ import {
 	timeTravel,
 	timeTravelTransactionGroupInStore,
 } from "atom.io/internal"
-import { useContext } from "solid-js"
 
-import { StoreContext } from "./store-context.ts"
+import { useStore } from "./store-context.ts"
 import { useSyncExternalStore } from "./use-sync-external-store-solid.ts"
 
 export type TimelineMeta = {
@@ -27,17 +26,17 @@ export type TimelineMeta = {
 	redoTransaction?: () => void
 }
 
-export function useTL(token: TimelineToken<any>): () => TimelineMeta
-export function useTL<K extends Canonical>(
+export function useTimeline(token: TimelineToken<any>): () => TimelineMeta
+export function useTimeline<K extends Canonical>(
 	family: TimelineFamilyToken<K, any>,
 	key: NoInfer<K>,
 ): () => TimelineMeta
-export function useTL<K extends Canonical>(
+export function useTimeline<K extends Canonical>(
 	...params:
 		| [token: TimelineToken<any>]
 		| [family: TimelineFamilyToken<K, any>, key: NoInfer<K>]
 ): () => TimelineMeta {
-	const store = useContext(StoreContext)
+	const store = useStore()
 	const token =
 		params.length === 1
 			? params[0]
@@ -85,6 +84,6 @@ export function useTL<K extends Canonical>(
 		}
 	}
 	return useSyncExternalStore<TimelineMeta>((dispatch) => {
-		return subscribeToTimeline(store, token, `use-tl:${id}`, dispatch)
+		return subscribeToTimeline(store, token, `use-timeline:${id}`, dispatch)
 	}, getSnapshot)
 }

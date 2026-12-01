@@ -1,4 +1,4 @@
-import { useO } from "@atom.io/react"
+import { useValue } from "@atom.io/react"
 
 import css from "./CartLine.module.css"
 import type { OrderFulfillmentScenario } from "./devtools-order-fulfillment.ts"
@@ -10,10 +10,10 @@ export function CartLine({
 	scenario: OrderFulfillmentScenario
 	sku: string
 }): React.JSX.Element {
-	const product = useO(scenario.families.products, sku)
-	const quantity = useO(scenario.families.quantities, sku)
-	const total = useO(scenario.families.lineTotals, sku)
-	const available = useO(scenario.families.availability, sku)
+	const product = useValue(scenario.families.products, sku)
+	const quantity = useValue(scenario.families.quantities, sku)
+	const total = useValue(scenario.families.lineTotals, sku)
+	const available = useValue(scenario.families.availability, sku)
 	return (
 		<cart-line className={css.class} role="listitem" aria-label={product.title}>
 			<line-heading>

@@ -1,12 +1,12 @@
-import { useI, useO } from "@atom.io/react"
+import { useSetter, useValue } from "@atom.io/react"
 import { atom } from "atom.io"
 import type { JSX } from "react"
 
 const countAtom = atom<number>({ key: `count`, default: 0 })
 
 export default function Counter(): JSX.Element {
-	const count = useO(countAtom)
-	const setCount = useI(countAtom)
+	const count = useValue(countAtom)
+	const setCount = useSetter(countAtom)
 	const reset = () => {
 		setCount(0)
 	}

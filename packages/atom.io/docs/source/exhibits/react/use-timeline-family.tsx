@@ -1,4 +1,4 @@
-import { useI, useO, useTL } from "@atom.io/react"
+import { useSetter, useTimeline, useValue } from "@atom.io/react"
 
 import {
 	glyphNameAtoms,
@@ -10,9 +10,9 @@ export default function GlyphHistory({
 }: {
 	glyphId?: string
 }): React.JSX.Element {
-	const name = useO(glyphNameAtoms, glyphId)
-	const setName = useI(glyphNameAtoms, glyphId)
-	const { at, length, undo, redo, clear } = useTL(glyphTimelines, glyphId)
+	const name = useValue(glyphNameAtoms, glyphId)
+	const setName = useSetter(glyphNameAtoms, glyphId)
+	const { at, length, undo, redo, clear } = useTimeline(glyphTimelines, glyphId)
 
 	return (
 		<>

@@ -1,11 +1,11 @@
-import { useI, useO } from "@atom.io/react"
+import { useSetter, useValue } from "@atom.io/react"
 import { atom } from "atom.io"
 import type { ReactNode } from "react"
 
 const enabledAtom = atom<boolean>({ key: `enabled`, default: false })
 function Toggle(): ReactNode {
-	const enabled = useO(enabledAtom)
-	const setEnabled = useI(enabledAtom)
+	const enabled = useValue(enabledAtom)
+	const setEnabled = useSetter(enabledAtom)
 	return (
 		<button
 			type="button"
@@ -18,7 +18,7 @@ function Toggle(): ReactNode {
 	)
 }
 export default function Parent(): ReactNode {
-	const enabled = useO(enabledAtom)
+	const enabled = useValue(enabledAtom)
 	return (
 		<section>
 			<Toggle />

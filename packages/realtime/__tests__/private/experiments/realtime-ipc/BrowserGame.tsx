@@ -78,7 +78,7 @@ function View(): React.ReactNode {
 }
 
 export function BrowserGame(): React.ReactNode | null {
-	const mySocketKey = AR.useO(RTC.mySocketKeyAtom)
+	const mySocketKey = AR.useValue(RTC.mySocketKeyAtom)
 	const myUserKey = RTR.usePullAtom(RTC.myUserKeyAtom)
 
 	return mySocketKey && myUserKey ? <View /> : <div data-testid="disconnected" />

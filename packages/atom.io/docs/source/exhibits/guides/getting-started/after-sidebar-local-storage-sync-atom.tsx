@@ -1,4 +1,4 @@
-import { useI, useO } from "@atom.io/react"
+import { useSetter, useValue } from "@atom.io/react"
 import { atom } from "atom.io"
 import { storageSync } from "atom.io/web"
 import type { JSX } from "react/jsx-runtime"
@@ -12,8 +12,8 @@ const sidebarCollapsedAtom = atom<boolean>({
 })
 
 export default function SidebarLocalStoragePreference(): JSX.Element {
-	const collapsed = useO(sidebarCollapsedAtom)
-	const setCollapsed = useI(sidebarCollapsedAtom)
+	const collapsed = useValue(sidebarCollapsedAtom)
+	const setCollapsed = useSetter(sidebarCollapsedAtom)
 
 	return (
 		<label>

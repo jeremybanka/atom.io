@@ -1,4 +1,4 @@
-import { useO } from "@atom.io/react"
+import { useValue } from "@atom.io/react"
 import { atomFamily } from "atom.io"
 import type { ReactNode } from "react"
 import { useLayoutEffect, useRef, useState } from "react"
@@ -10,7 +10,7 @@ export const messageAtoms = atomFamily<string[], string>({
 	default: [],
 })
 export function Conversation({ roomId }: { roomId: string }): ReactNode {
-	const messages = useO(messageAtoms, roomId)
+	const messages = useValue(messageAtoms, roomId)
 	const [following, setFollowing] = useState(true)
 	const list = useRef<HTMLDivElement>(null)
 	useLayoutEffect(() => {

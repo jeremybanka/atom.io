@@ -1,4 +1,4 @@
-import { useLoadable, useO } from "@atom.io/react"
+import { useLoadable, useValue } from "@atom.io/react"
 
 import { CartLine } from "./CartLine.tsx"
 import { CatalogItem } from "./CatalogItem.tsx"
@@ -14,15 +14,15 @@ export function OrderSummary({
 	reset(): void
 }): React.JSX.Element {
 	const { state, derived, actions, families } = scenario
-	const mode = useO(state.mode),
-		warehouse = useO(state.warehouse)
-	const cart = useO(state.cart),
-		region = useO(state.region)
-	const total = useO(derived.total),
-		subtotal = useO(derived.subtotal)
-	const fee = useO(derived.fee),
-		available = useO(derived.available)
-	const coupon = useO(state.coupon)
+	const mode = useValue(state.mode),
+		warehouse = useValue(state.warehouse)
+	const cart = useValue(state.cart),
+		region = useValue(state.region)
+	const total = useValue(derived.total),
+		subtotal = useValue(derived.subtotal)
+	const fee = useValue(derived.fee),
+		available = useValue(derived.available)
+	const coupon = useValue(state.coupon)
 	const quote = useLoadable(families.quotes, region, null)
 	const [quotePhase, quoteMessage] = quote.loading
 		? [`pending`, `waiting for carrier`]

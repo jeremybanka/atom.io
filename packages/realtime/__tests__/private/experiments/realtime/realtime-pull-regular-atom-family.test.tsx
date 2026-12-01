@@ -32,9 +32,9 @@ const focusedCollectionNameAtom = AtomIO.atom<CollectionName>({
 })
 
 function RealtimeDisplay(): React.ReactNode {
-	const name = AR.useO(focusedCollectionNameAtom)
+	const name = AR.useValue(focusedCollectionNameAtom)
 	RTR.usePullAtomFamilyMember(numberCollectionAtoms, name)
-	const numbers = AR.useO(numberCollectionAtoms, name)
+	const numbers = AR.useValue(numberCollectionAtoms, name)
 	return (
 		<ul data-testid={name}>
 			{numbers.map((n) => (

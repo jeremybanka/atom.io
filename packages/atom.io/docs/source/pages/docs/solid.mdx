@@ -2,7 +2,7 @@ import Exhibit from "c/Exhibit.astro";
 
 # <low-emphasis>@atom.io</low-emphasis>/solid
 
-`@atom.io/solid` provides Solid bindings for atom.io stores: `StoreProvider`, `StoreContext`, `useO`, `useI`, `useJSON`, `useLoadable`, and `useTL`.
+`@atom.io/solid` provides Solid bindings for atom.io stores: `StoreProvider`, `StoreContext`, `useGetter`, `useSetter`, `useJSON`, `useLoadable`, `useTimeline`, `useStore`, `useTransaction`, and `useDisposal`.
 
 ## install
 
@@ -10,13 +10,17 @@ Install the bindings alongside the SDK and Solid 1.9:
 
 <Exhibit src="solid/install.sh" />
 
-Replace imports from `atom.io/solid` with `@atom.io/solid`. The exports and behavior are unchanged.
+When upgrading to 0.2, rename `useO` to `useGetter`, `useI` to `useSetter`, and `useTL` to `useTimeline`. Both `useGetter` and `useTimeline` return reactive accessors.
 
 ## interactive example
 
-Open **Preview** to try the counter with Solid 2. The component reads an atom through `useO` and updates it through `useI`.
+Open **Preview** to try the counter with Solid 2. The component reads an atom through `useGetter` and updates it through `useSetter`.
 
 <Exhibit src="solid/counter-preview.tsx" />
+
+## store-bound callbacks
+
+During component setup, `useStore` returns the nearest provider’s store or the implicit store. `useTransaction` takes a transaction token and returns a callback that runs in that store, preserving its arguments and result. `useDisposal` returns a callback that disposes a family member in the same store. Pass either its member token or the family and key.
 
 ## loadable families
 
@@ -29,6 +33,6 @@ if the member is pending.
 
 ## timeline families
 
-Read a timeline family with `useTL` and call its controls to undo or redo changes:
+Read a timeline family with `useTimeline` and call its controls to undo or redo changes:
 
 <Exhibit src="solid/use-timeline-family.tsx" />

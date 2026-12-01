@@ -6,10 +6,9 @@ import type {
 } from "atom.io"
 import type { Canonical } from "atom.io/foundations/canonical"
 import { findInStore, type ReadableState, withdraw } from "atom.io/internal"
-import { useContext } from "solid-js"
 
-import { StoreContext } from "./store-context.ts"
-import { useO } from "./use-o.ts"
+import { useStore } from "./store-context.ts"
+import { useGetter } from "./use-getter.ts"
 
 export function useLoadable<T, E>(
 	token: ReadableToken<Loadable<T>, any, E>,
@@ -38,7 +37,7 @@ export function useLoadable(
 		| readonly [ReadableToken<any, any, any>, unknown]
 		| readonly [ReadableToken<any, any, any>]
 ): () => `LOADING` | { loading: boolean; value: unknown; error?: unknown } {
-	const store = useContext(StoreContext)
+	const store = useStore()
 
 	let readValue: () => unknown
 	let state: ReadableState<any, any>
@@ -53,7 +52,7 @@ export function useLoadable(
 		case `readonly_pure_selector`:
 		case `writable_held_selector`:
 		case `writable_pure_selector`:
-			readValue = useO(token)
+			readValue = useGetter(token)
 			state = withdraw(store, token)
 			fallback = params[1]
 			break
@@ -64,7 +63,7 @@ export function useLoadable(
 		case `writable_held_selector_family`:
 		case `writable_pure_selector_family`:
 			key = params[1] as Canonical
-			readValue = useO(token, key)
+			readValue = useGetter(token, key)
 			state = withdraw(store, findInStore(store, token, key))
 			fallback = params[2]
 	}

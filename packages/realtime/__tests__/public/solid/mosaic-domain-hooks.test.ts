@@ -39,7 +39,7 @@ test(`domain members remain ordinary Solid provider state`, async () => {
 		const provider = AtomIOSolid.StoreProvider({
 			get children() {
 				Solid.untrack(() => {
-					const body = AtomIOSolid.useO(bodyAtom)
+					const body = AtomIOSolid.useGetter(bodyAtom)
 					Solid.createEffect(body, (value) => {
 						observed.push(value)
 					})

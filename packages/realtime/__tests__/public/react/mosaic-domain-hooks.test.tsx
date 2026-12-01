@@ -1,4 +1,4 @@
-import { StoreProvider, useI, useO } from "@atom.io/react"
+import { StoreProvider, useSetter, useValue } from "@atom.io/react"
 import { mosaicDomain } from "@atom.io/realtime"
 import { act, fireEvent, render } from "@testing-library/react"
 import { Silo } from "atom.io"
@@ -24,8 +24,8 @@ test(`domain members remain ordinary React provider state`, async () => {
 		store: silo.store,
 	})
 	const Body = () => {
-		const body = useO(bodyAtom)
-		const setBody = useI(bodyAtom)
+		const body = useValue(bodyAtom)
+		const setBody = useSetter(bodyAtom)
 		return (
 			<button
 				type="button"

@@ -1,5 +1,13 @@
 # @atom.io/spa
 
+## 0.0.14
+
+### Patch Changes
+
+- 06be148: Preserve native Transformer handles during scene reconciliation and document Stage ownership, cache rebuilding, and gesture cleanup during Vite edits.
+- 697b75e: Refresh edited scene children under their mounted host during Vite development, preserving surrounding DOM, focus, and store state across edits and failed setups.
+- bcf6695: Preserve host-installed Three scene objects when rebuilding JSX children and document Canvas, camera, controls, and resource ownership during Three scene edits in Vite.
+
 ## 0.0.13
 
 ### Patch Changes

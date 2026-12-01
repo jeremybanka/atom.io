@@ -1,5 +1,15 @@
 # atom.io
 
+## 0.54.18
+
+### Patch Changes
+
+- b7e3a00: Recommend @atom.io/spa for new web apps in the Getting Started guide.
+- 06be148: Preserve native Transformer handles during scene reconciliation and document Stage ownership, cache rebuilding, and gesture cleanup during Vite edits.
+- 73de098: Document the measured cost of rebuilding Three meshes and Konva shape caches during scene-child HMR and the lifetime of native scene refs.
+- 697b75e: Refresh edited scene children under their mounted host during Vite development, preserving surrounding DOM, focus, and store state across edits and failed setups.
+- bcf6695: Preserve host-installed Three scene objects when rebuilding JSX children and document Canvas, camera, controls, and resource ownership during Three scene edits in Vite.
+
 ## 0.54.17
 
 ### Patch Changes

@@ -50,6 +50,7 @@ export function createWebSocketTransport(
 	let sessionId: string
 	let activeId: string | undefined
 	let disposed = false
+	let buffering = false
 	let queued: string[] = []
 	let queuedBytes = 0
 	let detach = (): void => {}
@@ -92,9 +93,11 @@ export function createWebSocketTransport(
 			)
 		connection = socket
 		sessionId = nextSession
+		buffering ||= socket.readyState === 0
 		const open = (): void => {
 			if (disposed || connection !== socket || activeId !== undefined) return
 			activeId = sessionId
+			buffering = false
 			const frames = queued
 			queued = []
 			queuedBytes = 0
@@ -163,7 +166,7 @@ export function createWebSocketTransport(
 			socket.removeEventListener(`error`, error)
 		}
 		// Already accepted Workers sockets must be usable synchronously by providers.
-		if (socket.readyState === 1) activeId = sessionId
+		if (socket.readyState === 1) open()
 	}
 	const transport: WebSocketTransport = {
 		get id() {
@@ -193,12 +196,11 @@ export function createWebSocketTransport(
 			outgoing.add(listener)
 		},
 		emit(event, ...args) {
-			// Cleanup may emit an unsubscribe after a delayed/coalesced disposer.
-			// Do not replay frames from a closed session into its replacement.
+			// Frames queued before an open attempt belong to the next connection.
+			// Once that connection opens, drop emits until a replacement is attached.
 			if (
 				disposed ||
-				connection.readyState > 1 ||
-				(connection.readyState === 1 && activeId === undefined)
+				(!buffering && (connection.readyState !== 1 || activeId === undefined))
 			)
 				return
 			if (!event || event.length > 512 || lifecycle.has(event))
@@ -212,7 +214,7 @@ export function createWebSocketTransport(
 				(connection.bufferedAmount ?? 0) + queuedBytes + size > maxBuffered
 			)
 				throw new Error(`Realtime WebSocket backpressure limit exceeded.`)
-			if (connection.readyState === 0) {
+			if (buffering) {
 				queued.push(frame)
 				queuedBytes += size
 			} else connection.send(frame)
@@ -226,12 +228,9 @@ export function createWebSocketTransport(
 			if (!nextSession || nextSession.length > 512 || nextSession === sessionId)
 				throw new Error(`Replacement needs a new session ID.`)
 			detach()
-			queued = []
-			queuedBytes = 0
 			disconnected()
 			connection.close(1000, `Replaced`)
 			attach(socket, nextSession)
-			if (activeId !== undefined) dispatch(`connect`, [])
 		},
 		dispose() {
 			if (disposed) return

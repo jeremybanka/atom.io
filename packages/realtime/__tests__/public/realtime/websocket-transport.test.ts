@@ -1,6 +1,9 @@
 import type { RealtimeWebSocket } from "@atom.io/realtime"
 import { createWebSocketTransport } from "@atom.io/realtime"
+import { pullAtom } from "@atom.io/realtime/client"
 import { acceptCloudflareRealtimeConnection } from "@atom.io/realtime/server/cloudflare"
+import { Silo } from "atom.io"
+import { getFromStore } from "atom.io/internal"
 import { describe, expect, test } from "vitest"
 
 class Wire extends EventTarget implements RealtimeWebSocket {
@@ -102,6 +105,35 @@ describe(`native WebSocket transport`, () => {
 		socket.emit(`unsub:a`)
 		expect(replacement.sent).toHaveLength(1)
 	})
+
+	test.each([false, true])(
+		`delivers an initial pull after an upgrade fails (replacement already open: %s)`,
+		(alreadyOpen) => {
+			const first = new Wire()
+			const socket = createWebSocketTransport(first, { sessionId: `first` })
+			const silo = new Silo({
+				name: `ws-client`,
+				lifespan: `ephemeral`,
+				isProduction: false,
+			})
+			const token = silo.atom({ key: `count`, default: 0 })
+			const stop = pullAtom(silo.store, socket, token)
+			first.close()
+			const replacement = new Wire()
+			if (alreadyOpen) replacement.accept()
+			socket.replace(replacement, `replacement`)
+			if (!alreadyOpen) replacement.open()
+			expect(replacement.sent.map((frame) => JSON.parse(frame))).toEqual([
+				{ v: 1, event: `sub:count`, args: [] },
+			])
+			replacement.receive(
+				JSON.stringify({ v: 1, event: `serve:count`, args: [4] }),
+			)
+			expect(getFromStore(silo.store, token)).toBe(4)
+			stop()
+			socket.dispose()
+		},
+	)
 
 	test(`rejects forged lifecycle, oversized and incompatible frames without dispatching`, () => {
 		for (const frame of [

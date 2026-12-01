@@ -3,6 +3,7 @@ import { useSetter } from "@atom.io/spa"
 import { BoxGeometry, Mesh, MeshBasicMaterial } from "@atom.io/spa/three"
 
 import { lifecycle, nativeClicksAtom, trackScene } from "./native-state.ts"
+import { borrowed, threeCounts, trackResource } from "./three-probes.ts"
 
 export function ThreeScene(): SpaElement {
 	const setClicks = useSetter(nativeClicksAtom)
@@ -11,13 +12,16 @@ export function ThreeScene(): SpaElement {
 	return (
 		<Mesh
 			name="child-v1"
-			onPointerDown={() => {
+			args={[...borrowed]}
+			onPointerDown={(event) => {
+				event.setPointerCapture()
+				threeCounts.pointerId = event.pointerId
 				lifecycle.events++
 				setClicks((value) => value + 1)
 			}}
 		>
-			<BoxGeometry />
-			<MeshBasicMaterial color="red" />
+			<BoxGeometry ref={trackResource} />
+			<MeshBasicMaterial ref={trackResource} color="red" />
 		</Mesh>
 	)
 }

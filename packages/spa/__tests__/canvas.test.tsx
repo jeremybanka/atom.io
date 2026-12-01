@@ -3,6 +3,7 @@ import { Silo } from "atom.io"
 import * as THREE from "three"
 import { afterEach, expect, it, vi } from "vitest"
 
+import { refresh, registerComponent } from "../src/hot.ts"
 import { BoxGeometry, Canvas, Mesh } from "../src/three.ts"
 
 const renderers = vi.hoisted(() => [] as any[])
@@ -317,4 +318,53 @@ it(`skips idle GPU draws while continuing frame callbacks and resumes when inval
 	f.tick()
 	expect(frame).toHaveBeenCalledTimes(3)
 	expect(renderers[0].render).toHaveBeenCalledOnce()
+})
+
+it(`keeps objects installed by onCreated attached across a scene refresh`, () => {
+	const f = fixture()
+	const overlay = new THREE.Group()
+	const Child = registerComponent(`canvas-overlay`, `Child`, () => <Mesh />)
+	const root = f.mount(() => (
+		<Canvas
+			onCreated={({ scene }) => {
+				scene.add(overlay)
+			}}
+		>
+			<Child />
+		</Canvas>
+	))
+	const scene = overlay.parent!
+	const original = scene.children[0]
+	expect(scene.children).toEqual([original, overlay])
+	refresh(`canvas-overlay`)
+	expect(overlay.parent).toBe(scene)
+	expect(scene.children[0]).toBeInstanceOf(THREE.Mesh)
+	expect(scene.children[0]).not.toBe(original)
+	expect(scene.children).toEqual([scene.children[0], overlay])
+	root.dispose()
+})
+
+it(`keeps an existing host object first when an empty Canvas gains its first mesh`, () => {
+	const f = fixture()
+	const overlay = new THREE.Group()
+	const Child = registerComponent(`empty-canvas-overlay`, `Child`, () => null)
+	const root = f.mount(() => (
+		<Canvas
+			onCreated={({ scene }) => {
+				scene.add(overlay)
+			}}
+		>
+			<Child />
+		</Canvas>
+	))
+	try {
+		const scene = overlay.parent!
+		expect(scene.children).toEqual([overlay])
+		registerComponent(`empty-canvas-overlay`, `Child`, () => <Mesh />)
+		refresh(`empty-canvas-overlay`)
+		expect(scene.children[0]).toBe(overlay)
+		expect(scene.children[1]).toBeInstanceOf(THREE.Mesh)
+	} finally {
+		root.dispose()
+	}
 })

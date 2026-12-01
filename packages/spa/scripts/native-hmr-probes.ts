@@ -23,12 +23,36 @@ export async function probeNativeHmr(
 	})
 	const input = page.getByRole(`textbox`, { name: `Draft` })
 	const canvas = page.locator(`canvas`)
+	const initial = await stats()
+	const assertThreeHost = (current: typeof initial) => {
+		for (const key of [
+			`input`,
+			`canvas`,
+			`renderer`,
+			`context`,
+			`scene`,
+		] as const)
+			assert.equal(current.ids[key], initial.ids[key], key)
+		assert.ok(initial.three.controls && initial.three.camera)
+		assert.equal(current.three.controls, initial.three.controls)
+		assert.equal(current.three.camera, initial.three.camera)
+		assert.equal(
+			current.three.overlayAttached,
+			true,
+			`onCreated overlay remains attached`,
+		)
+		assert.equal(current.three.created, 1)
+		assert.equal(current.three.cleaned, 0)
+		assert.equal(current.three.borrowedDisposals, 0)
+		assert.equal(current.three.duplicateFrames, 0)
+	}
 	let storeValue = 0
 	for (const version of [1, 2, 3, 4]) {
 		if (version > 1) {
 			await input.fill(`draft before v${version}`)
 			await input.focus()
 			const source = original
+				.replace(`color="red"`, version % 2 ? `color="red"` : `color="blue"`)
 				.replace(`child-v1`, `child-v${version}`)
 				.replace(`value + 1`, `value + ${version}`)
 			if (version === 3) {
@@ -46,6 +70,12 @@ export async function probeNativeHmr(
 				const failed = await stats()
 				assert.equal(failed.storeValue, storeValue)
 				assert.equal(failed.sceneCleanups, failed.sceneSetups)
+				if (kind === `three`) {
+					assertThreeHost(failed)
+					assert.equal(failed.focused, true)
+					assert.equal(failed.draft, `draft before v3`)
+					assert.equal(failed.three.owned, failed.three.disposed)
+				}
 				console.log(`${kind} failed setup`, JSON.stringify(failed))
 			}
 			await edit(file, source)
@@ -67,7 +97,30 @@ export async function probeNativeHmr(
 		else assert.ok(current.ids.stage && current.ids.surface && current.ids.layer)
 		// Report identity, draft value, and focus so a later boundary can retain them.
 		console.log(`${kind} ${name}`, JSON.stringify(current))
-		await canvas.click()
+		if (kind === `three`) {
+			assertThreeHost(current)
+			assert.equal(current.three.color, version % 2 ? `ff0000` : `0000ff`)
+			assert.equal(current.three.owned - current.three.disposed, 2)
+			if (version > 1) {
+				assert.equal(current.focused, true)
+				assert.equal(current.draft, `draft before v${version}`)
+			}
+			if (version === 2) {
+				assert.equal(current.three.captured, false)
+				await page.mouse.up()
+				await canvas.hover()
+				await page.mouse.wheel(0, -80)
+				await page.waitForFunction(
+					(distance) => window.nativeHmr.stats().three.distance !== distance,
+					current.three.distance,
+				)
+			}
+		}
+		if (kind === `three` && version === 1) {
+			await canvas.hover()
+			await page.mouse.down()
+			assert.equal((await stats()).three.captured, true)
+		} else await canvas.click()
 		storeValue += version
 		const clicked = await stats()
 		assert.equal(clicked.events, version)
@@ -77,6 +130,11 @@ export async function probeNativeHmr(
 		window.nativeHmr.dispose()
 	})
 	const final = await stats()
+	if (kind === `three`) {
+		assert.equal(final.three.created, final.three.cleaned)
+		assert.equal(final.three.disposed, final.three.owned)
+		assert.equal(final.three.borrowedDisposals, 0)
+	}
 	assert.equal(final.hostsCreated, final.hostsDisposed)
 	assert.equal(final.sceneSetups, final.sceneCleanups)
 	assert.equal(await canvas.count(), 0)

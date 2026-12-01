@@ -16,6 +16,7 @@
 		"__tests__/private/mosaic-domain-architecture.test.ts",
 		"__tests__/private/realtime-react.test.tsx",
 		"__tests__/public/react/mosaic-domain-hooks.test.tsx",
+		"__tests__/public/react/use-pull-mutable.test.tsx",
 		"__tests__/public/realtime-react-lexical/mosaic-lexical-text-editor.test.tsx",
 		"__tests__/public/realtime/mosaic-domain-checkpoint.test.ts",
 		"__tests__/public/realtime/mosaic-domain-conformance.test.ts",

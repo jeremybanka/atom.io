@@ -38,9 +38,9 @@ function Host() {
 					onCreated={(host) => {
 						scene = host.scene
 					}}
-					onFrame={({ scene }) => {
+					onFrame={({ scene: frameScene }) => {
 						lifecycle.frameRevision =
-							scene.children.find((node) => node.name.startsWith(`child-v`))
+							frameScene.children.find((node) => node.name.startsWith(`child-v`))
 								?.name ?? ``
 						lifecycle.frames++
 					}}

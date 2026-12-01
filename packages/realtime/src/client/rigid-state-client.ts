@@ -71,6 +71,7 @@ export function createRigidStateClient<Value extends Json.Serializable>(
 	let connected = false
 	let wantsWrite = options.writable ?? false
 	let sequence = 0
+	let sequenceGeneration: number | null = null
 	let delivery = 0
 	let revocationDelivery = 0
 	let renewTimer: number | null = null
@@ -357,7 +358,10 @@ export function createRigidStateClient<Value extends Json.Serializable>(
 							return
 						}
 						lease = candidate as RigidLease
-						if (lease.generation !== state.lease?.generation) sequence = 0
+						if (lease.generation !== sequenceGeneration) {
+							sequence = 0
+							sequenceGeneration = lease.generation
+						}
 						if (
 							lease.generation !== state.lease?.generation ||
 							lease.expiresAt !== state.lease.expiresAt
@@ -391,6 +395,7 @@ export function createRigidStateClient<Value extends Json.Serializable>(
 		delivery = 0
 		revocationDelivery = 0
 		sequence = 0
+		sequenceGeneration = null
 		subscription = crypto.randomUUID()
 		update({ status: `hydrating`, lease: null, snapshot: null, problem: null })
 		if (hydrateTimer !== null) clock.cancel(hydrateTimer)

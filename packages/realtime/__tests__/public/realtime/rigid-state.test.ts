@@ -290,6 +290,34 @@ describe(`Rigid delayed and invalid traffic`, () => {
 		f.dispose()
 	})
 
+	test(`retains the publication sequence after a late renewal of the same lease`, async () => {
+		const f = fixture()
+		const a = f.addClient(`a`)
+		await tick()
+		const { generation, renewAfterMs } = a.client.state.lease!
+		await expect(a.client.write(1)).resolves.toMatchObject({
+			status: `accepted`,
+		})
+		const stopDelay = f.transport.use({
+			effect: { type: `delay`, by: renewAfterMs + 1 },
+			filter: { direction: `server-to-client` },
+		})
+		f.clock.advance(renewAfterMs)
+		await tick()
+		f.clock.advance(renewAfterMs)
+		expect(a.client.state.lease).toBeNull()
+		expect(a.client.state.problem?.code).toBe(`lease-lost`)
+		f.clock.advance(1)
+		await tick()
+		stopDelay()
+		expect(a.client.state.lease?.generation).toBe(generation)
+		await expect(a.client.write(2)).resolves.toMatchObject({
+			status: `accepted`,
+			snapshot: { value: 2 },
+		})
+		f.dispose()
+	})
+
 	test(`late acknowledgement settles its write without reverting newer state`, async () => {
 		const f = fixture()
 		const a = f.addClient(`a`)

@@ -1,31 +1,31 @@
 import { createRegularAtom, type RootStore } from "atom.io/internal"
-import { Silo } from "atom-io-legacy"
+import { Silo } from "atom-io-0.54.16"
 import { expect, it, vi } from "vitest"
 
 import { mountEcology } from "../src/ecology-entry.ts"
 import { trackRemoteEcology } from "../src/remote-ecology.ts"
 
 function mixedStore() {
-	const legacy = new Silo({
-		name: `legacy`,
+	const silo = new Silo({
+		name: `0.54.16`,
 		lifespan: `ephemeral`,
 		isProduction: true,
 	})
 	// Both core copies operate on the same runtime store.
-	const store = legacy.store as unknown as RootStore
-	const oldAtom = legacy.atom<number>({ key: `old`, default: 0 })
+	const store = silo.store as unknown as RootStore
+	const oldAtom = silo.atom<number>({ key: `old`, default: 0 })
 	const newAtom = createRegularAtom<number, never, never>(
 		store,
 		{ key: `new`, default: 1 },
 		undefined,
 	)
-	legacy.getState(oldAtom)
-	legacy.getState(newAtom)
-	return { legacy, store, oldAtom, newAtom }
+	silo.getState(oldAtom)
+	silo.getState(newAtom)
+	return { silo, store, oldAtom, newAtom }
 }
 
-it(`shows live counts only for capable definitions and keeps legacy value previews current`, async () => {
-	const { legacy, store, oldAtom, newAtom } = mixedStore()
+it(`shows live counts only for capable definitions and keeps 0.54.16 value previews current`, async () => {
+	const { silo, store, oldAtom, newAtom } = mixedStore()
 	const graph = trackRemoteEcology(store)
 	const host = document.createElement(`div`)
 	document.body.append(host)
@@ -48,8 +48,8 @@ it(`shows live counts only for capable definitions and keeps legacy value previe
 			expect(eye.getAttribute(`aria-pressed`)).toBe(`true`)
 		})
 		expect(badge(oldAtom.key)).toBeNull()
-		expect(legacy.store.atoms.get(oldAtom.key)!.subject.subscribers.size).toBe(1)
-		legacy.setState(oldAtom, 8)
+		expect(silo.store.atoms.get(oldAtom.key)!.subject.subscribers.size).toBe(1)
+		silo.setState(oldAtom, 8)
 		const update = graph.update({
 			values: new Set([oldAtom.key]),
 			states: new Set(),

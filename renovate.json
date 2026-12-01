@@ -47,6 +47,11 @@
 	],
 	"packageRules": [
 		{
+			"description": "Pin the mixed-version test fixture to the last release before observer tracking.",
+			"matchDepNames": ["atom-io-0.54.16"],
+			"enabled": false
+		},
+		{
 			"description": "Respect closed TypeScript upgrade PRs, including immortal mixed-version updates.",
 			"matchPackageNames": ["typescript"],
 			"recreateWhen": "never"

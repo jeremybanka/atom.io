@@ -26,11 +26,15 @@ export function createRealtimeProtocolSession(
 		negotiate(remote) {
 			if (disposed)
 				return Promise.reject(new Error(`Protocol session is disposed.`))
-			started ??= (async () => {
+			if (started) return started
+			const { promise, resolve, reject } =
+				Promise.withResolvers<RealtimeProtocolResult>()
+			started = promise
+			void (async () => {
 				const result = negotiateRealtimeProtocol(configuration, remote)
 				if (result.status === `accepted`) cleanup = await start(result)
 				return result
-			})()
+			})().then(resolve, reject)
 			return started
 		},
 		dispose() {

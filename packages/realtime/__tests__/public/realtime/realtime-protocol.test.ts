@@ -76,3 +76,17 @@ describe(`protocol negotiation`, () => {
 		await expect(session.negotiate(offer)).rejects.toThrow(`disposed`)
 	})
 })
+
+test(`application setup cannot start another negotiation synchronously`, async () => {
+	let inner: Promise<unknown> | undefined
+	const start = vi.fn(() => {
+		if (start.mock.calls.length === 1) inner = session.negotiate(offer)
+		return () => {}
+	})
+	const session = createRealtimeProtocolSession(offer, start)
+	const outer = session.negotiate(offer)
+	expect(inner).toBe(outer)
+	expect((await outer).status).toBe(`accepted`)
+	expect(start).toHaveBeenCalledOnce()
+	await session.dispose()
+})

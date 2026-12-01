@@ -105,7 +105,7 @@ The development plugin keeps SPA and atom.io outside dependency prebundling so r
 
 Hot updates rerun affected roots, including scene roots and independent Astro islands, with the same store and props source. Old scopes release subscriptions, listeners, refs, and onCleanup callbacks before replacement. Atoms, persistent family members, and timeline history remain; DOM-local values and component-owned family members disposed by cleanup reset. A failed hot setup displays an error while keeping its store available for the next edit.
 
-Keep state definitions and Astro store factories in separate modules from component-only views. State declarations, mixed runtime exports, re-exports, changed export boundaries, and top-level side effects use full reloads. Type-only exports are allowed. The first implementation refreshes complete roots rather than replacing individual component instances.
+Keep state definitions and Astro store factories in separate modules from component-only views. State declarations, mixed runtime exports, re-exports, changed export boundaries, and top-level side effects use full reloads. Type-only exports are allowed. A component-only edit inside a mounted scene rebuilds the scene children under the existing host. The enclosing DOM, its focus, and the store survive. Shared components refresh each consuming scene. An edit also used by the enclosing view refreshes that view. A failed scene setup releases the partial scene and can recover under the same host on the next edit.
 
 Define persistent tokens in their own state module:
 

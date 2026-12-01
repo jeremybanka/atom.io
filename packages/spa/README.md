@@ -183,7 +183,7 @@ The development plugin keeps SPA and atom.io outside dependency prebundling so r
 
 Hot updates rerun affected roots, including scene roots and independent Astro islands, with the same store and props source. Old scopes release subscriptions, listeners, refs, and onCleanup callbacks before replacement. Atoms, persistent family members, and timeline history remain; DOM-local values and component-owned family members disposed by cleanup reset. A failed hot setup displays an error while keeping its store available for the next edit.
 
-Keep state definitions and Astro store factories in separate modules from component-only views. State declarations, mixed runtime exports, re-exports, changed export boundaries, and top-level side effects use full reloads. Type-only exports are allowed. The first implementation refreshes complete roots rather than replacing individual component instances.
+Keep state definitions and Astro store factories in separate modules from component-only views. State declarations, mixed runtime exports, re-exports, changed export boundaries, and top-level side effects use full reloads. Type-only exports are allowed. A component-only edit inside a mounted scene rebuilds the scene children under the existing host. The enclosing DOM, its focus, and the store survive. Shared components refresh each consuming scene. An edit also used by the enclosing view refreshes that view. A failed scene setup releases the partial scene and can recover under the same host on the next edit.
 
 Define persistent tokens in their own state module:
 
@@ -760,11 +760,11 @@ Sizes are exact minified and level-9 gzip JavaScript byte counts. Declarations, 
 
 | Recipe                           | Entry                             | Minified JS |  Gzip JS |
 | -------------------------------- | --------------------------------- | ----------: | -------: |
-| Family app with refs and history | `tonnage-recipes/family-app.ts`   |    71,930 B | 21,840 B |
-| Async interactive client app     | `tonnage-recipes/async-app.ts`    |    49,507 B | 15,838 B |
-| Interactive client app           | `tonnage-recipes/client-app.ts`   |    49,179 B | 15,680 B |
-| Hydrated interactive app         | `tonnage-recipes/hydrated-app.ts` |    49,180 B | 15,679 B |
-| Interactive Astro island         | `tonnage-recipes/astro-island.ts` |    56,356 B | 17,915 B |
+| Family app with refs and history | `tonnage-recipes/family-app.ts`   |    71,933 B | 21,854 B |
+| Async interactive client app     | `tonnage-recipes/async-app.ts`    |    49,510 B | 15,852 B |
+| Interactive client app           | `tonnage-recipes/client-app.ts`   |    49,182 B | 15,692 B |
+| Hydrated interactive app         | `tonnage-recipes/hydrated-app.ts` |    49,183 B | 15,691 B |
+| Interactive Astro island         | `tonnage-recipes/astro-island.ts` |    56,359 B | 17,932 B |
 
 Report maintained with [tonnage](https://github.com/jeremybanka/tonnage).
 

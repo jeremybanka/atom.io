@@ -120,6 +120,7 @@ export interface Root extends Scope {
 	_forms?: Set<() => boolean>
 	_host?: Element
 	flush: Cleanup
+	_flushScene?: (scope: Scope) => void
 	error: (error: unknown) => void
 }
 
@@ -373,7 +374,7 @@ export function createRoot(options: RootOptions = {}, server = false): Root {
 	const hasWrites = () => root._queue.size || root._mounts!.length
 	const hasWork = () => hasWrites() || root._commits?.size
 	let flushPendingWrites: Cleanup | undefined
-	root.flush = () => {
+	const flush = (recoveryScope?: Scope) => {
 		const nested = root._flushing
 		if (!(nested ? hasWrites() : hasWork()) && !root._forms?.size) return
 		root._flushing = true
@@ -431,11 +432,17 @@ export function createRoot(options: RootOptions = {}, server = false): Root {
 			root._failure = undefined
 		} catch (error) {
 			flushPendingWrites = undefined
-			fail(root, error)
+			fail(import.meta.env.DEV && recoveryScope ? recoveryScope : root, error)
 		} finally {
 			if (!nested) root._flushing = false
 		}
 	}
+	root.flush = import.meta.env.DEV
+		? () => {
+				flush()
+			}
+		: flush
+	if (import.meta.env.DEV) root._flushScene = flush
 	return root
 }
 /** Return the atom.io store selected by the current owner. */

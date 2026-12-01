@@ -23,7 +23,7 @@ import {
 	untrack,
 	within,
 } from "./core.ts"
-import { hotRoot, trackRoot } from "./hot.ts"
+import { hotRoot, hotScene, trackRoot } from "./hot.ts"
 import { identifyChildren } from "./identity.ts"
 import { Fragment } from "./jsx-runtime.ts"
 import { instanceProps } from "./props.ts"
@@ -224,6 +224,12 @@ export function createSceneRenderer<N>(host: SceneHost<N>): SceneRenderer<N> {
 		/** Attach beneath the current component; disposal follows its lifetime. */
 		mount(setup: () => Children, parent: N): void {
 			if (!owner) throw new Error(`spa: scene mount requires an owner`)
+			if (import.meta.env.DEV) {
+				hotScene(owner, (scope) => {
+					attach(setup, parent, scope)
+				})
+				return
+			}
 			const scope = createScope(owner)
 			try {
 				attach(setup, parent, scope)

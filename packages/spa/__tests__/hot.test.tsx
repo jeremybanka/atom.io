@@ -502,7 +502,17 @@ it(`keeps standalone production scene rendering free of the hot manager`, () => 
 			destroy() {},
 		})
 		const parent: Node = { children: [] }
-		const root = renderer.render(() => jsx(`group`, {}), parent)
+		const mounted: Node = { children: [] }
+		const root = renderer.render(() => {
+			renderer.mount(() => jsx(`child`, {}), mounted)
+			expect(() => {
+				renderer.mount(() => {
+					throw new Error(`setup`)
+				}, mounted)
+			}).toThrow(`setup`)
+			return jsx(`group`, {})
+		}, parent)
+		expect(mounted.children).toHaveLength(1)
 		expect(parent.children).toHaveLength(1)
 		root.dispose()
 		expect(parent.children).toHaveLength(0)
@@ -536,5 +546,170 @@ it(`leaves the production hot entry inert`, async () => {
 		expect(factory).toHaveBeenCalledWith({}, null)
 	} finally {
 		vi.unstubAllEnvs()
+	}
+})
+
+function testSceneRenderer() {
+	type Node = { children: Node[] }
+	return createSceneRenderer<Node>({
+		create: () => ({ children: [] }),
+		update() {},
+		children(parent, children) {
+			parent.children = children
+		},
+		destroy() {},
+	})
+}
+
+it(`refreshes shared nested scene consumers once and forgets their former dependencies`, () => {
+	const scene = testSceneRenderer()
+	const outer = { children: [] },
+		inner = { children: [] },
+		sibling = { children: [] }
+	const clean = vi.fn(),
+		hostCleanup = vi.fn()
+	const leaf = () => {
+		onCleanup(clean)
+		return jsx(`leaf`, {})
+	}
+	const Leaf = registerComponent(`shared-scene`, `Leaf`, leaf)
+	const Outer = registerComponent(`outer-scene`, `Outer`, () => {
+		onMount(() => {
+			scene.mount(() => <Leaf />, inner)
+		})
+		return <Leaf />
+	})
+	const root = render(() => {
+		onCleanup(hostCleanup)
+		onMount(() => {
+			scene.mount(() => <Outer />, outer)
+			scene.mount(() => <Leaf />, sibling)
+		})
+		return <input />
+	}, document.createElement(`main`))
+	try {
+		const original = sibling.children[0]
+		refresh(`shared-scene`)
+		expect(clean).toHaveBeenCalledTimes(3)
+		expect(sibling.children[0]).not.toBe(original)
+		registerComponent(`outer-scene`, `Outer`, () => jsx(`empty`, {}))
+		refresh(`outer-scene`)
+		const replaced = outer.children[0]
+		expect(inner.children).toHaveLength(0)
+		refresh(`shared-scene`)
+		expect(outer.children[0]).toBe(replaced)
+		expect(hostCleanup).not.toHaveBeenCalled()
+		registerComponent(`shared-scene`, `Leaf`, () => {
+			onMount(() => {
+				throw new Error(`bad scene mount`)
+			})
+			return jsx(`partial`, {})
+		})
+		refresh(`shared-scene`)
+		expect(sibling.children).toHaveLength(0)
+		expect(outer.children[0]).toBe(replaced)
+		expect(hostCleanup).not.toHaveBeenCalled()
+		registerComponent(`shared-scene`, `Leaf`, leaf)
+		refresh(`shared-scene`)
+		expect(sibling.children).toHaveLength(1)
+	} finally {
+		root.dispose()
+	}
+	refresh(`shared-scene`)
+	expect(sibling.children).toHaveLength(0)
+	expect(hostCleanup).toHaveBeenCalledOnce()
+})
+
+it(`retries a failed outer refresh when only the newly mounted inner module changes`, () => {
+	const scene = testSceneRenderer()
+	const outer = { children: [] },
+		inner = { children: [] }
+	const Outer = registerComponent(`retry-outer`, `Outer`, () => jsx(`leaf`, {}))
+	const Inner = registerComponent(`retry-inner`, `Inner`, () => {
+		onMount(() => {
+			throw new Error(`inner mount failed`)
+		})
+		return jsx(`leaf`, {})
+	})
+	const root = render(() => {
+		onMount(() => {
+			scene.mount(() => <Outer />, outer)
+		})
+		return <input />
+	}, document.createElement(`main`))
+	try {
+		registerComponent(`retry-outer`, `Outer`, () => {
+			onMount(() => {
+				scene.mount(() => <Inner />, inner)
+			})
+			return jsx(`leaf`, {})
+		})
+		refresh(`retry-outer`)
+		expect(outer.children).toHaveLength(0)
+		expect(inner.children).toHaveLength(0)
+		registerComponent(`retry-inner`, `Inner`, () => jsx(`fixed`, {}))
+		refresh(`retry-inner`)
+		expect(outer.children).toHaveLength(1)
+		expect(inner.children).toHaveLength(1)
+		const recovered = outer.children[0]
+		refresh(`retry-inner`)
+		expect(outer.children[0]).toBe(recovered)
+	} finally {
+		root.dispose()
+	}
+})
+
+it(`releases the DOM dependency after its last conditional consumer unmounts`, () => {
+	const scene = testSceneRenderer()
+	const parent = { children: [] }
+	const silo = new Silo({
+		name: `hot-conditional`,
+		lifespan: `ephemeral`,
+		isProduction: true,
+	})
+	const copiesAtom = silo.atom<number>({ key: `copies`, default: 2 })
+	const Label = registerComponent(`conditional-shared`, `Label`, () =>
+		jsx(`span`, {}),
+	)
+	const Shared = registerComponent(`conditional-shared`, `Shared`, () => Label())
+	const host = document.createElement(`main`)
+	const root = render(
+		() => {
+			const copies = useGetter(copiesAtom)
+			onMount(() => {
+				scene.mount(() => <Shared />, parent)
+			})
+			return (
+				<>
+					<input />
+					{copies() > 0 && <Shared />}
+					{copies() > 1 && <Shared />}
+				</>
+			)
+		},
+		host,
+		{ store: silo.store },
+	)
+	try {
+		expect(host.querySelectorAll(`span`)).toHaveLength(2)
+		silo.setState(copiesAtom, 1)
+		root.flush()
+		const last = host.querySelector(`span`)
+		refresh(`conditional-shared`)
+		expect(host.querySelectorAll(`span`)).toHaveLength(1)
+		expect(host.querySelector(`span`)).not.toBe(last)
+		silo.setState(copiesAtom, 0)
+		root.flush()
+		expect(host.querySelector(`span`)).toBeNull()
+		const input = host.querySelector(`input`)!
+		input.value = `draft`
+		const before = parent.children[0]
+		refresh(`conditional-shared`)
+		expect(parent.children).toHaveLength(1)
+		expect(parent.children[0]).not.toBe(before)
+		expect(host.querySelector(`input`)).toBe(input)
+		expect(input.value).toBe(`draft`)
+	} finally {
+		root.dispose()
 	}
 })

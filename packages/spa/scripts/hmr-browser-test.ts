@@ -102,7 +102,7 @@ try {
 		[`second`, 22],
 		[`standalone`, 8],
 	])
-	assert.deepEqual(current.cleanups, { dom: 4, scene: 5 })
+	assert.deepEqual(current.cleanups, { dom: 2, scene: 5 })
 	assert.deepEqual(current.subscribers, before.subscribers)
 	await edit(
 		appFile,

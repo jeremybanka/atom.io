@@ -1,5 +1,15 @@
 # @atom.io/template-react-node-backend
 
+## 0.0.117
+
+### Patch Changes
+
+- 0a04c9d: Update the documentation and template examples to use the new React and Solid hook names.
+- Updated dependencies [0a04c9d]
+- Updated dependencies [0a04c9d]
+  - atom.io@0.54.19
+  - @atom.io/react@0.3.0
+
 ## 0.0.116
 
 ### Patch Changes

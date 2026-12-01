@@ -1,5 +1,11 @@
 # atom.io
 
+## 0.54.19
+
+### Patch Changes
+
+- 0a04c9d: Update the documentation and template examples to use the new React and Solid hook names.
+
 ## 0.54.18
 
 ### Patch Changes

@@ -1,5 +1,16 @@
 # @atom.io/realtime
 
+## 0.2.0
+
+### Minor Changes
+
+- 0a04c9d: Update the React realtime bindings to use the renamed hooks in `@atom.io/react` 0.3. Upgrade the React adapter alongside this release.
+
+### Patch Changes
+
+- Updated dependencies [0a04c9d]
+  - @atom.io/react@0.3.0
+
 ## 0.1.3
 
 ### Patch Changes

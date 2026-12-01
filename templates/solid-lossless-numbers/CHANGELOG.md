@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.0.69
+
+### Patch Changes
+
+- 0a04c9d: Update the documentation and template examples to use the new React and Solid hook names.
+- Updated dependencies [0a04c9d]
+- Updated dependencies [0a04c9d]
+  - atom.io@0.54.19
+  - @atom.io/solid@0.2.0
+
 ## 0.0.68
 
 ### Patch Changes

@@ -1,5 +1,19 @@
 # atom.io.fyi
 
+## 0.2.124
+
+### Patch Changes
+
+- 0a04c9d: Update the documentation and template examples to use the new React and Solid hook names.
+- Updated dependencies [0a04c9d]
+- Updated dependencies [0a04c9d]
+- Updated dependencies [0a04c9d]
+  - atom.io@0.54.19
+  - @atom.io/react@0.3.0
+  - @atom.io/solid@0.2.0
+  - @atom.io/devtools@0.2.3
+  - @atom.io/spa@0.0.14
+
 ## 0.2.123
 
 ### Patch Changes

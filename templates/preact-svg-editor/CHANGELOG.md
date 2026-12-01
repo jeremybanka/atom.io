@@ -1,5 +1,17 @@
 # @atom.io/template-preact-svg-editor
 
+## 0.1.20
+
+### Patch Changes
+
+- 0a04c9d: Update the documentation and template examples to use the new React and Solid hook names.
+- Updated dependencies [0a04c9d]
+- Updated dependencies [0a04c9d]
+- Updated dependencies [0a04c9d]
+  - @atom.io/realtime@0.2.0
+  - atom.io@0.54.19
+  - @atom.io/react@0.3.0
+
 ## 0.1.19
 
 ### Patch Changes

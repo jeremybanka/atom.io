@@ -1,5 +1,11 @@
 # @atom.io/devtools
 
+## 0.2.3
+
+### Patch Changes
+
+- 0a04c9d: Support `@atom.io/react` 0.3 alongside 0.2.1 in the React Devtools integration.
+
 ## 0.2.2
 
 ### Patch Changes

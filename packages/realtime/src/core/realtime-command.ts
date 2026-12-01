@@ -12,7 +12,10 @@ export type RealtimeCommand<
 > = {
 	readonly name: string
 	readonly parameters: StandardSchemaV1<unknown, Parameters>
+	/** Validates the handler output and produces the settled value. */
 	readonly result: StandardSchemaV1<unknown, Value>
+	/** Validates an already settled value when the result schema transforms its input. */
+	readonly wireResult?: StandardSchemaV1<unknown, Value>
 }
 
 export function realtimeCommand<

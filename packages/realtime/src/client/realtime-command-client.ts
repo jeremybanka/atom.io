@@ -112,11 +112,14 @@ export function createRealtimeCommandClient(
 					)
 						throw new Error(`Response correlation mismatch.`)
 					if (result.status === `accepted`) {
-						const parsed = await command.result[`~standard`].validate(
-							result.value,
+						if (!Object.hasOwn(result, `value`))
+							throw new Error(`Missing command result.`)
+						const schema = command.wireResult ?? command.result
+						const parsed = await schema[`~standard`].validate(
+							structuredClone(result.value),
 						)
 						if (parsed.issues) throw new Error(`Invalid command result.`)
-						controller.update({ status: `accepted`, value: parsed.value })
+						controller.update({ status: `accepted`, value: result.value })
 					} else if (
 						result.status === `rejected` &&
 						typeof result.retryable === `boolean` &&

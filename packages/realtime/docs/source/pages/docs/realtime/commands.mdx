@@ -6,6 +6,9 @@ Commands express server-owned intent without replicating transaction event trees
 or promising collaborative convergence. Declare an allowlisted name, a Standard
 Schema for parameters, and a Standard Schema for the result. Each server handler
 must explicitly authorize its authenticated actor and session before execution.
+When the result schema transforms the handler output, provide a separate
+`wireResult` schema that validates the settled value without transforming it.
+The client returns the settled value from the server after validation.
 
 <Exhibit src="realtime/execute-validated-command.ts" />
 

@@ -202,6 +202,55 @@ describe(`validated commands`, () => {
 		})
 	})
 
+	test.each([false, true])(
+		`preserves the server's transformed command result (separate wire schema: %s)`,
+		async (useWireResult) => {
+			const transform = vi.fn((value: number) => value + 1)
+			const definition = realtimeCommand({
+				...command,
+				result: z.number().transform(transform),
+				...(useWireResult ? { wireResult: z.number().max(11) } : {}),
+			})
+			const server = createRealtimeCommandServer({
+				handlers: [
+					realtimeCommandHandler(definition, {
+						authorize: () => true,
+						execute: () => 10,
+					}),
+				],
+			})
+			const send = vi.fn((input: unknown) => server.handle(context, input))
+			const client = createRealtimeCommandClient({
+				session: context.session,
+				request: send,
+			})
+			expect(
+				await client.submit(definition, 2, request.requestId).settled,
+			).toMatchObject({
+				status: `accepted`,
+				value: 11,
+			})
+			expect(await send.mock.results[0]?.value).toMatchObject({
+				status: `accepted`,
+				value: 11,
+			})
+			if (useWireResult) {
+				expect(transform).toHaveBeenCalledTimes(1)
+				const invalid = createRealtimeCommandClient({
+					session: context.session,
+					request: (input) =>
+						Promise.resolve({ ...input, status: `accepted`, value: 12 }),
+				})
+				expect(
+					await invalid.submit(definition, 2, request.requestId).settled,
+				).toMatchObject({
+					status: `interrupted`,
+					reason: `invalid-response`,
+				})
+			}
+		},
+	)
+
 	test(`bounds bytes, depth, and JSON validity before schema work`, () => {
 		expect(encodeRealtimePayload({ value: `é`.repeat(100) }, 150)).toBeNull()
 		expect(encodeRealtimePayload({ value: Number.NaN })).toBeNull()
@@ -262,6 +311,35 @@ test(`snapshots requests and authenticated context across awaits and isolates re
 	expect(execute).toHaveBeenCalledTimes(1)
 })
 
+test(`wire validation cannot mutate the settled command value`, async () => {
+	const shape = z.object({ count: z.number() })
+	const definition = realtimeCommand({
+		...command,
+		result: shape,
+		wireResult: z
+			.custom<{ count: number }>((value) => shape.safeParse(value).success)
+			.transform((value) => {
+				value.count++
+				return value
+			}),
+	})
+	const client = createRealtimeCommandClient({
+		session: context.session,
+		request: (input) =>
+			Promise.resolve({
+				...input,
+				status: `accepted`,
+				value: { count: 5 },
+			}),
+	})
+	expect(
+		await client.submit(definition, 2, request.requestId).settled,
+	).toMatchObject({
+		status: `accepted`,
+		value: { count: 5 },
+	})
+})
+
 test(`encodes the exact UTF-8 budget without calling accessors or serialization hooks`, () => {
 	const value = { text: [null, true, false, 12, `é🌿`, { '"': `\\` }] }
 	const encoded = JSON.stringify(value)
@@ -289,7 +367,11 @@ test(`encodes the exact UTF-8 budget without calling accessors or serialization 
 })
 
 test(`bounds the accepted envelope and reports uncertain outcomes when the result cannot fit`, async () => {
-	const definition = realtimeCommand({ ...command, result: z.string() })
+	const definition = realtimeCommand({
+		name: command.name,
+		parameters: command.parameters,
+		result: z.string(),
+	})
 	const server = createRealtimeCommandServer({
 		maxPayloadBytes: 256,
 		handlers: [
@@ -370,6 +452,7 @@ test(`preserves queue capacity and ignores replies after disposal`, async () => 
 
 test.each([
 	undefined,
+	{ status: `accepted` },
 	{ status: `accepted`, value: false },
 	{ status: `mistake` },
 	{ status: `rejected`, rejection: { code: `unknown` }, retryable: true },

@@ -146,8 +146,8 @@ const renderer = createSceneRenderer<Konva.Node>({
 			for (const child of [...current]) {
 				if (wanted.has(child)) continue
 				// Konva normally releases the anchor cursor in destroy(), while attached.
-				const stage = child.getStage()
-				if (stage?.content.style.cursor && child instanceof Konva.Container) {
+				const content = child.getStage()?.content
+				if (content?.style.cursor && child instanceof Konva.Container) {
 					const transformers =
 						child instanceof Konva.Transformer
 							? [child]
@@ -157,7 +157,7 @@ const renderer = createSceneRenderer<Konva.Node>({
 							(item) => item._cursorChange || item.isTransforming(),
 						)
 					)
-						stage.content.style.cursor = ``
+						content.style.cursor = ``
 				}
 				child.remove()
 			}

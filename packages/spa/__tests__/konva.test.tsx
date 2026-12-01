@@ -111,3 +111,43 @@ it(`retains native Transformer handles and accepts targets through nodes()`, () 
 		),
 	).toThrow(`attach Transformer targets`)
 })
+
+it.each([`direct`, `nested`, `unhovered`])(
+	`releases only the departing Transformer's cursor (%s)`,
+	(kind) => {
+		vi.spyOn(Konva.Util, `isCanvasFarblingActive`).mockReturnValue(false)
+		vi.spyOn(HTMLCanvasElement.prototype, `getContext`).mockReturnValue({
+			scale() {},
+		} as unknown as CanvasRenderingContext2D)
+		vi.spyOn(Konva.Layer.prototype, `draw`).mockReturnThis()
+		const stage = new Konva.Stage({ container: document.createElement(`div`) })
+		stage.content = document.createElement(`div`)
+		const layer = new Konva.Layer()
+		stage.add(layer)
+		const root = konvaRenderer.render(
+			() =>
+				kind === `nested` ? (
+					<Group>
+						<Transformer />
+					</Group>
+				) : (
+					<Transformer />
+				),
+			layer,
+		)
+		try {
+			stage.content.style.cursor = `crosshair`
+			if (kind !== `unhovered`) {
+				layer.findOne(`.bottom-right`)!.fire(`mouseenter`)
+				expect(stage.content.style.cursor).toBe(`nwse-resize`)
+			}
+			root.dispose()
+			expect(stage.content.style.cursor).toBe(
+				kind === `unhovered` ? `crosshair` : ``,
+			)
+		} finally {
+			root.dispose()
+			stage.destroy()
+		}
+	},
+)

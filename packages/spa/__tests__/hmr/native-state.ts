@@ -13,6 +13,7 @@ export const lifecycle = {
 	sceneCleanups: 0,
 	events: 0,
 	frames: 0,
+	frameRevision: ``,
 }
 export function trackScene(): void {
 	lifecycle.sceneSetups++

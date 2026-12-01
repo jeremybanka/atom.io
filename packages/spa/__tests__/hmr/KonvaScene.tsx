@@ -11,7 +11,8 @@ export function KonvaScene(): SpaElement {
 	return (
 		<Layer
 			ref={(layer) => {
-				layer?.on(`draw`, () => {
+				layer?.off(`draw.hmrProbe`).on(`draw.hmrProbe`, () => {
+					lifecycle.frameRevision = layer.getChildren()[0]?.name() ?? ``
 					lifecycle.frames++
 				})
 			}}

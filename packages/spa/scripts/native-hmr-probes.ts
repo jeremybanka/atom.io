@@ -24,12 +24,10 @@ export async function probeNativeHmr(
 	const input = page.getByRole(`textbox`, { name: `Draft` })
 	const canvas = page.locator(`canvas`)
 	let storeValue = 0
-	let framesBeforeEdit = 0
 	for (const version of [1, 2, 3, 4]) {
 		if (version > 1) {
 			await input.fill(`draft before v${version}`)
 			await input.focus()
-			framesBeforeEdit = (await stats()).frames
 			const source = original
 				.replace(`child-v1`, `child-v${version}`)
 				.replace(`value + 1`, `value + ${version}`)
@@ -53,13 +51,10 @@ export async function probeNativeHmr(
 			await edit(file, source)
 		}
 		const name = `child-v${version}`
-		await page.waitForFunction(
-			([expected, frames]) => {
-				const current = window.nativeHmr.stats()
-				return current.name === expected && current.frames > frames
-			},
-			[name, framesBeforeEdit] as const,
-		)
+		await page.waitForFunction((expected) => {
+			const current = window.nativeHmr.stats()
+			return current.name === expected && current.frameRevision === expected
+		}, name)
 		await page.locator(`[data-spa-hot-error]`).waitFor({ state: `detached` })
 		const current = await stats()
 		assert.equal(await page.evaluate(() => window.hmrSentinel), 1)

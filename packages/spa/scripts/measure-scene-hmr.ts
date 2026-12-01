@@ -23,6 +23,7 @@ async function measure(
 			`http://127.0.0.1:${port}/?renderer=${renderer}&side=${side}`,
 		)
 		await page.waitForFunction(() => Boolean(window.measurement?.drawn.revision))
+		const timeOrigin = await page.evaluate(() => performance.timeOrigin)
 		const samples = []
 		for (let edit = 1; edit <= 10; edit++) {
 			// Keep watcher coalescing outside the timed interval.
@@ -36,11 +37,26 @@ async function measure(
 					.replaceAll(`#3178c6`, edit % 2 ? `#ca6937` : `#3178c6`),
 			)
 			await page.waitForFunction(
-				(expected) => window.measurement.drawn.revision === expected,
-				revision,
+				([expected, origin]) =>
+					performance.timeOrigin !== origin ||
+					window.measurement?.drawn.revision === expected,
+				[revision, timeOrigin] as const,
 			)
-			const drawn = await page.evaluate(() => window.measurement.drawn.at)
-			if (edit > 1) samples.push(Math.round(drawn - start))
+			const sample = await page.evaluate(() => ({
+				origin: performance.timeOrigin,
+				drawn: window.measurement?.drawn,
+				counts: window.measurement?.counts,
+			}))
+			assert.equal(sample.origin, timeOrigin, `page reloaded during ${revision}`)
+			assert.equal(sample.drawn.revision, revision)
+			const duration = sample.drawn.at - start
+			assert.ok(duration >= 0, `draw preceded the write for ${revision}`)
+			const nodes = (edit + 1) * side ** 2
+			assert.equal(sample.counts.nodes, nodes)
+			assert.equal(sample.counts.retiredNodes, edit * side ** 2)
+			assert.equal(sample.counts.resources, renderer === `three` ? 2 * nodes : 0)
+			assert.equal(sample.counts.caches, renderer === `konva` ? nodes : 0)
+			if (edit > 1) samples.push(Math.round(duration))
 		}
 		await page.evaluate(() => {
 			window.measurement.dispose()

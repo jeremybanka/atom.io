@@ -15,6 +15,8 @@ class Wire extends EventTarget implements RealtimeWebSocket {
 		this.sent.push(data)
 	}
 	public close(code?: number): void {
+		if (code !== undefined && code !== 1000 && (code < 3000 || code > 4999))
+			throw new DOMException(`Reserved close code`, `InvalidAccessError`)
 		this.closed = code
 		this.readyState = 3
 		this.dispatchEvent(new Event(`close`))
@@ -47,7 +49,7 @@ describe(`native WebSocket transport`, () => {
 		}
 		wire.open()
 		expect(socket.id).toBeUndefined()
-		expect(wire.closed).toBe(1011)
+		expect(wire.closed).toBe(4011)
 		expect(errors).toHaveLength(1)
 	})
 
@@ -62,7 +64,7 @@ describe(`native WebSocket transport`, () => {
 				setup: () => () => {},
 			}),
 		).rejects.toThrow(/session ID/)
-		expect(wire.closed).toBe(1011)
+		expect(wire.closed).toBe(4011)
 	})
 
 	test(`buffers initial subscriptions, preserves listener identity, and restores on replacement`, () => {
@@ -120,7 +122,7 @@ describe(`native WebSocket transport`, () => {
 			})
 			wire.receive(frame)
 			expect(calls).toBe(0)
-			expect(wire.closed).toBe(1008)
+			expect(wire.closed).toBe(4008)
 			expect(socket.id).toBeUndefined()
 		}
 	})

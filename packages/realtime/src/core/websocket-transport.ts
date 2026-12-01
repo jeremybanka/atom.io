@@ -104,7 +104,7 @@ export function createWebSocketTransport(
 			} catch (error) {
 				report(error)
 				try {
-					socket.close(1011, `Realtime send failed`)
+					socket.close(4011, `Realtime send failed`)
 				} finally {
 					disconnected()
 				}
@@ -115,6 +115,7 @@ export function createWebSocketTransport(
 			try {
 				if (
 					typeof event.data !== `string` ||
+					event.data.length > maxBytes ||
 					encoder.encode(event.data).length > maxBytes
 				)
 					throw new Error(`Invalid or oversized realtime WebSocket frame.`)
@@ -137,8 +138,11 @@ export function createWebSocketTransport(
 				dispatch(frame.event, frame.args)
 			} catch (error) {
 				report(error)
-				socket.close(1008, `Invalid realtime frame`)
-				disconnected()
+				try {
+					socket.close(4008, `Invalid realtime frame`)
+				} finally {
+					disconnected()
+				}
 			}
 		}
 		const close = (): void => {
@@ -174,8 +178,9 @@ export function createWebSocketTransport(
 			group.add(listener)
 		},
 		off(event, listener) {
-			if (listener) listeners.get(event)?.delete(listener)
-			else listeners.delete(event)
+			const group = listeners.get(event)
+			if (listener) group?.delete(listener)
+			if (!listener || group?.size === 0) listeners.delete(event)
 		},
 		onAny(listener) {
 			incoming.add(listener)

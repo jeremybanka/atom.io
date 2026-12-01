@@ -46,7 +46,7 @@ export async function acceptCloudflareRealtimeConnection<Identity>(options: {
 		})
 	} catch (error) {
 		try {
-			options.webSocket.close(1011, `Realtime setup failed`)
+			options.webSocket.close(4011, `Realtime setup failed`)
 		} catch (closeError) {
 			report(closeError)
 		}

@@ -9,7 +9,8 @@ interface Handle {
 }
 type Factory = (options: RootOptions, before: Node | null) => Handle
 interface View {
-	modules: Set<string>
+	modules: Map<string, Set<Scope>>
+	retry: Set<string>
 	options: RootOptions
 	refreshing: boolean
 	refresh(): void
@@ -20,7 +21,21 @@ function createHotRuntime() {
 	const components = new Map<string, { current: Component; proxy: Component }>()
 	const scopes = new WeakMap<Scope, View>()
 	const views = new Set<View>()
+	const attempts = new Set<Set<string>>()
 	let mounting: View | undefined
+	function useModule(scope: Scope, id: string): void {
+		const view = enclosingView(scope)
+		if (!view) return
+		for (const attempt of attempts) attempt.add(id)
+		let consumers = view.modules.get(id)
+		if (!consumers) view.modules.set(id, (consumers = new Set()))
+		if (consumers.has(scope)) return
+		consumers.add(scope)
+		scope._cleanups.add(() => {
+			consumers.delete(scope)
+			if (!consumers.size) view.modules.delete(id)
+		})
+	}
 	function track(root: Root): void {
 		if (mounting) {
 			scopes.set(root, mounting)
@@ -55,7 +70,7 @@ function createHotRuntime() {
 			}
 			created.proxy = Object.assign(
 				(...args: Parameters<Component>) => {
-					if (owner) enclosingView(owner)?.modules.add(id)
+					if (owner) useModule(owner, id)
 					// Compiled JSX mount helpers can take options after their first argument.
 					return created.current(...args)
 				},
@@ -102,25 +117,26 @@ function createHotRuntime() {
 			}
 		}
 		const view: View = {
-			modules: new Set(),
+			modules: new Map(),
+			retry: new Set(),
 			options: settings,
 			refreshing: false,
 			refresh() {
 				view.refreshing = true
+				const attempted = new Set([...view.retry, ...view.modules.keys()])
 				try {
 					placeAnchor()
 					current.dispose()
 					errorNode?.remove()
-					const previous = view.modules
-					view.modules = new Set()
-					try {
-						boot()
-					} catch (error) {
-						// Retry failed edits from either the prior or partially built tree.
-						for (const id of previous) view.modules.add(id)
-						throw error
-					}
+					// Include nested mounts even if a later flush tears them down.
+					attempts.add(attempted)
+					boot()
+					view.retry.clear()
+				} catch (error) {
+					view.retry = attempted
+					throw error
 				} finally {
+					attempts.delete(attempted)
 					view.refreshing = false
 				}
 			},
@@ -141,7 +157,6 @@ function createHotRuntime() {
 			boot()
 		} catch (error) {
 			views.delete(view)
-			for (const id of view.modules) mounting?.modules.add(id)
 			throw error
 		}
 		if (view.modules.size) placeAnchor()
@@ -187,7 +202,8 @@ function createHotRuntime() {
 	}
 	function refreshViews(id: string): void {
 		for (const view of [...views]) {
-			if (!views.has(view) || !view.modules.has(id)) continue
+			if (!views.has(view) || !(view.modules.has(id) || view.retry.has(id)))
+				continue
 			try {
 				view.refresh()
 			} catch (error) {

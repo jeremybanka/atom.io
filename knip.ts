@@ -287,6 +287,7 @@ export default {
 				"breakage.config.ts",
 				"vitest.config.ts",
 				"__tests__/{astro,resumption,hmr,hmr-astro}/**/*.{ts,tsx,mjs}",
+				"__tests__/hmr-measure/main.tsx",
 				"__tests__/types.ts",
 				"__tests__/graphics.tsx",
 				// The layout browser harness bundles this fixture through esbuild entryPoints.

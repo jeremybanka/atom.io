@@ -129,6 +129,7 @@
 	],
 	"scripts": {
 		"build": "tsdown && node scripts/size.ts",
+		"bench:scene-hmr": "node scripts/measure-scene-hmr.ts",
 		"brand:capture": "node scripts/capture-brand-fallbacks.ts",
 		"lint:eslint": "eslint",
 		"lint:oxlint": "oxlint",

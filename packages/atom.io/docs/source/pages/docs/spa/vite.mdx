@@ -46,6 +46,8 @@ Component-only JSX modules use hot replacement. An edit reruns affected DOM and 
 
 Keep state definitions and store factories in separate modules from component-only views. State-definition edits, mixed runtime exports, re-exports, changed export boundaries, and top-level side effects fall back to full reloads. Type-only exports are allowed. A component-only edit inside a mounted scene rebuilds the children under the same host and preserves surrounding DOM and focus. Each sibling or nested scene that uses the module receives the edit. If the enclosing view also uses that module, it refreshes as a whole. A failed scene setup releases its partial resources, and the next corrected edit can recover under the retained host.
 
+Scene-child replacement invalidates native mesh and shape refs and rebuilds their resources and caches. Keep editor state in atoms and attach imperative tools to the current native targets during setup. See the [scene refresh measurements](https://github.com/jeremybanka/atom.io/blob/main/docs/scene-hmr-measurements.md) for the reconstruction costs measured with Three and Konva.
+
 Define persistent tokens in their own state module:
 
 <Exhibit src="spa/exhibits/hmr-state.ts" />

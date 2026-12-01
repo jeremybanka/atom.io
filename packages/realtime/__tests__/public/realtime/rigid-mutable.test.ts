@@ -383,3 +383,31 @@ describe(`mutable stream validation and recovery boundaries`, () => {
 		f.dispose()
 	})
 })
+
+test(`disconnect invalidates pending mutable deliveries and reconnect installs a fresh snapshot`, async () => {
+	const f = fixture()
+	await tick()
+	const duplicate = f.network.use({
+		effect: { type: `duplicate`, copies: 2 },
+		filter: { event: `next:numbers` },
+	})
+	f.server.setState(f.sourceAtom, (before) => before.add(1))
+	await tick()
+	duplicate()
+	expect(f.value()).toEqual([1])
+	f.pair.left.receive(`disconnect`, [])
+	expect(f.statuses.at(-1)).toEqual({
+		status: `hydrating`,
+		revision: null,
+		epoch: null,
+	})
+	f.server.setState(f.sourceAtom, (before) => before.add(2))
+	await tick()
+	expect(f.value()).toEqual([1])
+	Object.defineProperty(f.pair.left, `id`, { value: `replacement` })
+	f.pair.left.receive(`connect`, [])
+	await tick()
+	expect(f.value()).toEqual([1, 2])
+	expect(f.statuses.at(-1)?.status).toBe(`live`)
+	f.dispose()
+})

@@ -93,3 +93,78 @@ test(`reconstruction preserves durable state and capacity checks roll back witho
 		db.close()
 	}
 })
+
+test(`rejects invalid SQLite writes before advancing the head and detects incomplete recovery`, () => {
+	const db = new DatabaseSync(`:memory:`)
+	try {
+		const state = sqlite(db)
+		expect(
+			() => new SqliteMosaicDomainBatchStorage(state, { maxDomains: 0 }),
+		).toThrow(/positive/)
+		const storage = new SqliteMosaicDomainBatchStorage(state, {
+			maxDomains: 1,
+			maxBatchBytes: 1024,
+		})
+		const domain = {
+			definition: { key: `document`, version: 1 },
+			instance: `one`,
+		}
+		const batch = {
+			affectedMembers: [],
+			actor: `actor`,
+			dependencies: [],
+			domain,
+			group: null,
+			id: `first`,
+			operations: [],
+			protocolVersion: 1 as const,
+			sequence: 1,
+			session: `session`,
+		}
+		const write = {
+			accepted: { batch, revision: 1 },
+			expectedRevision: 0,
+			fingerprint: `first`,
+		}
+		expect(() =>
+			storage.appendBatch({ ...write, fingerprint: `x`.repeat(1025) }),
+		).toThrow(/fingerprint/)
+		expect(() =>
+			storage.appendBatch({
+				...write,
+				accepted: { batch: { ...batch, id: `x`.repeat(1024) }, revision: 1 },
+			}),
+		).toThrow(/byte limit/)
+		expect(() =>
+			storage.appendBatch({ ...write, accepted: { batch, revision: 2 } }),
+		).toThrow(/revision/)
+		expect(storage.recover(domain)).toEqual({ headRevision: 0, tail: [] })
+		expect(storage.appendBatch(write).status).toBe(`accepted`)
+		const other = { ...domain, instance: `two` }
+		expect(() =>
+			storage.appendBatch({
+				...write,
+				accepted: { batch: { ...batch, domain: other }, revision: 1 },
+			}),
+		).toThrow(/domain capacity/)
+		expect(storage.recover(other)).toEqual({ headRevision: 0, tail: [] })
+		expect(() => storage.recover(domain, -1)).toThrow(/non-negative/)
+		const second = {
+			batch: { ...batch, id: `second`, sequence: 2 },
+			revision: 2,
+		}
+		expect(
+			storage.appendBatch({
+				accepted: second,
+				expectedRevision: 1,
+				fingerprint: `second`,
+			}).status,
+		).toBe(`accepted`)
+		db.exec(`DELETE FROM atom_io_rt_batches WHERE revision = 1`)
+		expect(() => storage.recover(domain)).toThrow(/gap/)
+		db.exec(`DELETE FROM atom_io_rt_batches WHERE revision = 2`)
+		expect(() => storage.recover(domain)).toThrow(/incomplete/)
+	} finally {
+		db.close()
+	}
+})

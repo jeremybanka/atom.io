@@ -306,3 +306,80 @@ test(`mutable validation uses an owned frame when another listener mutates deliv
 	expect(f.value()).toEqual([1])
 	f.dispose()
 })
+
+describe(`mutable stream validation and recovery boundaries`, () => {
+	test(`rejects invalid limits and mixing a raw subscription with a versioned one`, () => {
+		const f = fixture()
+		const rawAtom = f.client.mutableAtom<UList<number>>({
+			key: `raw`,
+			class: UList,
+		})
+		const raw = pullMutableAtom(f.client.store, f.pair.left, rawAtom)
+		expect(() =>
+			pullMutableAtom(f.client.store, f.pair.left, rawAtom, {
+				snapshotSchema,
+				signalSchema,
+				maxPendingMessages: 0,
+			}),
+		).toThrow(`positive`)
+		expect(() =>
+			pullMutableAtom(f.client.store, f.pair.left, rawAtom, {
+				snapshotSchema,
+				signalSchema,
+			}),
+		).toThrow(`Cannot mix raw`)
+		raw()
+		f.dispose()
+	})
+
+	test.each([`oversized`, `invalid-metadata`, `saturated`])(
+		`stops accepting updates after a %s frame or queue`,
+		async (scenario) => {
+			const f = fixture()
+			await tick()
+			let envelope!: Record<string, string | number>
+			f.pair.left.on(`next:numbers`, (input) => {
+				envelope = input as typeof envelope
+			})
+			f.server.setState(f.sourceAtom, (state) => state.add(1))
+			await tick()
+			if (scenario === `oversized`) {
+				f.pair.left.receive(`next:numbers`, [
+					{ ...envelope, value: ` `.repeat(1_048_576) },
+				])
+			} else if (scenario === `invalid-metadata`) {
+				f.pair.left.receive(`next:numbers`, [{ ...envelope, revision: -1 }])
+			} else {
+				for (let i = 0; i < 65; i++)
+					f.pair.left.receive(`next:numbers`, [envelope])
+			}
+			await tick()
+			expect(f.statuses.at(-1)?.status).toBe(`failed`)
+			expect(f.value()).toEqual([1])
+			f.dispose()
+		},
+	)
+
+	test(`duplicate snapshots do not replace live state and foreign epochs trigger recovery`, async () => {
+		const f = fixture()
+		await tick()
+		let envelope!: Record<string, string | number>
+		f.pair.left.on(`next:numbers`, (input) => {
+			envelope = input as typeof envelope
+		})
+		f.server.setState(f.sourceAtom, (state) => state.add(2))
+		await tick()
+		const old = f.statuses.at(-1)
+		f.pair.left.receive(`init:numbers`, [{ ...envelope, value: [9] }])
+		await tick()
+		expect(f.value()).toEqual([2])
+		expect(f.statuses.at(-1)).toBe(old)
+		f.pair.left.receive(`init:numbers`, [
+			{ ...envelope, epoch: `stale-authority`, value: [9] },
+		])
+		await tick()
+		expect(f.value()).toEqual([2])
+		expect(f.statuses.at(-1)?.epoch).not.toBe(old?.epoch)
+		f.dispose()
+	})
+})

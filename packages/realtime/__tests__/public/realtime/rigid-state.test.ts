@@ -1,6 +1,12 @@
 import type { StandardSchemaV1 } from "@atom.io/realtime"
-import { createRigidStateClient } from "@atom.io/realtime/client"
-import { createRigidStateServer } from "@atom.io/realtime/server"
+import {
+	createRigidStateClient,
+	type RigidStateClientOptions,
+} from "@atom.io/realtime/client"
+import {
+	createRigidStateServer,
+	type RigidStateServerOptions,
+} from "@atom.io/realtime/server"
 import {
 	createDeterministicTransport,
 	VirtualClock,
@@ -12,7 +18,10 @@ import { z } from "zod"
 const tick = async () => {
 	for (let i = 0; i < 30; i++) await Promise.resolve()
 }
-function fixture(schema: StandardSchemaV1<unknown, number> = z.number()) {
+function fixture(
+	schema: StandardSchemaV1<unknown, number> = z.number(),
+	serverOptions: Partial<RigidStateServerOptions<number, string>> = {},
+) {
 	const clock = new VirtualClock()
 	const transport = createDeterministicTransport({ clock })
 	const authority = new Silo({
@@ -32,9 +41,14 @@ function fixture(schema: StandardSchemaV1<unknown, number> = z.number()) {
 		authorize: (identity: string, access) =>
 			!denied.has(identity) &&
 			(access !== `write` || !writeDenied.has(identity)),
+		...serverOptions,
 	})
 	const clients: Array<{ dispose(): void }> = []
-	function addClient(id: string, writable = true) {
+	function addClient(
+		id: string,
+		writable = true,
+		clientOptions: Partial<RigidStateClientOptions<number>> = {},
+	) {
 		const silo = new Silo({
 			name: id,
 			lifespan: `ephemeral`,
@@ -46,6 +60,11 @@ function fixture(schema: StandardSchemaV1<unknown, number> = z.number()) {
 			{ id: `${id}-server`, role: `server` },
 		)
 		const stop = server.connect(sockets.right, id)
+		const requests: Array<Record<string, unknown>> = []
+		sockets.left.onAnyOutgoing((name, value) => {
+			if (name.startsWith(`rigid:request:`))
+				requests.push(value as Record<string, unknown>)
+		})
 		const client = createRigidStateClient({
 			store: silo.store,
 			token: valueAtom,
@@ -54,8 +73,9 @@ function fixture(schema: StandardSchemaV1<unknown, number> = z.number()) {
 			schema: z.number(),
 			clock,
 			writable,
+			...clientOptions,
 		})
-		const entry = { client, silo, value: valueAtom, sockets, stop }
+		const entry = { client, silo, value: valueAtom, sockets, stop, requests }
 		clients.push(client)
 		return entry
 	}
@@ -440,5 +460,195 @@ describe(`Rigid service ownership`, () => {
 			authorize: () => true,
 		})
 		replacement.dispose()
+	})
+})
+
+describe(`Rigid bounded failure outcomes`, () => {
+	test.each([
+		{ kind: `state`, snapshot: { epoch: ``, revision: 0, value: 1 } },
+		{ kind: `state`, snapshot: { epoch: `server`, revision: 1, value: false } },
+		{ kind: `unknown` },
+		{
+			kind: `state`,
+			status: `unknown`,
+			snapshot: { epoch: `server`, revision: 1, value: 1 },
+		},
+		{
+			kind: `state`,
+			status: `readonly`,
+			snapshot: { epoch: `different`, revision: 1, value: 1 },
+		},
+	])(
+		`rejects invalid full state metadata %# before changing the projection`,
+		async (response) => {
+			const f = fixture(z.number(), { epoch: `server` })
+			const a = f.addClient(`a`, false)
+			await tick()
+			a.sockets.left.receive(`rigid:response:token`, [
+				{
+					...response,
+					protocol: 1,
+					subscription: a.requests[0]!.subscription as string,
+					delivery: 15,
+				},
+			])
+			await tick()
+			expect(a.client.state.status).toBe(`failed`)
+			expect(a.silo.getState(a.value)).toBe(0)
+			f.dispose()
+		},
+	)
+
+	test(`bounds pending publications and settles unacknowledged writes at the deadline`, async () => {
+		const f = fixture()
+		const a = f.addClient(`a`, false, { timeoutMs: 5, maxPendingWrites: 1 })
+		await tick()
+		a.client.claim()
+		await tick()
+		f.transport.use({
+			effect: { type: `drop` },
+			filter: { direction: `server-to-client` },
+		})
+		const first = a.client.write(1)
+		await expect(a.client.write(2)).resolves.toMatchObject({
+			status: `rejected`,
+			problem: { code: `unavailable` },
+		})
+		await tick()
+		f.clock.advance(5)
+		await expect(first).resolves.toEqual({
+			status: `interrupted`,
+			outcome: `unknown`,
+		})
+		expect(a.client.state.pending).toBe(0)
+		expect(f.authority.getState(f.token)).toBe(1)
+		f.dispose()
+	})
+
+	test(`reported transport failure interrupts a pending write and clears its lease`, async () => {
+		const f = fixture()
+		const a = f.addClient(`a`)
+		await tick()
+		a.sockets.left.emit = () => {
+			throw new Error(`closed`)
+		}
+		await expect(a.client.write(1)).resolves.toMatchObject({
+			status: `interrupted`,
+		})
+		expect(a.client.state).toMatchObject({
+			status: `failed`,
+			lease: null,
+			problem: { code: `unavailable` },
+		})
+		f.dispose()
+	})
+
+	test(`accepted receipts can hydrate a publication whose broadcast was lost`, async () => {
+		const f = fixture()
+		const a = f.addClient(`a`)
+		await tick()
+		f.transport.use({
+			effect: { type: `drop` },
+			filter: {
+				direction: `server-to-client`,
+				predicate: ({ args }) => (args[0] as { kind: string }).kind === `state`,
+			},
+		})
+		await expect(a.client.write(4)).resolves.toMatchObject({
+			status: `accepted`,
+		})
+		expect(a.silo.getState(a.value)).toBe(4)
+		f.dispose()
+	})
+
+	test(`limits and authority epochs must be valid before registering a resource`, () => {
+		expect(() => fixture(z.number(), { leaseDurationMs: 0 })).toThrow(`positive`)
+		expect(() => fixture(z.number(), { epoch: `` })).toThrow(`epoch`)
+		const f = fixture()
+		expect(() => f.addClient(`a`, false, { maxMessageBytes: 0 })).toThrow(
+			`positive`,
+		)
+		f.server.dispose()
+		expect(() => f.addClient(`b`)).toThrow(`disposed`)
+		f.dispose()
+	})
+
+	test(`revocation during validation rejects the publication without updating authority`, async () => {
+		let finish!: () => void
+		const f = fixture({
+			"~standard": {
+				vendor: `test`,
+				version: 1,
+				validate: () =>
+					new Promise((resolve) => {
+						finish = () => resolve({ value: 5 })
+					}),
+			},
+		})
+		const a = f.addClient(`a`)
+		await tick()
+		const first = a.client.write(5)
+		await tick()
+		f.writeDenied.add(`a`)
+		finish()
+		await expect(first).resolves.toMatchObject({
+			status: `rejected`,
+			problem: { code: `unauthorized` },
+		})
+		await tick()
+		expect(a.client.state.status).toBe(`readonly`)
+		expect(f.authority.getState(f.token)).toBe(0)
+		a.client.claim()
+		await tick()
+		expect(a.client.state.status).toBe(`readonly`)
+		f.dispose()
+	})
+
+	test(`one throwing validator cannot stall later publications`, async () => {
+		const f = fixture({
+			"~standard": {
+				vendor: `test`,
+				version: 1,
+				validate: (value) => {
+					if (value === 1) throw new Error(`unexpected`)
+					return { value: Number(value) }
+				},
+			},
+		})
+		const a = f.addClient(`a`)
+		await tick()
+		await expect(a.client.write(1)).resolves.toMatchObject({
+			status: `rejected`,
+			problem: { code: `invalid` },
+		})
+		await expect(a.client.write(2)).resolves.toMatchObject({
+			status: `accepted`,
+		})
+		a.sockets.right.receive(`disconnect`, [])
+		a.stop()
+		f.server.revalidate()
+		f.dispose()
+	})
+
+	test(`a full response queue invalidates the subscription and cancels its queued writes`, async () => {
+		const f = fixture()
+		const a = f.addClient(`a`, false, { maxPendingWrites: 1 })
+		await tick()
+		f.authority.setState(f.token, 1)
+		f.authority.setState(f.token, 2)
+		f.authority.setState(f.token, 3)
+		await tick()
+		expect(a.client.state.status).toBe(`failed`)
+		expect(a.silo.getState(a.value)).toBe(0)
+		f.dispose()
+	})
+
+	test(`a transport-sized response budget rejects oversized hydration`, async () => {
+		const f = fixture()
+		const a = f.addClient(`a`, false, { maxMessageBytes: 4 })
+		await tick()
+		expect(a.client.state.status).toBe(`failed`)
+		expect(a.silo.getState(a.value)).toBe(-1)
+		f.dispose()
 	})
 })

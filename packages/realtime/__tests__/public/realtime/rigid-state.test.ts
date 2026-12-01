@@ -488,7 +488,7 @@ describe(`Rigid bounded failure outcomes`, () => {
 				{
 					...response,
 					protocol: 1,
-					subscription: a.requests[0]!.subscription as string,
+					subscription: a.requests[0][`subscription`] as string,
 					delivery: 15,
 				},
 			])
@@ -581,7 +581,9 @@ describe(`Rigid bounded failure outcomes`, () => {
 				version: 1,
 				validate: () =>
 					new Promise((resolve) => {
-						finish = () => resolve({ value: 5 })
+						finish = () => {
+							resolve({ value: 5 })
+						}
 					}),
 			},
 		})
@@ -651,4 +653,73 @@ describe(`Rigid bounded failure outcomes`, () => {
 		expect(a.silo.getState(a.value)).toBe(-1)
 		f.dispose()
 	})
+})
+
+test(`the server enforces outstanding write and sequence limits across lease handoff`, async () => {
+	let finish!: () => void
+	const f = fixture(
+		{
+			"~standard": {
+				vendor: `test`,
+				version: 1,
+				validate: () =>
+					new Promise((resolve) => {
+						finish = () => {
+							resolve({ value: 1 })
+						}
+					}),
+			},
+		},
+		{ maxPendingWrites: 1 },
+	)
+	const a = f.addClient(`a`)
+	await tick()
+	a.client.claim()
+	const first = a.client.write(1)
+	const second = a.client.write(2)
+	await expect(second).resolves.toMatchObject({
+		status: `rejected`,
+		problem: { code: `unavailable` },
+	})
+	finish()
+	await expect(first).resolves.toMatchObject({ status: `accepted` })
+	const lastWrite = a.requests.at(-1)!
+	const replies: Array<Record<string, unknown>> = []
+	a.sockets.left.on(`rigid:response:token`, (response) => {
+		replies.push(response as Record<string, unknown>)
+	})
+	const envelope = {
+		protocol: 1,
+		kind: `write`,
+		subscription: lastWrite[`subscription`] as string,
+		sequence: 1,
+		generation: lastWrite[`generation`] as number,
+		requestId: `stale-publication`,
+		epoch: lastWrite[`epoch`] as string,
+		revision: 0,
+		value: 2,
+	}
+	a.sockets.left.emit(`rigid:request:token`, envelope)
+	expect(replies).toContainEqual(
+		expect.objectContaining({
+			kind: `result`,
+			problem: expect.objectContaining({ code: `invalid` }),
+		}),
+	)
+	replies.length = 0
+	a.client.release()
+	a.sockets.left.emit(`rigid:request:token`, envelope)
+	expect(replies).toContainEqual(
+		expect.objectContaining({
+			kind: `result`,
+			problem: expect.objectContaining({ code: `lease-lost` }),
+		}),
+	)
+	a.client.dispose()
+	f.server.revalidate()
+	f.authority.setState(f.token, 7)
+	replies.length = 0
+	a.sockets.left.emit(`rigid:request:token`, envelope)
+	expect(replies).toHaveLength(0)
+	f.dispose()
 })

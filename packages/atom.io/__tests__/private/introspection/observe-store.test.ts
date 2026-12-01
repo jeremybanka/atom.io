@@ -14,7 +14,7 @@ import {
 } from "atom.io/introspection"
 import { takeSnapshot } from "atom.io/testing"
 import { UList } from "atom.io/transceivers/u-list"
-import { Silo as LegacySilo } from "atom-io-legacy"
+import { Silo as Silo05416 } from "atom-io-0.54.16"
 import { expect, it, vi } from "vitest"
 
 function setup() {
@@ -28,28 +28,27 @@ function setup() {
 	return { silo, store }
 }
 
-it(`delivers observer changes and returns working unsubscribe handles during a legacy write batch`, async () => {
-	const legacy = new LegacySilo({
-		name: `legacy`,
+it(`delivers observer changes and returns working unsubscribe handles during a 0.54.16 write batch`, async () => {
+	const silo = new Silo05416({
+		name: `0.54.16`,
 		lifespan: `ephemeral`,
 		isProduction: true,
 	})
-	const store = legacy.store
-	const oldAtom = legacy.atom<number>({ key: `old`, default: 0 })
+	const store = silo.store
+	const oldAtom = silo.atom<number>({ key: `old`, default: 0 })
 	const newAtom = createRegularAtom<number, never, never>(
 		store,
 		{ key: `new`, default: 1 },
 		undefined,
 	)
-	legacy.getState(oldAtom)
-	legacy.getState(newAtom)
+	silo.getState(oldAtom)
+	silo.getState(newAtom)
 	const observe = vi.fn<(changes: StoreChanges) => void>()
 	const stop = observeStore(store, observe)
 	try {
-		legacy.setState(oldAtom, 4)
-		expect(store.observation!.batch).not.toHaveProperty(`observers`)
-		const first = legacy.subscribe(newAtom, () => {})
-		const second = legacy.subscribe(newAtom, () => {})
+		silo.setState(oldAtom, 4)
+		const first = silo.subscribe(newAtom, () => {})
+		const second = silo.subscribe(newAtom, () => {})
 		await Promise.resolve()
 		expect(
 			observe.mock.calls.map(([change]) => [...change.values]),

@@ -480,7 +480,7 @@ importers:
       arktype:
         specifier: 2.2.10
         version: 2.2.10
-      atom-io-legacy:
+      atom-io-0.54.16:
         specifier: npm:atom.io@0.54.16
         version: atom.io@0.54.16(happy-dom@21.0.4)
       breakage:
@@ -653,7 +653,7 @@ importers:
       '@vitest/coverage-v8':
         specifier: 5.1.2
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
-      atom-io-legacy:
+      atom-io-0.54.16:
         specifier: npm:atom.io@0.54.16
         version: atom.io@0.54.16(happy-dom@21.0.4)
       atom.io:

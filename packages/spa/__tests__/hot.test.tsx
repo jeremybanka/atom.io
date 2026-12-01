@@ -632,12 +632,16 @@ it(`retries a failed outer refresh when only the newly mounted inner module chan
 		return jsx(`leaf`, {})
 	})
 	const root = render(() => {
-		onMount(() => scene.mount(() => <Outer />, outer))
+		onMount(() => {
+			scene.mount(() => <Outer />, outer)
+		})
 		return <input />
 	}, document.createElement(`main`))
 	try {
 		registerComponent(`retry-outer`, `Outer`, () => {
-			onMount(() => scene.mount(() => <Inner />, inner))
+			onMount(() => {
+				scene.mount(() => <Inner />, inner)
+			})
 			return jsx(`leaf`, {})
 		})
 		refresh(`retry-outer`)
@@ -672,7 +676,9 @@ it(`releases the DOM dependency after its last conditional consumer unmounts`, (
 	const root = render(
 		() => {
 			const copies = useGetter(copiesAtom)
-			onMount(() => scene.mount(() => <Shared />, parent))
+			onMount(() => {
+				scene.mount(() => <Shared />, parent)
+			})
 			return (
 				<>
 					<input />

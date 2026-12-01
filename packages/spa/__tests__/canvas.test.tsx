@@ -334,8 +334,12 @@ it(`keeps objects installed by onCreated attached across a scene refresh`, () =>
 		</Canvas>
 	))
 	const scene = overlay.parent!
+	const original = scene.children[0]
+	expect(scene.children).toEqual([original, overlay])
 	refresh(`canvas-overlay`)
 	expect(overlay.parent).toBe(scene)
-	expect(scene.children).toHaveLength(2)
+	expect(scene.children[0]).toBeInstanceOf(THREE.Mesh)
+	expect(scene.children[0]).not.toBe(original)
+	expect(scene.children).toEqual([scene.children[0], overlay])
 	root.dispose()
 })

@@ -72,7 +72,10 @@ const borrowedDrawableDefaults = new WeakMap<
 		material: THREE.Material | THREE.Material[]
 	}
 >()
-const canvasScenes = new WeakSet<THREE.Object3D>()
+const canvasScenes = new WeakMap<
+	THREE.Object3D,
+	WeakMap<THREE.Object3D, number>
+>()
 const constructorArgs = new WeakMap<Resource, unknown[]>()
 const eventHandlers = new WeakMap<Resource, Map<string, () => void>>()
 const defaults = new WeakMap<Resource, Map<string, any>>()
@@ -191,9 +194,16 @@ const renderer = createSceneRenderer<Resource>({
 			(child): child is THREE.Object3D => child instanceof THREE.Object3D,
 		)
 		// A Canvas host can install its own lights or overlays in onCreated.
-		if (canvasScenes.has(parent))
-			for (const [index, child] of parent.children.entries())
-				if (!constructorArgs.has(child)) objects.splice(index, 0, child)
+		const hostSlots = canvasScenes.get(parent)
+		if (hostSlots) {
+			// Snapshot the mixed order before teardown leaves only host objects.
+			const mixed = parent.children.some((child) => constructorArgs.has(child))
+			for (const [index, child] of parent.children.entries()) {
+				if (constructorArgs.has(child)) continue
+				if (mixed) hostSlots.set(child, index)
+				objects.splice(hostSlots.get(child) ?? index, 0, child)
+			}
+		}
 		if (
 			parent.children.length !== objects.length ||
 			objects.some((child, index) => child !== parent.children[index])
@@ -339,7 +349,7 @@ export function Canvas(props: CanvasProps): SpaElement {
 		if (webgl.domElement !== canvas)
 			throw new Error(`spa/three: renderer must use the supplied Canvas element`)
 		const scene = new THREE.Scene()
-		canvasScenes.add(scene)
+		canvasScenes.set(scene, new WeakMap())
 		const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 1000)
 		camera.position.z = 5
 		const view = canvas.ownerDocument.defaultView!

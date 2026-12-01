@@ -35,7 +35,7 @@ jobs:
           packages: bun node pnpm
       - uses: ./.github/actions/setup-postgres
       - run: pnpm run test:corpus-tooling
-      - run: CI=true pnpm exec turbo run test:once --concurrency=2 --filter='!@atom.io/realtime'
+      - run: pnpm test:workspace
 
   Vitest:
     needs: [Workspace, RealtimeCore, RealtimeSocket, RealtimeRuntime]
@@ -49,11 +49,7 @@ jobs:
           CORE: ${{ needs.RealtimeCore.result }}
           SOCKET: ${{ needs.RealtimeSocket.result }}
           RUNTIME: ${{ needs.RealtimeRuntime.result }}
-        run: |
-          test "$WORKSPACE" = success
-          test "$CORE" = success
-          test "$SOCKET" = success
-          test "$RUNTIME" = success
+        run: test "$WORKSPACE/$CORE/$SOCKET/$RUNTIME" = success/success/success/success
 
   RealtimeCore:
     name: Core

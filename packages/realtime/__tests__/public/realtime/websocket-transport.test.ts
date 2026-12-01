@@ -181,3 +181,85 @@ describe(`native WebSocket transport`, () => {
 		expect(cleanups).toBe(1)
 	})
 })
+
+test(`isolates observer exceptions and detaches incoming observers and replaced wires`, () => {
+	const first = new Wire()
+	const received = vi.fn()
+	const error = vi.fn()
+	const sent = vi.fn()
+	const socket = createWebSocketTransport(first, {
+		sessionId: `a`,
+		onError: error,
+	})
+	first.open()
+	socket.onAnyOutgoing(sent)
+	socket.onAny(received)
+	socket.onAny(() => {
+		throw new Error(`observer`)
+	})
+	const frame = JSON.stringify({ v: 1, event: `tick`, args: [1] })
+	socket.emit(`tick`, 1)
+	expect(sent).toHaveBeenCalledWith(`tick`, 1)
+	first.receive(frame)
+	expect(received).toHaveBeenCalledWith(`tick`, 1)
+	socket.offAny(received)
+	first.receive(frame)
+	expect(error).toHaveBeenCalledTimes(2)
+	socket.offAny()
+	const next = new Wire()
+	next.accept()
+	const connect = vi.fn()
+	socket.on(`connect`, connect)
+	socket.replace(next, `b`)
+	expect(connect).toHaveBeenCalledTimes(1)
+	first.receive(frame)
+	next.receive(frame)
+	expect(received).toHaveBeenCalledTimes(1)
+	expect(error).toHaveBeenCalledTimes(2)
+	expect(() => {
+		socket.emit(`disconnect`)
+	}).toThrow(/event/)
+	expect(() => {
+		socket.replace(first, `b`)
+	}).toThrow(/session ID/)
+	next.dispatchEvent(new Event(`error`))
+	expect(socket.id).toBeUndefined()
+	expect(error).toHaveBeenCalledTimes(3)
+	socket.dispose()
+	expect(() => {
+		socket.replace(first, `c`)
+	}).toThrow(/disposed/)
+	expect(() =>
+		createWebSocketTransport(first, { sessionId: `c`, maxBufferedBytes: 0 }),
+	).toThrow(/limits/)
+})
+
+test(`preserves Workers setup errors and releases accepted connections`, async () => {
+	const wire = new Wire()
+	const options = {
+		webSocket: wire,
+		sessionId: `session`,
+		maxMessageBytes: 1000,
+		request: new Request(`https://example.com`),
+		authenticate: () => Promise.resolve(`actor`),
+		setup: () => {
+			throw new Error(`setup stopped`)
+		},
+	}
+	await expect(acceptCloudflareRealtimeConnection(options)).rejects.toThrow(
+		`setup stopped`,
+	)
+	expect(wire.closed).toBe(1000)
+	const report = vi.fn()
+	wire.close = () => {
+		throw new Error(`cannot close`)
+	}
+	await expect(
+		acceptCloudflareRealtimeConnection({
+			...options,
+			sessionId: ``,
+			onError: report,
+		}),
+	).rejects.toThrow(/session ID/)
+	expect(report).toHaveBeenCalledTimes(1)
+})

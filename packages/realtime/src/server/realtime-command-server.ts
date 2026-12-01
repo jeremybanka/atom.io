@@ -170,21 +170,24 @@ export function createRealtimeCommandServer(
 							const output = await handler.execute(context, parameters.value)
 							const value =
 								await handler.definition.result[`~standard`].validate(output)
-							if (
-								value.issues ||
-								encodeRealtimePayload(value.value, maxBytes) === null
-							) {
+							const encoded = value.issues
+								? null
+								: encodeRealtimePayload(
+										{
+											...identity,
+											status: `accepted`,
+											value: value.value,
+										},
+										maxBytes,
+									)
+							if (encoded === null) {
 								report(new Error(`Invalid command output.`))
 								return reject(
 									`failed`,
 									`Command outcome is unknown; reconcile authoritative state.`,
 								)
 							}
-							return {
-								...identity,
-								status: `accepted`,
-								value: structuredClone(value.value),
-							}
+							return JSON.parse(encoded) as RealtimeCommandResult
 						} catch (error) {
 							report(error)
 							return reject(

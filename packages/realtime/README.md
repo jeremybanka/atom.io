@@ -18,7 +18,7 @@ Install alongside `atom.io` 0.54 or later in the 0.54 release line. Framework, r
 | `@atom.io/realtime/client`            | Framework-neutral synchronization                   | None                                                                              |
 | `@atom.io/realtime/server`            | Node servers, storage, and process-backed rooms     | Socket.IO for the Socket.IO server API                                            |
 | `@atom.io/realtime/server/cloudflare` | Workers WebSockets and bounded SQLite batch storage | Workers `nodejs_compat`; no Socket.IO peer                                        |
-| `@atom.io/realtime/spa`              | SPA lifecycle bindings                          | `@atom.io/spa`                                                                    |
+| `@atom.io/realtime/spa`               | SPA lifecycle bindings                              | `@atom.io/spa`                                                                    |
 | `@atom.io/realtime/react`             | React lifecycle bindings                            | `@atom.io/react`, React 18 or 19; matching React types for TypeScript             |
 | `@atom.io/realtime/react/lexical`     | Lexical editor adapter                              | React, ReactDOM, Lexical, `@lexical/react`, `@lexical/selection`                  |
 | `@atom.io/realtime/testing/headless`  | Renderer-free scenarios                             | Socket.IO and `socket.io-client`                                                  |

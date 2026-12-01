@@ -1,5 +1,8 @@
 import { StoreProvider } from "@atom.io/react"
-import { mySocketKeyAtom } from "@atom.io/realtime/client"
+import {
+	createRigidStateClient,
+	mySocketKeyAtom,
+} from "@atom.io/realtime/client"
 import {
 	RealtimeContext,
 	RealtimeProvider,
@@ -7,14 +10,17 @@ import {
 	usePush,
 	usePushStatus,
 	useRealtimeService,
+	useRigidState,
 } from "@atom.io/realtime/react"
 import { DeterministicSocket } from "@atom.io/realtime/testing/headless"
 import { act, cleanup, render } from "@testing-library/react"
 import * as AtomIO from "atom.io"
 import { IMPLICIT } from "atom.io/internal"
 import { useId } from "react"
+import { renderToString } from "react-dom/server"
 import type { Socket } from "socket.io-client"
 import { vi } from "vitest"
+import { z } from "zod"
 
 import { createSubscriber } from "../../src/client/create-subscriber.ts"
 
@@ -192,4 +198,39 @@ describe(`createSubscriber`, () => {
 		expect(close).toHaveBeenCalledTimes(1)
 		expect(listeners.get(`connect`)?.size ?? 0).toBe(0)
 	})
+})
+
+test(`useRigidState reads the server snapshot and observes its caller-owned controller`, () => {
+	const silo = new AtomIO.Silo({
+		name: `rigid-view`,
+		lifespan: `ephemeral`,
+		isProduction: false,
+	})
+	const socket = new DeterministicSocket({
+		id: `client`,
+		role: `client`,
+		session: `view`,
+	})
+	const client = createRigidStateClient({
+		socket,
+		store: silo.store,
+		schema: z.number(),
+		token: silo.atom<number>({ key: `value`, default: 1 }),
+	})
+	const View = () => <span>{useRigidState(client).status}</span>
+	try {
+		expect(renderToString(<View />)).toContain(`hydrating`)
+		const view = render(<View />)
+		act(() => {
+			socket.receive(`disconnect`, [])
+		})
+		expect(view.container.textContent).toBe(`disconnected`)
+		view.unmount()
+		act(() => {
+			socket.receive(`connect`, [])
+		})
+		expect(client.state.status).toBe(`hydrating`)
+	} finally {
+		client.dispose()
+	}
 })

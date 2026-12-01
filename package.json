@@ -39,6 +39,7 @@
 		"corpus:large:prepare": "bun scripts/large-document-corpus.bun.ts prepare",
 		"corpus:large:verify": "bun scripts/large-document-corpus.bun.ts verify",
 		"corpus:large:derive": "bun scripts/large-document-corpus.bun.ts derive",
+		"test:workspace": "CI=true turbo run test:once --concurrency=2 --filter=!@atom.io/realtime",
 		"test:breakage": "CI=true dotenvx run -- turbo run test:breakage",
 		"test:breakage:peers": "turbo run test:breakage:peers --continue=always --filter=@atom.io/react --filter=@atom.io/solid --filter=@atom.io/eslint-plugin --filter=@atom.io/spa --filter=@atom.io/devtools --filter=resumability",
 		"test:stress:realtime-ipc": "dotenvx run -- turbo run test:stress:realtime-ipc --filter=@atom.io/realtime",

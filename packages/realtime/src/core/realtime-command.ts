@@ -53,37 +53,70 @@ export function encodeRealtimePayload(
 	maxBytes = 65_536,
 	maxDepth = 32,
 ): string | null {
+	if (
+		!Number.isSafeInteger(maxBytes) ||
+		maxBytes < 1 ||
+		!Number.isSafeInteger(maxDepth) ||
+		maxDepth < 0
+	)
+		return null
 	let remaining = maxBytes
+	const chunks: string[] = []
+	const encoder = new TextEncoder()
+	const append = (chunk: string): boolean => {
+		if (chunk.length > remaining) return false
+		remaining -= encoder.encode(chunk).length
+		if (remaining < 0) return false
+		chunks.push(chunk)
+		return true
+	}
 	const visit = (input: unknown, depth: number): boolean => {
-		if (--remaining < 0 || depth > maxDepth) return false
-		if (input === null || typeof input === `boolean`) return true
-		if (typeof input === `number`) return Number.isFinite(input)
-		if (typeof input === `string`) {
-			remaining -= input.length
-			return remaining >= 0
-		}
+		if (remaining === 0 || depth > maxDepth) return false
+		if (input === null || typeof input === `boolean`)
+			return append(String(input))
+		if (typeof input === `number`)
+			return Number.isFinite(input) && append(String(input))
+		if (typeof input === `string`)
+			return input.length <= remaining && append(JSON.stringify(input))
 		if (typeof input !== `object`) return false
-		if (Array.isArray(input))
-			return (
-				input.length <= remaining &&
-				input.every((item) => visit(item, depth + 1))
-			)
-		if (
-			Object.getPrototypeOf(input) !== null &&
-			Object.getPrototypeOf(Object.getPrototypeOf(input)) !== null
-		)
+		if (Array.isArray(input)) {
+			if (input.length > remaining || !append(`[`)) return false
+			for (let index = 0; index < input.length; index++) {
+				const item = Object.getOwnPropertyDescriptor(input, index)
+				if (
+					(index > 0 && !append(`,`)) ||
+					!item ||
+					!(`value` in item) ||
+					!visit(item.value, depth + 1)
+				)
+					return false
+			}
+			return append(`]`)
+		}
+		const prototype = Object.getPrototypeOf(input)
+		if (prototype !== null && Object.getPrototypeOf(prototype) !== null)
 			return false
-		return Object.entries(input).every(([key, item]) => {
-			remaining -= key.length
-			return remaining >= 0 && visit(item, depth + 1)
-		})
+		if (!append(`{`)) return false
+		let first = true
+		for (const key in input) {
+			if (!Object.hasOwn(input, key)) continue
+			const field = Object.getOwnPropertyDescriptor(input, key)
+			if (
+				!field ||
+				!(`value` in field) ||
+				(!first && !append(`,`)) ||
+				key.length > remaining ||
+				!append(JSON.stringify(key)) ||
+				!append(`:`) ||
+				!visit(field.value, depth + 1)
+			)
+				return false
+			first = false
+		}
+		return append(`}`)
 	}
 	try {
-		if (!visit(value, 0)) return null
-		const encoded = JSON.stringify(value)
-		return new TextEncoder().encode(encoded).byteLength <= maxBytes
-			? encoded
-			: null
+		return visit(value, 0) ? chunks.join(``) : null
 	} catch {
 		return null
 	}

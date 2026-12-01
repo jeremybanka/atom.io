@@ -261,3 +261,124 @@ test(`snapshots requests and authenticated context across awaits and isolates re
 	})
 	expect(execute).toHaveBeenCalledTimes(1)
 })
+
+test(`encodes the exact UTF-8 budget without calling accessors or serialization hooks`, () => {
+	const value = { text: [null, true, false, 12, `é🌿`, { '"': `\\` }] }
+	const encoded = JSON.stringify(value)
+	const bytes = new TextEncoder().encode(encoded).length
+	expect(encodeRealtimePayload(value, bytes)).toBe(encoded)
+	expect(encodeRealtimePayload(value, bytes - 1)).toBeNull()
+	const getter = vi.fn(() => 1)
+	expect(
+		encodeRealtimePayload(
+			Object.defineProperty({}, `value`, { enumerable: true, get: getter }),
+		),
+	).toBeNull()
+	expect(getter).not.toHaveBeenCalled()
+	const hook = vi.fn(() => null)
+	expect(
+		encodeRealtimePayload(
+			Object.defineProperty({ count: 1 }, `toJSON`, { value: hook }),
+		),
+	).toBe(`{"count":1}`)
+	expect(hook).not.toHaveBeenCalled()
+	expect(encodeRealtimePayload(new Array(2))).toBeNull()
+	expect(encodeRealtimePayload([1], 20, 0)).toBeNull()
+	expect(encodeRealtimePayload(new Date())).toBeNull()
+	expect(encodeRealtimePayload(1, NaN)).toBeNull()
+})
+
+test(`bounds the accepted envelope and reports uncertain outcomes when the result cannot fit`, async () => {
+	const definition = realtimeCommand({ ...command, result: z.string() })
+	const server = createRealtimeCommandServer({
+		maxPayloadBytes: 256,
+		handlers: [
+			realtimeCommandHandler(definition, {
+				authorize: () => true,
+				execute: () => `a`.repeat(230),
+			}),
+		],
+	})
+	const client = createRealtimeCommandClient({
+		session: context.session,
+		maxPayloadBytes: 256,
+		request: (input) => server.handle(context, input),
+	})
+	expect(await client.submit(definition, 2, `one`).settled).toMatchObject({
+		status: `rejected`,
+		rejection: { code: `failed` },
+		retryable: false,
+	})
+})
+
+test(`rejects invalid configurations and isolates validation failures`, async () => {
+	expect(() => realtimeCommand({ ...command, name: `` })).toThrow()
+	const handler = realtimeCommandHandler(command, {
+		authorize() {
+			throw new Error(`authorization unavailable`)
+		},
+		execute: () => 1,
+	})
+	expect(() =>
+		createRealtimeCommandServer({ handlers: [handler, handler] }),
+	).toThrow(/Duplicate/)
+	expect(() =>
+		createRealtimeCommandServer({ handlers: [], maxPending: 0 }),
+	).toThrow(/limits/)
+	const server = createRealtimeCommandServer({ handlers: [handler] })
+	expect(await server.handle(context, request)).toMatchObject({
+		rejection: { code: `failed` },
+	})
+	server.dispose()
+	expect(await server.handle(context, request)).toMatchObject({
+		rejection: { code: `disposed` },
+	})
+	expect(() =>
+		createRealtimeCommandClient({
+			session: ``,
+			request: () => Promise.resolve(null),
+		}),
+	).toThrow()
+})
+
+test(`preserves queue capacity and ignores replies after disposal`, async () => {
+	const response = Promise.withResolvers<unknown>()
+	const send = vi.fn(() => response.promise)
+	const client = createRealtimeCommandClient({
+		session: context.session,
+		maxPending: 1,
+		request: send,
+	})
+	expect(await client.submit(command, 1, ``).settled).toMatchObject({
+		rejection: { code: `invalid` },
+	})
+	const waiting = client.submit(command, 1, `one`)
+	expect(await client.submit(command, 1, `two`).settled).toMatchObject({
+		rejection: { code: `capacity` },
+	})
+	client.dispose()
+	response.resolve({ ...request, status: `accepted`, value: 1 })
+	expect(await waiting.settled).toMatchObject({
+		status: `interrupted`,
+		reason: `disposed`,
+	})
+	expect(await client.submit(command, 1, `three`).settled).toMatchObject({
+		reason: `disposed`,
+	})
+	expect(send).toHaveBeenCalledTimes(1)
+})
+
+test.each([
+	undefined,
+	{ status: `accepted`, value: false },
+	{ status: `mistake` },
+	{ status: `rejected`, rejection: { code: `unknown` }, retryable: true },
+])(`interrupts malformed command replies`, async (fields) => {
+	const client = createRealtimeCommandClient({
+		session: context.session,
+		request: () => Promise.resolve(fields && { ...request, ...fields }),
+	})
+	expect(
+		await client.submit(command, 1, request.requestId).settled,
+	).toMatchObject({ status: `interrupted`, reason: `invalid-response` })
+})

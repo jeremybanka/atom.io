@@ -102,13 +102,9 @@ export function createRealtimeCommandClient(
 						JSON.parse(encoded) as RealtimeCommandRequest,
 					)
 					if (disposed) return
-					if (
-						encodeRealtimePayload(input, maxBytes) === null ||
-						typeof input !== `object` ||
-						input === null
-					)
-						throw new Error(`Invalid response.`)
-					const result = structuredClone(input) as RealtimeCommandResult
+					const response = encodeRealtimePayload(input, maxBytes)
+					if (response === null) throw new Error(`Invalid response.`)
+					const result = JSON.parse(response) as RealtimeCommandResult
 					if (
 						result.requestId !== requestId ||
 						result.session !== identity.session ||

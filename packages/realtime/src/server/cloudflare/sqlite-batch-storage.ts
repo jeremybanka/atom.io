@@ -28,6 +28,10 @@ const domainKey = (domain: MosaicDomainIdentity): string =>
 		domain.instance,
 	])
 
+// Recovery holds parsed envelopes in memory, so the serialized tail needs a
+// smaller limit than the isolate heap.
+const MAX_RETAINED_BYTES_PER_DOMAIN = 4 * 1024 * 1024
+
 /**
  * Atomic durable batches for bounded streams. This adapter intentionally refuses
  * growth at its configured limit; it does not pretend to implement checkpoint GC.
@@ -36,6 +40,7 @@ export class SqliteMosaicDomainBatchStorage implements MosaicDomainBatchStorageA
 	readonly #storage: RealtimeSqliteStorage
 	readonly #maxBatches: number
 	readonly #maxBatchBytes: number
+	readonly #maxRetainedBytes: number
 	readonly #maxDomains: number
 
 	public constructor(
@@ -43,20 +48,27 @@ export class SqliteMosaicDomainBatchStorage implements MosaicDomainBatchStorageA
 		options: {
 			readonly maxBatchesPerDomain?: number
 			readonly maxBatchBytes?: number
+			/** Maximum UTF-8 payload bytes retained per Domain, up to 4 MiB. */
+			readonly maxRetainedBytesPerDomain?: number
 			readonly maxDomains?: number
 		} = {},
 	) {
 		this.#storage = storage
 		this.#maxBatches = options.maxBatchesPerDomain ?? 1_000
 		this.#maxBatchBytes = options.maxBatchBytes ?? 262_144
+		this.#maxRetainedBytes =
+			options.maxRetainedBytesPerDomain ?? MAX_RETAINED_BYTES_PER_DOMAIN
 		this.#maxDomains = options.maxDomains ?? 16
 		for (const limit of [
 			this.#maxBatches,
 			this.#maxBatchBytes,
+			this.#maxRetainedBytes,
 			this.#maxDomains,
 		])
 			if (!Number.isSafeInteger(limit) || limit < 1)
 				throw new Error(`SQLite realtime limits must be positive safe integers.`)
+		if (this.#maxRetainedBytes > MAX_RETAINED_BYTES_PER_DOMAIN)
+			throw new Error(`SQLite realtime retained byte limit cannot exceed 4 MiB.`)
 		storage.transactionSync(() => {
 			storage.sql.exec(
 				`CREATE TABLE IF NOT EXISTS atom_io_rt_domains (domain TEXT PRIMARY KEY, revision INTEGER NOT NULL)`,
@@ -82,7 +94,8 @@ export class SqliteMosaicDomainBatchStorage implements MosaicDomainBatchStorageA
 		if (typeof fingerprint !== `string` || fingerprint.length > 1_024)
 			throw new Error(`Invalid SQLite batch fingerprint.`)
 		const payload = JSON.stringify(accepted)
-		if (new TextEncoder().encode(payload).length > this.#maxBatchBytes)
+		const payloadBytes = new TextEncoder().encode(payload).length
+		if (payloadBytes > this.#maxBatchBytes)
 			throw new Error(`SQLite realtime batch byte limit exceeded.`)
 		return this.#storage.transactionSync(() => {
 			const sql = this.#storage.sql
@@ -136,6 +149,18 @@ export class SqliteMosaicDomainBatchStorage implements MosaicDomainBatchStorageA
 			if (revision >= this.#maxBatches)
 				throw new Error(
 					`SQLite realtime stream capacity exhausted; migrate or archive this resource.`,
+				)
+			const retainedBytes = Number(
+				sql
+					.exec(
+						`SELECT SUM(length(CAST(payload AS BLOB))) AS bytes FROM atom_io_rt_batches WHERE domain=?`,
+						domain,
+					)
+					.toArray()[0]?.[`bytes`] ?? 0,
+			)
+			if (payloadBytes > this.#maxRetainedBytes - retainedBytes)
+				throw new Error(
+					`SQLite realtime stream byte capacity exhausted; migrate or archive this resource.`,
 				)
 			if (
 				!current &&

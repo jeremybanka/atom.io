@@ -412,8 +412,9 @@ throw on failure; the host owns origin checks, resource routing, the
 synchronous transactions to atomically reserve batch/operation identities,
 advance session watermarks, and append revisions. It preserves state across
 object reconstruction and supports bounded stream recovery. The default limits
-are 16 Domains, 1,000 batches per Domain, and 256 KiB per batch. Capacity exhaustion
-rejects further growth; plan resource archival or migration before that limit.
+are 16 Domains, 1,000 batches and 4 MiB of serialized batches per Domain, and
+256 KiB per batch. Capacity exhaustion rejects further growth. Plan resource
+archival or migration before reaching those limits.
 This adapter does not implement checkpoint retention or garbage collection.
 
 The connection helper uses the standard WebSocket API and keeps the object

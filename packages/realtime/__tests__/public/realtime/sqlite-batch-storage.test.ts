@@ -94,6 +94,58 @@ test(`reconstruction preserves durable state and capacity checks roll back witho
 	}
 })
 
+test(`bounds retained UTF-8 bytes per Domain across reconstruction`, () => {
+	using db = new DatabaseSync(`:memory:`)
+	const state = sqlite(db)
+	const domain = {
+		definition: { key: `document`, version: 1 },
+		instance: `one`,
+	}
+	const first = {
+		batch: {
+			affectedMembers: [],
+			actor: `actor`,
+			dependencies: [],
+			domain,
+			group: null,
+			id: `é`,
+			operations: [],
+			protocolVersion: 1 as const,
+			sequence: 1,
+			session: `session`,
+		},
+		revision: 1,
+	}
+	const second = {
+		batch: { ...first.batch, id: `x`, sequence: 2 },
+		revision: 2,
+	}
+	const written = { accepted: first, expectedRevision: 0, fingerprint: `one` }
+	const storage = new SqliteMosaicDomainBatchStorage(state)
+	expect(storage.appendBatch(written).status).toBe(`accepted`)
+	const restarted = new SqliteMosaicDomainBatchStorage(state, {
+		maxRetainedBytesPerDomain:
+			JSON.stringify(first).length + JSON.stringify(second).length,
+	})
+	expect(restarted.appendBatch(written).status).toBe(`duplicate`)
+	expect(() =>
+		restarted.appendBatch({
+			accepted: second,
+			expectedRevision: 1,
+			fingerprint: `two`,
+		}),
+	).toThrow(/byte capacity/)
+	expect(restarted.receipt(domain, second.batch.id)).toBeNull()
+	expect(restarted.recover(domain)).toEqual({ headRevision: 1, tail: [first] })
+	const other = { ...domain, instance: `two` }
+	expect(
+		restarted.appendBatch({
+			...written,
+			accepted: { ...first, batch: { ...first.batch, domain: other } },
+		}).status,
+	).toBe(`accepted`)
+})
+
 test(`rejects invalid SQLite writes before advancing the head and detects incomplete recovery`, () => {
 	const db = new DatabaseSync(`:memory:`)
 	try {

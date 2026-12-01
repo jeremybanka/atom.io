@@ -1,4 +1,4 @@
-import { useAtomicRef, useO } from "@atom.io/react"
+import { useAtomicRef, useValue } from "@atom.io/react"
 import { atomFamily, setState } from "atom.io"
 import type { ReactNode } from "react"
 import { useRef } from "react"
@@ -34,6 +34,6 @@ export default function Card({
 	cardId?: string
 }): ReactNode {
 	const node = useAtomicRef(cardNodeAtoms, cardId, useRef)
-	const visible = useO(visibleAtoms, cardId)
+	const visible = useValue(visibleAtoms, cardId)
 	return <div ref={node}>{visible ? `In view` : `Outside viewport`}</div>
 }

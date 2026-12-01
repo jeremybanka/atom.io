@@ -7,7 +7,7 @@ export type ObserverProps = {
 	onChange: (value: any) => void
 }
 export const Observer: React.FC<ObserverProps> = ({ node, onChange }) => {
-	const value = ReactIO.useO(node)
+	const value = ReactIO.useValue(node)
 	React.useEffect(() => {
 		onChange(value)
 	}, [onChange, value])

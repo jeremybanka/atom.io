@@ -51,7 +51,7 @@ describe(`running transactions`, () => {
 			},
 			clients: {
 				jane: () => {
-					const name = AR.useO(focusedCollectionNameAtom)
+					const name = AR.useValue(focusedCollectionNameAtom)
 					RTR.usePullMutableAtomFamilyMember(numberCollectionAtoms, name)
 					const numbers = AR.useJSON(numberCollectionAtoms, name)
 					return (

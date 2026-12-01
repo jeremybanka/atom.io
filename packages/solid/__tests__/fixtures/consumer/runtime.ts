@@ -3,11 +3,11 @@ import { test } from "node:test"
 
 import {
 	StoreProvider,
-	useI,
+	useGetter,
 	useJSON,
 	useLoadable,
-	useO,
-	useTL,
+	useSetter,
+	useTimeline,
 } from "@atom.io/solid"
 import { Silo } from "atom.io"
 import { UList } from "atom.io/transceivers/u-list"
@@ -78,8 +78,8 @@ await test(`bindings isolate provider stores, notify computations, and dispose s
 	const values: number[] = []
 	const otherValues: number[] = []
 	const dispose = mount(silo, () => {
-		read = useO(countAtom)
-		write = useI(countAtom)
+		read = useGetter(countAtom)
+		write = useSetter(countAtom)
 		observe(read, values)
 		assert.equal(read(), 7)
 		// The subscription has not settled yet: don't lose this write.
@@ -87,7 +87,7 @@ await test(`bindings isolate provider stores, notify computations, and dispose s
 		assert.equal(read(), 8)
 	})
 	const disposeOther = mount(other, () => {
-		observe(useO(otherCountAtom), otherValues)
+		observe(useGetter(otherCountAtom), otherValues)
 	})
 	try {
 		await settle()
@@ -112,7 +112,7 @@ await test(`bindings isolate provider stores, notify computations, and dispose s
 	const state = silo.store.atoms.get(countAtom.key)!
 	assert.equal(
 		[...state.subject.subscribers.keys()].some((key) =>
-			key.startsWith(`use-o:`),
+			key.startsWith(`use-getter:`),
 		),
 		false,
 	)
@@ -136,11 +136,11 @@ await test(`mutable snapshots and timeline controls remain reactive`, async () =
 	const json: string[] = []
 	const sizes: number[] = []
 	const positions: number[] = []
-	let controls!: ReturnType<typeof useTL>
+	let controls!: ReturnType<typeof useTimeline>
 	const dispose = mount(silo, () => {
-		const read = useO(listAtom)
+		const read = useGetter(listAtom)
 		const readJSON = useJSON(listAtom)
-		controls = useTL(historyTimeline)
+		controls = useTimeline(historyTimeline)
 		observe(() => read().size, sizes)
 		observe(() => JSON.stringify(readJSON()), json)
 		observe(() => controls().at, positions)
@@ -222,7 +222,7 @@ await test(`function snapshots remain values and owned notifications stay reacti
 	let read!: () => () => number
 	const seen: (() => number)[] = []
 	const dispose = mount(silo, () => {
-		read = useO(callbackAtom)
+		read = useGetter(callbackAtom)
 		observe(read, seen)
 	})
 	try {

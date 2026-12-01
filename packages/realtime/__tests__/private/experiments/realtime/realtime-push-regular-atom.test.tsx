@@ -22,7 +22,7 @@ const countAtom = AtomIO.atom<number>({ key: `count`, default: 0 })
 describe(`pushing state`, () => {
 	const Receiver = () => {
 		RTR.usePullAtom(countAtom)
-		const count = AR.useO(countAtom)
+		const count = AR.useValue(countAtom)
 		return <i data-testid={count} />
 	}
 

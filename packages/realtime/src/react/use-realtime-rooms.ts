@@ -1,4 +1,4 @@
-import { StoreContext, useO } from "@atom.io/react"
+import { StoreContext, useValue } from "@atom.io/react"
 import type {
 	EventEmitter,
 	RoomKey,
@@ -40,7 +40,7 @@ export function useRealtimeRooms<
 	)
 	usePullMutableAtomFamilyMember(roomKeysFamily, userKey)
 
-	const myJoinedRoomKeys = useO(roomKeysFamily, userKey)
+	const myJoinedRoomKeys = useValue(roomKeysFamily, userKey)
 	let myRoomKey: RoomKey | undefined
 	for (const roomKey of myJoinedRoomKeys) {
 		myRoomKey = roomKey

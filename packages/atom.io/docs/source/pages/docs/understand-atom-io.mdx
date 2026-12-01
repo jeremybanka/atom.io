@@ -14,7 +14,7 @@ top of other selectors.
 
 <Exhibit src="guides/understand-atom-io/laziness.ts" />
 
-`doubledSelector` is never computed until something reads it with `getState`, `useO`, or
+`doubledSelector` is never computed until something reads it with `getState`, `useValue`, or
 subscribes to it. A subscription runs the selector once so atom.io can discover the
 selector's current dependencies. If its cached value is later evicted, atom.io only
 recomputes it when someone is still subscribed or a new read asks for it.
@@ -70,4 +70,4 @@ This keeps state modular instead of forcing everything into one giant store obje
 <Exhibit src="guides/understand-atom-io/search-box.tsx" />
 
 That atom does not need to be exported or lifted into a giant central file. It can live
-right next to the React component that observes it with `useO` and updates it with `useI`.
+right next to the React component that observes it with `useValue` and updates it with `useSetter`.

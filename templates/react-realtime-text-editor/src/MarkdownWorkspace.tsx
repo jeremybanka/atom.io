@@ -1,4 +1,4 @@
-import { useO } from "@atom.io/react"
+import { useValue } from "@atom.io/react"
 import { useMosaicTextEditor } from "@atom.io/realtime/react"
 import {
 	createElement,
@@ -12,15 +12,15 @@ import type {
 	MarkdownClientStatus,
 	MarkdownCollaborationClient,
 } from "./collaboration-client.ts"
-import type { MarkdownSemanticBlock } from "./incremental-markdown.ts"
 import { SIMULATED_IDENTITIES } from "./identities.ts"
+import type { MarkdownSemanticBlock } from "./incremental-markdown.ts"
 import {
 	LexicalMarkdownEditor,
 	type RenderedCollaboratorSelection,
 } from "./LexicalMarkdownEditor.tsx"
-import type { MarkdownWorkspaceState } from "./workspace-state.ts"
 import css from "./MarkdownWorkspace.module.css"
 import { switchBrowserIdentity } from "./session.ts"
+import type { MarkdownWorkspaceState } from "./workspace-state.ts"
 
 type MarkdownWorkspaceProps = {
 	readonly client: MarkdownCollaborationClient
@@ -103,16 +103,16 @@ export function MarkdownWorkspace({
 	client,
 	state,
 }: MarkdownWorkspaceProps): ReactElement {
-	const status = useO(state.status)
-	const presence = useO(state.presence)
-	const totalLength = useO(state.totalLength)
-	const parse = useO(state.parse)
-	const parseMetrics = useO(state.parseMetrics)
-	const readProblem = useO(state.readProblem)
-	const problem = useO(state.problem)
-	const window = useO(state.window)
-	const view = useO(state.view)
-	const peers = useO(state.peers)
+	const status = useValue(state.status)
+	const presence = useValue(state.presence)
+	const totalLength = useValue(state.totalLength)
+	const parse = useValue(state.parse)
+	const parseMetrics = useValue(state.parseMetrics)
+	const readProblem = useValue(state.readProblem)
+	const problem = useValue(state.problem)
+	const window = useValue(state.window)
+	const view = useValue(state.view)
+	const peers = useValue(state.peers)
 	const incomingProjection = view.status === `ready` ? view.projection : null
 	const editor = useMosaicTextEditor({
 		client: client.projection,

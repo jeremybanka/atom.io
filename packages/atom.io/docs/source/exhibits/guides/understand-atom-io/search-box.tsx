@@ -1,4 +1,4 @@
-import { useI, useO } from "@atom.io/react"
+import { useSetter, useValue } from "@atom.io/react"
 import { atom } from "atom.io"
 import type { JSX } from "react/jsx-runtime"
 
@@ -8,8 +8,8 @@ const searchBoxDraftAtom = atom<string>({
 })
 
 export default function SearchBox(): JSX.Element {
-	const draft = useO(searchBoxDraftAtom)
-	const setDraft = useI(searchBoxDraftAtom)
+	const draft = useValue(searchBoxDraftAtom)
+	const setDraft = useSetter(searchBoxDraftAtom)
 
 	return (
 		<input

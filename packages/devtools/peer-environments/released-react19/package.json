@@ -1,0 +1,25 @@
+{
+	"name": "devtools-released-react19",
+	"version": "0.0.0",
+	"private": true,
+	"description": "devtools \u00b7 React 19 \u00b7 @atom.io/react 0.2.1",
+	"type": "module",
+	"dependencies": {
+		"@atom.io/react": "0.2.1",
+		"@types/react": "19.3.3",
+		"@types/react-dom": "19.3.0",
+		"atom.io": "0.54.17",
+		"react": "19.3.1",
+		"react-dom": "19.3.1"
+	},
+	"devDependencies": {
+		"@types/node": "26.6.11",
+		"happy-dom": "21.0.4",
+		"typescript": "7.0.2"
+	},
+	"breakage": {
+		"candidates": [
+			"@atom.io/spa"
+		]
+	}
+}

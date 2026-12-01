@@ -1,4 +1,4 @@
-import { useAtomicRef, useI } from "@atom.io/react"
+import { useAtomicRef, useSetter } from "@atom.io/react"
 import { atomFamily, findState, getState, subscribe } from "atom.io"
 import type { ReactNode } from "react"
 import { useRef } from "react"
@@ -39,7 +39,7 @@ export default function MapView({
 	viewId?: string
 }): ReactNode {
 	const node = useAtomicRef(mapNodeAtoms, viewId, useRef)
-	const setZoom = useI(zoomAtoms, viewId)
+	const setZoom = useSetter(zoomAtoms, viewId)
 	return (
 		<>
 			<div ref={node} />

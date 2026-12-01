@@ -1,4 +1,4 @@
-import { useO } from "@atom.io/react"
+import { useValue } from "@atom.io/react"
 import { editRelations, findRelations } from "atom.io"
 
 import { playlistTracks } from "./declare-playlist-tracks.ts"
@@ -17,8 +17,8 @@ const tracksState = findRelations(playlistTracks, playlist).trackKeysOfPlaylist
 const playlistsState = findRelations(playlistTracks, track).playlistKeysOfTrack
 
 export default function PlaylistMembership(): React.JSX.Element {
-	const tracks = useO(tracksState)
-	const playlists = useO(playlistsState)
+	const tracks = useValue(tracksState)
+	const playlists = useValue(playlistsState)
 	const included = tracks.includes(track)
 	const trackNames = tracks.map((key) => key.replace(`track::`, ``))
 	const playlistNames = playlists.map((key) => key.replace(`playlist::`, ``))

@@ -1,4 +1,4 @@
-import { useI, useO } from "@atom.io/react"
+import { useSetter, useValue } from "@atom.io/react"
 import { atomFamily } from "atom.io"
 import type { ReactNode } from "react"
 
@@ -23,8 +23,8 @@ export const draftAtoms = atomFamily<Draft, string>({
 })
 
 export function DraftEditor({ draftId }: { draftId: string }): ReactNode {
-	const draft = useO(draftAtoms, draftId)
-	const setDraft = useI(draftAtoms, draftId)
+	const draft = useValue(draftAtoms, draftId)
+	const setDraft = useSetter(draftAtoms, draftId)
 	const edit = (text: string) => {
 		setDraft((current) => ({ ...current, text }))
 	}

@@ -1,4 +1,4 @@
-import { useI, useLoadable, useO } from "@atom.io/react"
+import { useLoadable, useSetter, useValue } from "@atom.io/react"
 import type { Loadable } from "atom.io"
 import {
 	atom,
@@ -151,7 +151,7 @@ for (const KEY of SKELETON_KEYS) setState(todoAtoms, KEY, TODO_FALLBACK)
 
 export function App(): React.JSX.Element {
 	const todoList = useLoadable(todoListAtom, [])
-	const todoKeys = useO(todoKeysAtom)
+	const todoKeys = useValue(todoKeysAtom)
 	const visibleKeys =
 		todoList.loading && todoKeys.length === 0 ? SKELETON_KEYS : todoKeys
 	const stats = useLoadable(todosStatsSelector, { total: 0, done: 0 })
@@ -254,8 +254,8 @@ const newTodoTextAtom = atom<string>({
 	default: ``,
 })
 function NewTodo(): React.JSX.Element {
-	const text = useO(newTodoTextAtom)
-	const setText = useI(newTodoTextAtom)
+	const text = useValue(newTodoTextAtom)
+	const setText = useSetter(newTodoTextAtom)
 	const change = (e: React.ChangeEvent<HTMLInputElement>): void => {
 		setText(e.target.value)
 	}

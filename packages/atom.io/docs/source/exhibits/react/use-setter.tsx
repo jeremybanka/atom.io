@@ -1,4 +1,4 @@
-import { useI, useO } from "@atom.io/react"
+import { useSetter, useValue } from "@atom.io/react"
 import { atom } from "atom.io"
 
 const toggleAtom = atom<boolean>({
@@ -7,8 +7,8 @@ const toggleAtom = atom<boolean>({
 })
 
 export default function ToggleInput(): React.JSX.Element {
-	const setToggle = useI(toggleAtom)
-	const toggle = useO(toggleAtom)
+	const setToggle = useSetter(toggleAtom)
+	const toggle = useValue(toggleAtom)
 	return (
 		<label>
 			<input

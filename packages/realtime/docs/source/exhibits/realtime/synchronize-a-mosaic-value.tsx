@@ -1,4 +1,4 @@
-import { useO } from "@atom.io/react"
+import { useValue } from "@atom.io/react"
 import { mosaicText } from "@atom.io/realtime"
 import { useMosaic } from "@atom.io/realtime/react"
 import { mutableAtom } from "atom.io"
@@ -11,7 +11,7 @@ const markdownAtom = mutableAtom<InstanceType<typeof Markdown>>({
 })
 
 export function Notes(): ReactElement {
-	const document = useO(markdownAtom)
+	const document = useValue(markdownAtom)
 	const collaboration = useMosaic(markdownAtom, {
 		actor: `user-42`,
 		session: `tab-7`,

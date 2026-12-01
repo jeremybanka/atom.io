@@ -10,7 +10,7 @@
 
 <h3 align="center"><a href="https://atom.io.fyi/docs/react">📖 Read the docs at atom.io.fyi</a></h3>
 
-Install this package alongside `atom.io` and React 18 or 19. Replace imports from `atom.io/react` with `@atom.io/react`; the exports and behavior are unchanged.
+Install this package alongside `atom.io` and React 18 or 19. Read state with `useValue`, write it with `useSetter`, and control its history with `useTimeline`.
 
 ## Install
 
@@ -22,19 +22,20 @@ pnpm add atom.io @atom.io/react react
 ## Usage
 
 ```tsx
-import { useO } from "@atom.io/react"
-import { atom, setState } from "atom.io"
+import { useSetter, useValue } from "@atom.io/react"
+import { atom } from "atom.io"
 import type { ReactNode } from "react"
 
 const countAtom = atom<number>({ key: `count`, default: 0 })
 
 export function Counter(): ReactNode {
-	const count = useO(countAtom)
+	const count = useValue(countAtom)
+	const setCount = useSetter(countAtom)
 	return (
 		<button
 			type="button"
 			onClick={() => {
-				setState(countAtom, (value) => value + 1)
+				setCount((value) => value + 1)
 			}}
 		>
 			Count: {count}
@@ -58,6 +59,6 @@ Sizes are exact minified and level-9 gzip JavaScript byte counts. Declarations, 
 
 | Import           | Minified JS | Gzip JS |
 | ---------------- | ----------: | ------: |
-| `@atom.io/react` |     3,968 B | 1,756 B |
+| `@atom.io/react` |     4,252 B | 1,855 B |
 
 Report maintained with [tonnage](https://github.com/jeremybanka/tonnage).

@@ -1,4 +1,4 @@
-import { StoreContext, useI, useO } from "@atom.io/react"
+import { StoreContext, useSetter, useValue } from "@atom.io/react"
 import * as RT from "@atom.io/realtime"
 import * as RTC from "@atom.io/realtime/client"
 import type * as AtomIO from "atom.io"
@@ -11,7 +11,7 @@ export function usePushStatus<J extends Json.Serializable>(
 	token: AtomIO.WritableToken<J>,
 ): RT.RealtimeLeaseStatus {
 	RTC.preparePushStore(React.useContext(StoreContext))
-	return useO(RT.realtimeLeaseAtoms, token.key)
+	return useValue(RT.realtimeLeaseAtoms, token.key)
 }
 
 export function usePush<J extends Json.Serializable>(
@@ -22,8 +22,8 @@ export function usePush<J extends Json.Serializable>(
 	useRealtimeService(`push:${token.key}`, (socket) =>
 		RTC.pushState(store, socket, token),
 	)
-	const mutex = useO(RT.mutexAtoms, token.key)
-	const setter = useI(token)
+	const mutex = useValue(RT.mutexAtoms, token.key)
+	const setter = useSetter(token)
 
 	return mutex ? setter : null
 }

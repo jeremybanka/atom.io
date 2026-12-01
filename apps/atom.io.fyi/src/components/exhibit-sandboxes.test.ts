@@ -33,12 +33,12 @@ await test(`discovers browser exhibits through their runtime imports`, () => {
 await test(`selects a renderer for each default function and its JSX dependencies`, () => {
 	const examples = {
 		"plain.tsx": `export default function Greeting() { return <p>Hello</p> }`,
-		"counter.tsx": `import { useO } from '@atom.io/react'; import { Count } from './count.tsx'; const Counter = () => <Count />; export { Counter as default };`,
+		"counter.tsx": `import { useValue } from '@atom.io/react'; import { Count } from './count.tsx'; const Counter = () => <Count />; export { Counter as default };`,
 		"count.tsx": `import { atom } from 'atom.io'; const count = atom({ key: 'count', default: 0 }); export const Count = () => <span>{count.key}</span>;`,
 		"spa-label.tsx": `export default () => <span>Label</span>;`,
 		"spa.tsx": `import { useGetter } from '@atom.io/spa'; import { atom } from 'atom.io'; import Label from './spa-label.tsx'; export default function Component() { return <Label /> }`,
 		"solid.tsx": `/** @jsxImportSource @solidjs/web */ export default () => <p />;`,
-		"solid-binding.tsx": `import { useO } from '@atom.io/solid'; export default () => <p />;`,
+		"solid-binding.tsx": `import { useGetter } from '@atom.io/solid'; export default () => <p />;`,
 		"preact.tsx": `/** @jsxImportSource preact */ import { atom } from 'atom.io'; export default () => <p />;`,
 		"mixed.tsx": `import 'react'; import 'solid-js'; export default () => <p />;`,
 		"object.ts": `export default { name: 'settings' };`,

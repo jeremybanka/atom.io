@@ -3,7 +3,6 @@ import type { Canonical } from "atom.io/foundations/canonical"
 import { getFromStore, subscribeToState } from "atom.io/internal"
 import {
 	useCallback,
-	useContext,
 	useEffect,
 	useId,
 	useRef,
@@ -12,23 +11,23 @@ import {
 } from "react"
 
 import { parseStateOverloads } from "./parse-state-overloads.ts"
-import { StoreContext } from "./store-context.tsx"
+import { useStore } from "./store-context.tsx"
 
-export function useO<T, E = never>(
+export function useValue<T, E = never>(
 	token: ReadableToken<T, any, E>,
 ): ViewOf<E | T>
 
-export function useO<T, K extends Canonical, E = never>(
+export function useValue<T, K extends Canonical, E = never>(
 	token: ReadableFamilyToken<T, K, E>,
 	key: NoInfer<K>,
 ): ViewOf<E | T>
 
-export function useO<T, K extends Canonical, E = never>(
+export function useValue<T, K extends Canonical, E = never>(
 	...params:
 		| [ReadableFamilyToken<T, K, E>, NoInfer<K>]
 		| [ReadableToken<T, any, E>]
 ): ViewOf<E | T> {
-	const store = useContext(StoreContext)
+	const store = useStore()
 	const token = parseStateOverloads(store, ...params)
 	const id = useId()
 
@@ -60,7 +59,7 @@ export function useO<T, K extends Canonical, E = never>(
 			const unsub = subscribeToState<T, E>(
 				store,
 				token,
-				`use-o:${id}`,
+				`use-value:${id}`,
 				({ newValue }) => {
 					source.value = newValue
 					dispatch((c) => c + 1)
@@ -73,7 +72,7 @@ export function useO<T, K extends Canonical, E = never>(
 
 	const sub = useCallback(
 		(dispatch: () => void) =>
-			subscribeToState<T, E>(store, token, `use-o:${id}`, dispatch),
+			subscribeToState<T, E>(store, token, `use-value:${id}`, dispatch),
 		[store, token.key],
 	)
 	const get = useCallback(() => getFromStore(store, token), [store, token.key])

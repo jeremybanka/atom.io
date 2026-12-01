@@ -1,4 +1,4 @@
-import { StoreContext, useO } from "@atom.io/react"
+import { StoreContext, useValue } from "@atom.io/react"
 import * as RTC from "@atom.io/realtime/client"
 import type * as AtomIO from "atom.io"
 import type { Json } from "atom.io/foundations/json"
@@ -13,5 +13,5 @@ export function usePullAtom<J extends Json.Serializable>(
 	useRealtimeService(`pull:${token.key}`, (socket) =>
 		RTC.pullAtom(store, socket, token),
 	)
-	return useO(token)
+	return useValue(token)
 }

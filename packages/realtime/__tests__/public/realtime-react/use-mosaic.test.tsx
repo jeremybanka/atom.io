@@ -1,4 +1,4 @@
-import { StoreProvider, useO } from "@atom.io/react"
+import { StoreProvider, useValue } from "@atom.io/react"
 import {
 	MOSAIC_EVENTS,
 	MOSAIC_PROTOCOL_VERSION,
@@ -65,8 +65,8 @@ const markdownLengthSelector = selector<number>({
 })
 
 function Workspace({ label }: { label: string }) {
-	const document = useO(markdownAtom)
-	const length = useO(markdownLengthSelector)
+	const document = useValue(markdownAtom)
+	const length = useValue(markdownLengthSelector)
 	const mosaic = useMosaic<InstanceType<typeof Markdown>, MosaicTextSelection>(
 		markdownAtom,
 		{ actor: `alice`, session: `alice:test-session` },
@@ -143,7 +143,7 @@ function snapshot(): MosaicSnapshotEnvelope<MosaicTextSnapshot> {
 }
 
 describe(`useMosaic`, () => {
-	test(`connects a Store-native atom and leaves graph observation to useO`, async () => {
+	test(`connects a Store-native atom and leaves graph observation to useValue`, async () => {
 		const socket = new TestSocket()
 		const silo = new Silo({
 			isProduction: false,

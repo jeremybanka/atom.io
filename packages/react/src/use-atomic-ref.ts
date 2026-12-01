@@ -10,9 +10,9 @@ import {
 	newest,
 	setIntoStore,
 } from "atom.io/internal"
-import { useContext, useEffect } from "react"
+import { useEffect } from "react"
 
-import { StoreContext } from "./store-context.tsx"
+import { useStore } from "./store-context.tsx"
 
 export function useAtomicRef<T, R extends { current: T | null }>(
 	token: RegularAtomToken<T | null>,
@@ -44,7 +44,7 @@ export function useAtomicRef<
 ): R {
 	let token: AtomToken<T | null>
 	let useRef: <TT>(initialValue: TT | null) => R
-	const store = useContext(StoreContext)
+	const store = useStore()
 	if (params.length === 3) {
 		const family = params[0]
 		const key = params[1]

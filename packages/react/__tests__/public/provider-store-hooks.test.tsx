@@ -1,4 +1,12 @@
-import { StoreProvider, useI, useO, useTL } from "@atom.io/react"
+import {
+	StoreProvider,
+	useDisposal,
+	useSetter,
+	useStore,
+	useTimeline,
+	useTransaction,
+	useValue,
+} from "@atom.io/react"
 import { act, fireEvent, render } from "@testing-library/react"
 import {
 	atom,
@@ -7,6 +15,7 @@ import {
 	selector,
 	selectorFamily,
 	Silo,
+	transaction,
 } from "atom.io"
 import { takeSnapshot } from "atom.io/testing"
 import { UList } from "atom.io/transceivers/u-list"
@@ -20,6 +29,55 @@ const createSilo = (name: string) =>
 	new Silo({ name, lifespan: `ephemeral`, isProduction: false })
 
 describe(`provider store changes`, () => {
+	it(`captures transaction and disposal callbacks for each selected store`, () => {
+		const countAtoms = atomFamily<number, string>({ key: `count`, default: 0 })
+		const addTransaction = transaction<(amount: number) => number>({
+			key: `add`,
+			do: ({ get, set }, amount) => {
+				set(countAtoms, `row`, (old) => old + amount)
+				return get(countAtoms, `row`)
+			},
+		})
+		const first = createSilo(`first`)
+		const second = createSilo(`second`)
+		for (const silo of [first, second])
+			silo.install([countAtoms, addTransaction])
+
+		function useCommands() {
+			return {
+				store: useStore(),
+				add: useTransaction(addTransaction),
+				dispose: useDisposal(),
+			}
+		}
+		let commands!: ReturnType<typeof useCommands>
+		function Controls() {
+			commands = useCommands()
+			return null
+		}
+		const view = (silo: Silo) => (
+			<StoreProvider store={silo.store}>
+				<Controls />
+			</StoreProvider>
+		)
+		const { rerender } = render(view(first))
+		const original = commands
+		expect(original.store).toBe(first.store)
+		rerender(view(first))
+		expect(commands.add).toBe(original.add)
+		expect(commands.dispose).toBe(original.dispose)
+		rerender(view(second))
+		expect(commands.store).toBe(second.store)
+		expect(original.add(2)).toBe(2)
+		expect(commands.add(3)).toBe(3)
+		const member = first.findState(countAtoms, `row`)
+		commands.dispose(countAtoms, `row`)
+		expect(second.store.atoms.has(member.key)).toBe(false)
+		expect(first.getState(member)).toBe(2)
+		original.dispose(member)
+		expect(first.store.atoms.has(member.key)).toBe(false)
+	})
+
 	it(`moves timeline controls to the next store when history metadata matches`, () => {
 		const createState = (name: string) => {
 			const silo = createSilo(name)
@@ -35,7 +93,7 @@ describe(`provider store changes`, () => {
 		const dos = createState(`dos`)
 
 		const Controls = () => {
-			const countTimeline = useTL(uno.countTimeline)
+			const countTimeline = useTimeline(uno.countTimeline)
 			return (
 				<button type="button" data-testid="undo" onClick={countTimeline.undo} />
 			)
@@ -63,8 +121,8 @@ describe(`provider store changes`, () => {
 		dos.setState(letterAtom, `B`)
 
 		const Letter = () => {
-			const letter = useO(letterAtom)
-			const setLetter = useI(letterAtom)
+			const letter = useValue(letterAtom)
+			const setLetter = useSetter(letterAtom)
 			return (
 				<>
 					<div data-testid="value">{letter}</div>
@@ -118,7 +176,9 @@ describe(`provider store changes`, () => {
 		dos.install([countAtom, doubledSelector])
 		dos.setState(countAtom, 2)
 
-		const Doubled = () => <div data-testid="value">{useO(doubledSelector)}</div>
+		const Doubled = () => (
+			<div data-testid="value">{useValue(doubledSelector)}</div>
+		)
 		const { getByTestId, rerender } = render(
 			<StoreProvider store={uno.store}>
 				<Doubled />
@@ -163,9 +223,9 @@ describe(`provider store changes`, () => {
 		dos.setState(countAtoms, `member`, 2)
 
 		const Count = () => {
-			const count = useO(countAtoms, `member`)
-			const doubled = useO(doubledSelectors, `member`)
-			const setCount = useI(countAtoms, `member`)
+			const count = useValue(countAtoms, `member`)
+			const doubled = useValue(doubledSelectors, `member`)
+			const setCount = useSetter(countAtoms, `member`)
 			return (
 				<>
 					<div data-testid="value">{`${count}:${doubled}`}</div>
@@ -212,7 +272,7 @@ describe(`provider store changes`, () => {
 		dos.setState(lettersAtom, (letters) => letters.add(`B`))
 
 		const Letters = () => (
-			<div data-testid="value">{Array.from(useO(lettersAtom)).join(``)}</div>
+			<div data-testid="value">{Array.from(useValue(lettersAtom)).join(``)}</div>
 		)
 		const UpdatePreviousStore = () => {
 			useLayoutEffect(() => {
@@ -263,7 +323,7 @@ describe(`provider store changes`, () => {
 		dos.setState(dosState.countAtom, 2)
 
 		const Count = ({ token }: { token: typeof unoState.heldSelector }) => (
-			<div data-testid="value">{useO(token).count}</div>
+			<div data-testid="value">{useValue(token).count}</div>
 		)
 		const { getByTestId, rerender } = render(
 			<StoreProvider store={uno.store}>

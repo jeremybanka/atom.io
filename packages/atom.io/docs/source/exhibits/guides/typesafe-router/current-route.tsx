@@ -1,4 +1,4 @@
-import { useO } from "@atom.io/react"
+import { useValue } from "@atom.io/react"
 import type * as React from "react"
 
 import { routeSelector } from "./route-selection.ts"
@@ -9,7 +9,7 @@ declare function DocDetail(props: { docId: string }): React.JSX.Element
 declare function DocsIndex(): React.JSX.Element
 
 function CurrentRoute(): React.JSX.Element {
-	const route = useO(routeSelector)
+	const route = useValue(routeSelector)
 
 	if (route === 404) {
 		return <NotFoundPage />

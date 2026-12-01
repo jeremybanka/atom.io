@@ -1,4 +1,4 @@
-import { useO } from "@atom.io/react"
+import { useValue } from "@atom.io/react"
 
 import css from "./CatalogItem.module.css"
 import type { OrderFulfillmentScenario } from "./devtools-order-fulfillment.ts"
@@ -14,8 +14,8 @@ export function CatalogItem({
 	inCart: boolean
 	warehouse: string
 }): React.JSX.Element {
-	const product = useO(scenario.families.products, sku)
-	const stock = useO(scenario.families.stock, [warehouse, sku])
+	const product = useValue(scenario.families.products, sku)
+	const stock = useValue(scenario.families.stock, [warehouse, sku])
 	return (
 		<catalog-item className={css.class} role="listitem">
 			<p>{product.tags.join(` / `)}</p>

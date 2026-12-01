@@ -180,6 +180,7 @@ describe(`versioned mutable streams`, () => {
 			store: f.server.store,
 		})(sourceAtoms, allowedAtom)
 		const statuses: RigidMutableStatus[] = []
+		let finishSignal: (() => void) | undefined
 		const stopClient = pullMutableAtomFamilyMember(
 			f.client.store,
 			f.pair.left,
@@ -187,7 +188,15 @@ describe(`versioned mutable streams`, () => {
 			`a`,
 			{
 				snapshotSchema,
-				signalSchema,
+				signalSchema: signalSchema.refine(
+					() =>
+						new Promise<true>((resolve) => {
+							finishSignal = () => {
+								resolve(true)
+							}
+						}),
+				),
+				maxPendingMessages: 1,
 				clock: f.clock,
 				onStatus: (status) => {
 					statuses.push(status)
@@ -197,15 +206,10 @@ describe(`versioned mutable streams`, () => {
 		await tick()
 		const sourceAtom = findInStore(f.server.store, sourceAtoms, `a`)
 		const targetAtom = findInStore(f.client.store, targetAtoms, `a`)
-		const delay = f.network.use({
-			effect: { type: `delay`, by: 5 },
-			filter: { event: `next:${sourceAtom.key}` },
-		})
 		f.server.setState(sourceAtom, (previous) => previous.add(1))
-		f.server.setState(allowedAtom, [])
 		await tick()
-		delay()
-		f.clock.advance(5)
+		expect(finishSignal).toBeDefined()
+		f.server.setState(allowedAtom, [])
 		await tick()
 		expect(
 			getFromStore(
@@ -223,6 +227,10 @@ describe(`versioned mutable streams`, () => {
 			),
 		).toEqual([1])
 		expect(statuses.at(-1)?.status).toBe(`live`)
+		const statusAfterGrant = statuses.at(-1)
+		finishSignal!()
+		await tick()
+		expect(statuses.at(-1)).toBe(statusAfterGrant)
 		stopClient()
 		f.clock.advance(50)
 		stopServer()

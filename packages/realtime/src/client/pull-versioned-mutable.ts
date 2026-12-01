@@ -99,14 +99,12 @@ export function pullVersionedMutable<T extends Transceiver<any, any, any>>(
 			registrations.set(token.key, shared)
 			const jsonToken = getJsonTokenFromStore(store, token)
 			const updateToken = getUpdateToken(token)
-			let subscription = ``
+			let queue = { subscription: ``, pending: 0, tail: Promise.resolve() }
 			let epoch: string | null = null
 			let revision = -1
 			let disposed = false
-			let pending = 0
 			let failed = false
 			let revoked = false
-			let tail = Promise.resolve()
 			const report = (
 				status: `hydrating` | `live` | `revoked` | `failed`,
 			): void => {
@@ -117,12 +115,22 @@ export function pullVersionedMutable<T extends Transceiver<any, any, any>>(
 				}
 				for (const observer of shared.listeners) observer(shared.status)
 			}
-			const hydrate = (): void => {
-				subscription = crypto.randomUUID()
+			const resetSubscription = (): void => {
+				queue = {
+					subscription: crypto.randomUUID(),
+					pending: 0,
+					tail: Promise.resolve(),
+				}
 				epoch = null
 				revision = -1
 				report(`hydrating`)
-				request({ protocol: `rigid-mutable-v1`, subscription })
+			}
+			const hydrate = (): void => {
+				resetSubscription()
+				request({
+					protocol: `rigid-mutable-v1`,
+					subscription: queue.subscription,
+				})
 			}
 			const fail = (): void => {
 				failed = true
@@ -132,6 +140,8 @@ export function pullVersionedMutable<T extends Transceiver<any, any, any>>(
 				report(`failed`)
 			}
 			const receive = (kind: `init` | `next`, input: unknown): void => {
+				if (disposed || failed) return
+				const current = queue
 				const encoded = encodeRealtimePayload(input, maxBytes)
 				if (encoded === null) {
 					fail()
@@ -139,10 +149,8 @@ export function pullVersionedMutable<T extends Transceiver<any, any, any>>(
 				}
 				const value: unknown = JSON.parse(encoded)
 				if (
-					disposed ||
-					failed ||
 					!isRigidRecord(value) ||
-					value[`subscription`] !== subscription
+					value[`subscription`] !== current.subscription
 				)
 					return
 				if (
@@ -153,16 +161,14 @@ export function pullVersionedMutable<T extends Transceiver<any, any, any>>(
 					fail()
 					return
 				}
-				if (pending >= maxPending) {
+				if (current.pending >= maxPending) {
 					fail()
 					return
 				}
-				const expectedSubscription = subscription
-				pending++
-				tail = tail
+				current.pending++
+				current.tail = current.tail
 					.then(async () => {
-						if (disposed || failed || subscription !== expectedSubscription)
-							return
+						if (disposed || failed || queue !== current) return
 						if (
 							kind === `next` &&
 							(epoch === null ||
@@ -187,8 +193,7 @@ export function pullVersionedMutable<T extends Transceiver<any, any, any>>(
 						const schema =
 							kind === `init` ? options.snapshotSchema : options.signalSchema
 						const parsed = await schema[`~standard`].validate(value[`value`])
-						if (disposed || failed || subscription !== expectedSubscription)
-							return
+						if (disposed || failed || queue !== current) return
 						if (parsed.issues) {
 							fail()
 							return
@@ -196,16 +201,17 @@ export function pullVersionedMutable<T extends Transceiver<any, any, any>>(
 						if (kind === `init`)
 							setIntoStore(store, jsonToken, parsed.value as AsJSON<T>)
 						else setIntoStore(store, updateToken, parsed.value as SignalFrom<T>)
+						if (disposed || failed || queue !== current) return
 						epoch = value[`epoch`] as string
 						revision = value[`revision`] as number
 						revoked = false
 						report(`live`)
 					})
 					.catch(() => {
-						if (!disposed && subscription === expectedSubscription) fail()
+						if (!disposed && !failed && queue === current) fail()
 					})
 					.finally(() => {
-						pending--
+						current.pending--
 					})
 			}
 			const stopInit = employSocket(socket, `init:${token.key}`, (value) => {
@@ -227,12 +233,11 @@ export function pullVersionedMutable<T extends Transceiver<any, any, any>>(
 						report(`revoked`)
 					})
 				: () => {}
-			const stopDisconnect = employSocket(socket, `disconnect`, () => {
-				subscription = crypto.randomUUID()
-				epoch = null
-				revision = -1
-				report(`hydrating`)
-			})
+			const stopDisconnect = employSocket(
+				socket,
+				`disconnect`,
+				resetSubscription,
+			)
 			hydrate()
 			return () => {
 				registrations.delete(token.key)

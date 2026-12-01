@@ -72,6 +72,7 @@ export function createRigidStateServer<
 		identity: Identity
 		subscription: string | null
 		active: boolean
+		revoked: boolean
 		delivery: number
 		generation: number
 		sequence: number
@@ -184,15 +185,19 @@ export function createRigidStateServer<
 		}
 	}
 	const revoke = (connection: Connection): void => {
+		if (connection.revoked) return
+		connection.revoked = true
 		send(connection, { kind: `revoked` })
-		connection.subscription = null
 		release(connection)
 	}
 	const revalidate = (): void => {
 		for (const connection of connections) {
 			if (!connection.subscription) continue
 			if (!permitted(connection, `read`)) revoke(connection)
-			else if (!permitted(connection, `write`)) {
+			else if (connection.revoked) {
+				connection.revoked = false
+				state(connection)
+			} else if (!permitted(connection, `write`)) {
 				release(connection)
 				state(connection)
 			}
@@ -207,7 +212,7 @@ export function createRigidStateServer<
 			for (const connection of connections) {
 				if (!connection.subscription) continue
 				if (!permitted(connection, `read`)) revoke(connection)
-				else state(connection)
+				else if (!connection.revoked) state(connection)
 			}
 		},
 	)
@@ -220,6 +225,7 @@ export function createRigidStateServer<
 				identity,
 				subscription: null,
 				active: true,
+				revoked: false,
 				delivery: 0,
 				generation: 0,
 				sequence: 0,
@@ -255,19 +261,11 @@ export function createRigidStateServer<
 						input[`subscription`].length > 256
 					)
 						return
-					try {
-						if (
-							new TextEncoder().encode(JSON.stringify(input)).byteLength >
-							maxBytes
-						)
-							return
-					} catch {
-						return
-					}
 					if (input[`kind`] === `subscribe`) {
 						if (connection.subscription !== input[`subscription`])
 							release(connection)
 						connection.subscription = input[`subscription`]
+						connection.revoked = false
 						if (!permitted(connection, `read`)) revoke(connection)
 						else state(connection)
 						return
@@ -277,15 +275,16 @@ export function createRigidStateServer<
 						!connection.subscription
 					)
 						return
-					if (!permitted(connection, `read`)) {
-						revoke(connection)
-						return
-					}
 					if (input[`kind`] === `unsubscribe`) {
 						connection.subscription = null
 						release(connection)
 						return
 					}
+					if (!permitted(connection, `read`)) {
+						revoke(connection)
+						return
+					}
+					if (connection.revoked) return
 					if (input[`kind`] === `release`) {
 						release(connection)
 						state(connection)
@@ -419,6 +418,12 @@ export function createRigidStateServer<
 								return
 							}
 							setIntoStore(options.store, options.token, parsed.value)
+							if (
+								connection.subscription !== subscription ||
+								connection.revoked ||
+								!permitted(connection, `read`)
+							)
+								return
 							send(connection, {
 								kind: `result`,
 								requestId,

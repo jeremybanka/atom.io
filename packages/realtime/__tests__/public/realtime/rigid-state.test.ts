@@ -358,6 +358,41 @@ describe(`Rigid delayed and invalid traffic`, () => {
 })
 
 describe(`Rigid service ownership`, () => {
+	test(`an initially denied subscription recovers on grant without reconnecting`, async () => {
+		const f = fixture()
+		f.denied.add(`a`)
+		const a = f.addClient(`a`)
+		await tick()
+		f.clock.advance(10_000)
+		a.client.release()
+		expect(a.client.state.status).toBe(`revoked`)
+		setIntoStore(f.authority.store, f.token, 4)
+		expect(getFromStore(a.silo.store, a.value)).toBe(-1)
+		f.denied.delete(`a`)
+		f.server.revalidate()
+		await tick()
+		expect(a.client.state).toMatchObject({
+			status: `readonly`,
+			snapshot: { value: 4 },
+			problem: null,
+		})
+		f.dispose()
+	})
+
+	test(`a subscriber can release its lease when notified of a pending write`, async () => {
+		const f = fixture()
+		const a = f.addClient(`a`)
+		await tick()
+		const stop = a.client.subscribe((state) => {
+			if (state.pending && state.lease) a.client.release()
+		})
+		const result = await a.client.write(1)
+		expect(result.status).toBe(`rejected`)
+		expect(getFromStore(f.authority.store, f.token)).toBe(0)
+		stop()
+		f.dispose()
+	})
+
 	test(`write revocation downgrades a waiting reader immediately`, async () => {
 		const f = fixture()
 		f.addClient(`a`)

@@ -663,19 +663,21 @@ it(`releases the DOM dependency after its last conditional consumer unmounts`, (
 		lifespan: `ephemeral`,
 		isProduction: true,
 	})
-	const visible = silo.atom<boolean>({ key: `visible`, default: true })
-	const Shared = registerComponent(`conditional-shared`, `Shared`, () =>
+	const copiesAtom = silo.atom<number>({ key: `copies`, default: 2 })
+	const Label = registerComponent(`conditional-shared`, `Label`, () =>
 		jsx(`span`, {}),
 	)
+	const Shared = registerComponent(`conditional-shared`, `Shared`, () => Label())
 	const host = document.createElement(`main`)
 	const root = render(
 		() => {
-			const shown = useGetter(visible)
+			const copies = useGetter(copiesAtom)
 			onMount(() => scene.mount(() => <Shared />, parent))
 			return (
 				<>
 					<input />
-					{shown() && <Shared />}
+					{copies() > 0 && <Shared />}
+					{copies() > 1 && <Shared />}
 				</>
 			)
 		},
@@ -683,8 +685,14 @@ it(`releases the DOM dependency after its last conditional consumer unmounts`, (
 		{ store: silo.store },
 	)
 	try {
-		expect(host.querySelector(`span`)).toBeTruthy()
-		silo.setState(visible, false)
+		expect(host.querySelectorAll(`span`)).toHaveLength(2)
+		silo.setState(copiesAtom, 1)
+		root.flush()
+		const last = host.querySelector(`span`)
+		refresh(`conditional-shared`)
+		expect(host.querySelectorAll(`span`)).toHaveLength(1)
+		expect(host.querySelector(`span`)).not.toBe(last)
+		silo.setState(copiesAtom, 0)
 		root.flush()
 		expect(host.querySelector(`span`)).toBeNull()
 		const input = host.querySelector(`input`)!

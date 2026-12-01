@@ -127,6 +127,12 @@ const renderer = createSceneRenderer<Konva.Node>({
 	},
 	update: updateNode,
 	children(parent, children) {
+		// The Transformer owns its native anchors and back shape.
+		if (parent instanceof Konva.Transformer) {
+			if (children.length)
+				throw new Error(`spa/konva: attach Transformer targets with nodes()`)
+			return
+		}
 		if (children.length && !(parent instanceof Konva.Container))
 			throw new Error(`spa/konva: shapes cannot contain children`)
 		if (parent instanceof Konva.Container) {
@@ -137,7 +143,24 @@ const renderer = createSceneRenderer<Konva.Node>({
 			)
 				return
 			const wanted = new Set(children)
-			for (const child of [...current]) if (!wanted.has(child)) child.remove()
+			for (const child of [...current]) {
+				if (wanted.has(child)) continue
+				// Konva normally releases the anchor cursor in destroy(), while attached.
+				const content = child.getStage()?.content
+				if (content?.style.cursor && child instanceof Konva.Container) {
+					const transformers =
+						child instanceof Konva.Transformer
+							? [child]
+							: child.find<Konva.Transformer>(`Transformer`)
+					if (
+						transformers.some(
+							(item) => item._cursorChange || item.isTransforming(),
+						)
+					)
+						content.style.cursor = ``
+				}
+				child.remove()
+			}
 			children.forEach((child, index) => {
 				if (child.getParent() !== parent) parent.add(child as any)
 				// Layer zIndex also updates the Stage's canvas order.

@@ -1,7 +1,7 @@
 import { render } from "@atom.io/spa"
 import { Stage } from "@atom.io/spa/konva"
 import { Canvas } from "@atom.io/spa/three"
-import type Konva from "konva"
+import Konva from "konva"
 import {
 	Group,
 	Mesh,
@@ -12,6 +12,7 @@ import {
 // eslint-disable-next-line import/extensions -- Three addon exports require the .js suffix.
 import { OrbitControls } from "three/addons/controls/OrbitControls.js"
 
+import { konvaProbe } from "./konva-probes.ts"
 import { KonvaScene } from "./KonvaScene.tsx"
 import { lifecycle, nativeClicksAtom } from "./native-state.ts"
 import { firstStore } from "./state.ts"
@@ -105,14 +106,42 @@ function id(object: object | null | undefined) {
 	return identities.get(object)!
 }
 const nativeHmr = {
+	setViewport() {
+		stage!.position({ x: 5, y: 7 })
+		stage!.scale({ x: 0.9, y: 0.85 })
+	},
+	checkRetiredHandler() {
+		konvaProbe.retired?.rect.fire(`pointerdown`)
+	},
+	transformHandle() {
+		return stage!.findOne(`.bottom-right`)!.getAbsolutePosition()
+	},
 	stats() {
 		const input = document.querySelector(`input`)
 		const canvas = document.querySelector(`canvas`)
 		const layer = stage?.getLayers()[0]
 		const mesh = scene?.children.find((node) => node instanceof Mesh)
-		const child = mesh ?? layer?.getChildren()[0]
+		const rect = layer?.getChildren()[0] as Konva.Rect | undefined
+		const transformer = stage?.findOne<Konva.Transformer>(`Transformer`)
+		const child = mesh ?? rect
 		return {
 			...lifecycle,
+			konva: {
+				position: stage?.position(),
+				scale: stage?.scale(),
+				fill: rect?.fill(),
+				cached: rect?.isCached(),
+				cacheBuilds: konvaProbe.cacheBuilds,
+				transformer: id(transformer),
+				attached: Boolean(rect && transformer?.nodes()[0] === rect),
+				dragging: Konva.isDragging(),
+				transforming: Konva.Transformer.isTransforming(),
+				retiredAttached: Boolean(
+					konvaProbe.retired?.rect.getStage() ??
+					konvaProbe.retired?.transformer.nodes().length,
+				),
+				retiredCached: Boolean(konvaProbe.retired?.rect.isCached()),
+			},
 			three: {
 				...threeCounts,
 				camera: id(controls?.object),

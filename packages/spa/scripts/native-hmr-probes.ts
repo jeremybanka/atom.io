@@ -67,6 +67,7 @@ export async function probeNativeHmr(
 			const source = original
 				.replace(`fill="red"`, version % 2 ? `fill="red"` : `fill="blue"`)
 				.replace(`color="red"`, version % 2 ? `color="red"` : `color="blue"`)
+				.replace(`width={64}`, version === 4 ? `width={54}` : `width={64}`)
 				.replace(`child-v1`, `child-v${version}`)
 				.replace(`value + 1`, `value + ${version}`)
 			if (version === 3) {
@@ -141,6 +142,10 @@ export async function probeNativeHmr(
 			await page.evaluate(() => {
 				window.nativeHmr.checkRetiredHandler()
 			})
+			if (version === 4) {
+				await surface.hover({ position: { x: 2, y: 2 } })
+				assert.equal(await surface.evaluate((node) => node.style.cursor), ``)
+			}
 			if (version === 2) {
 				assert.equal(current.konva.dragging, false)
 				await page.mouse.up()
@@ -164,15 +169,21 @@ export async function probeNativeHmr(
 		const clicked = await stats()
 		assert.equal(clicked.events, version)
 		assert.equal(clicked.storeValue, storeValue)
-		if (kind === `konva` && version === 2) {
+		if (kind === `konva` && (version === 2 || version === 3)) {
 			const { x, y } = await page.evaluate(() =>
 				window.nativeHmr.transformHandle(),
 			)
 			const bounds = (await surface.boundingBox())!
 			await page.mouse.move(bounds.x + x, bounds.y + y)
-			await page.mouse.down()
-			await page.mouse.move(bounds.x + x + 4, bounds.y + y + 5)
-			assert.equal((await stats()).konva.transforming, true)
+			assert.equal(
+				await surface.evaluate((node) => node.style.cursor),
+				`nwse-resize`,
+			)
+			if (version === 2) {
+				await page.mouse.down()
+				await page.mouse.move(bounds.x + x + 4, bounds.y + y + 5)
+				assert.equal((await stats()).konva.transforming, true)
+			}
 		}
 	}
 	await page.evaluate(() => {

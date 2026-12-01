@@ -488,7 +488,7 @@ importers:
         version: 0.10.2(supports-color@10.2.2)(zod@4.6.7)
       drizzle-orm:
         specifier: 1.0.0-rc.6
-        version: 1.0.0-rc.6(arktype@2.2.10)(bun-types@1.4.5)(postgres@4.1.1)(zod@4.6.7)
+        version: 1.0.0-rc.6(arktype@2.2.10)(bun-types@1.4.5)(postgres@4.2.0)(zod@4.6.7)
       eslint:
         specifier: 10.16.0
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
@@ -502,8 +502,8 @@ importers:
         specifier: 1.65.1
         version: 1.65.1
       postgres:
-        specifier: 4.1.1
-        version: 4.1.1
+        specifier: 4.2.0
+        version: 4.2.0
       preact:
         specifier: 11.2.0
         version: 11.2.0
@@ -7556,8 +7556,8 @@ packages:
     resolution: {integrity: sha512-RVHEU9/Pp1Fnjr/MpAJsZoADukCKhfIi15OunEYiGktIkYLkPVvC1sioWolGDS7XByMTx9m/IGbro0Js13zhnQ==}
     engines: {node: ^10 || ^12 || >=14}
 
-  postgres@4.1.1:
-    resolution: {integrity: sha512-1kJDojqNZC+iTHHXh6eif0J98LUtyLAePe/qkW1GK35eh2JixlsAiIKq3FGI+xqI+SUGTNodzf7TScVeIIyUug==}
+  postgres@4.2.0:
+    resolution: {integrity: sha512-9/HKJPaDuY7bhg97y8aYcTaF9hNAXGu85Fo/TNGnPkVoTGZWLsJNcLmhjv291K4mxC4glRdsfsbV42986JbntQ==}
     engines: {node: '>=18'}
 
   preact@11.2.0:
@@ -13050,11 +13050,11 @@ snapshots:
       '@dprint/win32-arm64': 0.65.0
       '@dprint/win32-x64': 0.65.0
 
-  drizzle-orm@1.0.0-rc.6(arktype@2.2.10)(bun-types@1.4.5)(postgres@4.1.1)(zod@4.6.7):
+  drizzle-orm@1.0.0-rc.6(arktype@2.2.10)(bun-types@1.4.5)(postgres@4.2.0)(zod@4.6.7):
     optionalDependencies:
       arktype: 2.2.10
       bun-types: 1.4.5
-      postgres: 4.1.1
+      postgres: 4.2.0
       zod: 4.6.7
 
   dset@3.1.4: {}
@@ -15111,7 +15111,7 @@ snapshots:
       picocolors: 1.1.1
       source-map-js: 1.2.2
 
-  postgres@4.1.1: {}
+  postgres@4.2.0: {}
 
   preact@11.2.0: {}
 

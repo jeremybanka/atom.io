@@ -11,11 +11,11 @@ import type {
 	UserKey,
 } from "@atom.io/realtime"
 import {
-	createRealtimeServiceSocket,
 	createRealtimeSessionRegistry,
 	myRealtimeSessionAtom,
 	myUserKeyAtom,
 	negotiateRealtimeProtocol,
+	prepareRealtimeServiceSocket,
 } from "@atom.io/realtime"
 import type { Loadable } from "atom.io"
 import { Realm } from "atom.io/experiments/realms"
@@ -80,6 +80,9 @@ export function realtime(
 		readonly policy?: RealtimeServicePolicy
 	} = {},
 ): () => Promise<void> {
+	const serviceSocket = options.policy
+		? prepareRealtimeServiceSocket(options.policy)
+		: undefined
 	const socketRealm = new Realm<SocketSystemHierarchy>(store)
 	const sessions = options.sessions ?? createRealtimeSessionRegistry()
 	const protocol = options.protocol && structuredClone(options.protocol)
@@ -299,9 +302,7 @@ export function realtime(
 
 				const serverConfig: UserServerConfig = {
 					store,
-					socket: options.policy
-						? createRealtimeServiceSocket(socket, session, options.policy)
-						: socket,
+					socket: serviceSocket?.(socket, session) ?? socket,
 					session,
 					...(authenticated.protocol && { protocol: authenticated.protocol }),
 					consumer: userKey,

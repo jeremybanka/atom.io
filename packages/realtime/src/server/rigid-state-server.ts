@@ -1,5 +1,6 @@
 import type {
 	Clock,
+	RealtimeObserver,
 	RigidLease,
 	RigidProblem,
 	RigidSnapshot,
@@ -12,6 +13,7 @@ import {
 	encodeRealtimePayload,
 	isRigidRecord,
 	isRigidRevision,
+	observeRealtime,
 	REALTIME_HYDRATION_CHUNKS,
 	rigidEvents,
 	systemClock,
@@ -38,6 +40,7 @@ export type RigidStateServerOptions<
 	readonly modelVersion?: number
 	readonly chunkBytes?: number
 	readonly clock?: Clock
+	readonly observe?: RealtimeObserver
 	readonly leaseDurationMs?: number
 	readonly maxMessageBytes?: number
 	readonly maxPendingWrites?: number
@@ -102,6 +105,8 @@ export function createRigidStateServer<
 	const connections = new Set<Connection>()
 	const waiting: Connection[] = []
 	let owner: Connection | null = null
+	let leaseStartedAt = 0
+	let leaseSubscription: string | null = null
 	let expiry: number | null = null
 	let generation = 0
 	let revision = 0
@@ -265,7 +270,16 @@ export function createRigidStateServer<
 		snapshot: projection,
 	})
 	const state = (connection: Connection): void => {
-		send(connection, stateMessage(connection, snapshot()))
+		const start = clock.now()
+		const subscription = connection.subscription
+		const sent = send(connection, stateMessage(connection, snapshot()))
+		if (sent)
+			observeRealtime(
+				options.observe,
+				`snapshot`,
+				subscription,
+				clock.now() - start,
+			)
 	}
 	const removeWaiting = (connection: Connection): void => {
 		const index = waiting.indexOf(connection)
@@ -286,6 +300,8 @@ export function createRigidStateServer<
 	}
 	const grant = (connection: Connection): void => {
 		owner = connection
+		leaseStartedAt = clock.now()
+		leaseSubscription = connection.subscription
 		connection.generation = ++generation
 		connection.sequence = 0
 		connection.lease = {
@@ -299,8 +315,11 @@ export function createRigidStateServer<
 	const release = (connection: Connection): void => {
 		removeWaiting(connection)
 		if (owner !== connection) return
+		const subscription = leaseSubscription
+		const durationMs = clock.now() - leaseStartedAt
 		owner = null
 		connection.lease = null
+		leaseSubscription = null
 		if (expiry !== null) clock.cancel(expiry)
 		expiry = null
 		if (permitted(connection, `read`)) state(connection)
@@ -311,6 +330,7 @@ export function createRigidStateServer<
 			else if (!permitted(next, `write`)) state(next)
 			else grant(next)
 		}
+		observeRealtime(options.observe, `lease`, subscription, durationMs)
 	}
 	const revoke = (connection: Connection): void => {
 		if (connection.revoked) return

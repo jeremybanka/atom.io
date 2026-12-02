@@ -1,8 +1,10 @@
-import type { RealtimeWebSocket } from "@atom.io/realtime"
+import type { RealtimeObservation, RealtimeWebSocket } from "@atom.io/realtime"
 import {
 	createRealtimeRouteClient,
+	createRealtimeServiceSocket,
 	createRealtimeSessionRegistry,
 	createWebSocketTransport,
+	MOSAIC_DOMAIN_RESIDENCY_EVENTS,
 } from "@atom.io/realtime"
 import {
 	createMosaicDomainResidencySocketTransport,
@@ -972,6 +974,86 @@ test(`negotiation precedes accept and a replaced session tears down once`, async
 	expect(registry.online(`alice`)).toBe(false)
 })
 
+test(`ephemeral bursts leave persistent capacity available`, () => {
+	const wire = new Wire()
+	wire.accept()
+	const socket = createWebSocketTransport(wire, { sessionId: `one` })
+	const registry = createRealtimeSessionRegistry()
+	const session = registry.open({ actor: `a`, session: `s`, connection: `c` })
+	let now = 0
+	const rejected: string[] = []
+	const trace: string[] = []
+	const events: string[] = []
+	const service = createRealtimeServiceSocket(socket, session, {
+		clock: { now: () => now },
+		budgets: {
+			persistent: { burst: 1, perSecond: 1 },
+			ephemeral: { burst: 2, perSecond: 4 },
+		},
+		events: {
+			cursor: { traffic: `ephemeral` },
+			command: { traffic: `persistent`, maxPayloadBytes: 100 },
+		},
+		onReject: (_session, reason) => {
+			rejected.push(reason)
+		},
+		observe: (sample) => {
+			trace.push([sample.stage, sample.traceId].join(`:`))
+			throw new Error(`collector failed`)
+		},
+	})
+	service.onAny((event) => {
+		events.push(event)
+	})
+	service.emit(`raw-value`, {
+		id: `application-data`,
+		requestId: `application-key`,
+	})
+	const receive = (event: string, value: unknown) => {
+		wire.receive(JSON.stringify({ v: 1, event, args: [value] }))
+	}
+	receive(`cursor`, {})
+	receive(`cursor`, {})
+	receive(`cursor`, {})
+	receive(`command`, { requestId: `r1` })
+	receive(`command`, {})
+	now = 250
+	receive(`cursor`, {})
+	receive(`command`, {})
+	now = 1000
+	receive(`command`, `x`.repeat(120))
+	expect(events).toEqual([`cursor`, `cursor`, `command`, `cursor`])
+	expect(rejected).toEqual([
+		`rate-limited`,
+		`rate-limited`,
+		`rate-limited`,
+		`invalid-payload`,
+	])
+	expect(trace).toEqual([
+		`send:`,
+		`receive:`,
+		`receive:`,
+		`rejection:`,
+		`receive:`,
+		`rejection:`,
+		`receive:`,
+		`rejection:`,
+		`rejection:`,
+	])
+	expect(() =>
+		createRealtimeServiceSocket(socket, session, {
+			budgets: { persistent: { burst: 0, perSecond: 1 } },
+		}),
+	).toThrow(/budget/)
+	expect(() =>
+		createRealtimeServiceSocket(socket, session, {
+			events: { x: { traffic: `persistent`, maxPayloadBytes: 0 } },
+		}),
+	).toThrow(/limits/)
+	registry.dispose()
+	socket.dispose()
+})
+
 test(`a close failure while retiring a Worker session still releases its services`, async () => {
 	const registry = createRealtimeSessionRegistry()
 	const webSocket = new Wire()
@@ -1036,6 +1118,118 @@ test.each([`open`, `accept`])(
 		expect(registry.online(`alice`)).toBe(false)
 	},
 )
+
+test(`an invalid clock rejects traffic without corrupting either budget or observations`, async () => {
+	const wire = new Wire()
+	wire.accept()
+	const socket = createWebSocketTransport(wire, { sessionId: `one` })
+	const samples: RealtimeObservation[] = []
+	const registry = createRealtimeSessionRegistry({
+		reconnectMs: 1_000,
+		observe: (sample) => {
+			samples.push(sample)
+		},
+	})
+	const session = registry.open({ actor: `a`, session: `s`, connection: `c` })
+	let now = Number.NaN
+	const service = createRealtimeServiceSocket(socket, session, {
+		clock: { now: () => now },
+		budgets: { persistent: { burst: 1, perSecond: 0.5 } },
+		async observe(sample) {
+			samples.push(sample)
+			await Promise.resolve()
+			throw new Error(`async collector failed`)
+		},
+	})
+	const receive = () => {
+		wire.receive(JSON.stringify({ v: 1, event: `test`, args: [] }))
+	}
+	wire.receive(
+		JSON.stringify({
+			v: 1,
+			event: MOSAIC_DOMAIN_RESIDENCY_EVENTS.propose,
+			args: [
+				{ requestId: `discarded-request`, proposal: { id: `discarded-batch` } },
+			],
+		}),
+	)
+	now = 0
+	receive()
+	now = Number.POSITIVE_INFINITY
+	receive()
+	now = 1_999
+	receive()
+	now = 2_000
+	receive()
+	session.disconnect()
+	registry.open({ actor: `a`, session: `s`, connection: `c2` })
+	await Promise.resolve()
+	expect(
+		samples.map(({ stage, reason, durationMs, traceId }) => [
+			stage,
+			reason,
+			durationMs,
+			traceId,
+		]),
+	).toEqual([
+		[`rejection`, `rate-limited`, 0, null],
+		[`receive`, undefined, 0, null],
+		[`rejection`, `rate-limited`, 0, null],
+		[`rejection`, `rate-limited`, 0, null],
+		[`receive`, undefined, 0, null],
+		[`reconnect`, undefined, 0, `s`],
+	])
+	registry.dispose()
+	socket.dispose()
+})
+
+test(`distinguishes transport backpressure from a sent residency broadcast`, () => {
+	const wire = new Wire()
+	wire.accept()
+	const socket = createWebSocketTransport(wire, {
+		sessionId: `socket`,
+		maxBufferedBytes: 512,
+	})
+	const registry = createRealtimeSessionRegistry()
+	const session = registry.open({ actor: `a`, session: `s`, connection: `c` })
+	const observe = vi.fn()
+	const outgoing = vi.fn()
+	const service = createRealtimeServiceSocket(socket, session, {
+		clock: { now: () => 0 },
+		observe,
+	})
+	service.onAnyOutgoing(outgoing)
+	const event = MOSAIC_DOMAIN_RESIDENCY_EVENTS.accepted
+	const broadcast = {
+		subscriptionId: `selection`,
+		accepted: { metadata: { batchId: `durable-batch` } },
+	}
+
+	wire.bufferedAmount = 512
+	expect(() => {
+		service.emit(event, broadcast)
+	}).toThrow(/backpressure/)
+	expect(wire.sent).toHaveLength(0)
+	expect(outgoing).not.toHaveBeenCalled()
+	expect(observe).toHaveBeenCalledExactlyOnceWith({
+		stage: `rejection`,
+		traceId: null,
+		durationMs: 0,
+		reason: `transport-failed`,
+	})
+
+	wire.bufferedAmount = 0
+	service.emit(event, broadcast)
+	expect(outgoing).toHaveBeenCalledExactlyOnceWith(event, broadcast)
+	expect(wire.sent).toHaveLength(1)
+	expect(observe).toHaveBeenLastCalledWith({
+		stage: `send`,
+		traceId: `durable-batch`,
+		durationMs: 0,
+	})
+	registry.dispose()
+	socket.dispose()
+})
 
 test(`acknowledges and disposes a residency subscription over native WebSockets`, async () => {
 	const clientWire = new Wire()

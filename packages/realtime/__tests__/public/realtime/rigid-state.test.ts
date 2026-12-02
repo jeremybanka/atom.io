@@ -1,6 +1,7 @@
 import {
 	type EventListener,
 	REALTIME_HYDRATION_CHUNKS,
+	type RealtimeObservation,
 	type Socket,
 	type StandardSchemaV1,
 } from "@atom.io/realtime"
@@ -128,6 +129,108 @@ describe(`versioned Rigid state`, () => {
 			status: `rejected`,
 			problem: { code: `lease-lost` },
 		})
+		f.dispose()
+	})
+
+	test(`unsubscribe observes lease completion without a snapshot`, async () => {
+		const samples: RealtimeObservation[] = []
+		const f = fixture(z.number(), {
+			observe: (sample) => {
+				samples.push(sample)
+			},
+		})
+		const a = f.addClient(`lease-observer`)
+		await tick()
+		const subscription = a.requests[0][`subscription`]
+		expect(samples).toContainEqual({
+			stage: `snapshot`,
+			traceId: subscription,
+			durationMs: 0,
+		})
+		samples.length = 0
+		f.clock.advance(12)
+		a.client.dispose()
+		expect(samples).toEqual([
+			{
+				stage: `lease`,
+				traceId: subscription,
+				durationMs: 12,
+			},
+		])
+		f.dispose()
+	})
+
+	test(`a lease observer can claim without cancelling the next owner's expiry`, async () => {
+		const leases: RealtimeObservation[] = []
+		let reenter: (() => void) | undefined
+		const f = fixture(z.number(), {
+			observe: (sample) => {
+				if (sample.stage !== `lease`) return
+				leases.push(sample)
+				if (leases.length === 1) reenter?.()
+			},
+		})
+		const a = f.addClient(`a`)
+		const b = f.addClient(`b`, false)
+		await tick()
+		reenter = () => {
+			b.client.claim()
+		}
+		f.clock.advance(12)
+		a.client.release()
+		await tick()
+		expect(b.client.state.status).toBe(`writable`)
+
+		const c = f.addClient(`c`)
+		await tick()
+		expect(c.client.state.status).toBe(`waiting`)
+		f.transport.use({
+			effect: { type: `drop` },
+			filter: { direction: `client-to-server`, from: `b` },
+		})
+
+		f.clock.advance(90)
+		await tick()
+		expect(c.client.state.status).toBe(`writable`)
+		expect(leases).toEqual([
+			{
+				stage: `lease`,
+				traceId: a.requests[0][`subscription`],
+				durationMs: 12,
+			},
+			{
+				stage: `lease`,
+				traceId: b.requests[0][`subscription`],
+				durationMs: 90,
+			},
+		])
+		f.dispose()
+	})
+
+	test(`a snapshot observer can revoke a writer before its acknowledgement`, async () => {
+		let revoke: (() => void) | undefined
+		const f = fixture(z.number(), {
+			observe: ({ stage }) => {
+				if (stage === `snapshot`) revoke?.()
+			},
+		})
+		const writer = f.addClient(`writer`)
+		const reader = f.addClient(`reader`, false)
+		await tick()
+		expect(writer.client.state.status).toBe(`writable`)
+		revoke = () => {
+			revoke = undefined
+			f.denied.add(`writer`)
+			f.server.revalidate()
+		}
+
+		await expect(writer.client.write(4)).resolves.toMatchObject({
+			status: `interrupted`,
+		})
+		await tick()
+		expect(writer.client.state.status).toBe(`revoked`)
+		expect(reader.client.state.snapshot?.value).toBe(4)
+		expect(f.authority.getState(f.token)).toBe(4)
 		f.dispose()
 	})
 

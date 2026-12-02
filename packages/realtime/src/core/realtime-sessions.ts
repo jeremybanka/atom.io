@@ -1,4 +1,8 @@
 import { type Clock, systemClock } from "./clock.ts"
+import {
+	observeRealtime,
+	type RealtimeObserver,
+} from "./realtime-observation.ts"
 
 export type RealtimeConnectionIdentity = {
 	readonly actor: string
@@ -39,6 +43,7 @@ export function createRealtimeSessionRegistry(
 		readonly reconnectMs?: number
 		readonly maxSessions?: number
 		readonly maxSessionsPerActor?: number
+		readonly observe?: RealtimeObserver
 		readonly onChange?: (event: RealtimeSessionEvent) => void
 	} = {},
 ): RealtimeSessionRegistry {
@@ -80,6 +85,8 @@ export function createRealtimeSessionRegistry(
 		try {
 			abort()
 			for (const event of events) {
+				if (event.kind === `reconnected` || event.kind === `replaced`)
+					observeRealtime(options.observe, `reconnect`, event.session)
 				try {
 					options.onChange?.(event)
 				} catch {

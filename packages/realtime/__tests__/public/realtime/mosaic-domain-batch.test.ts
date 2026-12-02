@@ -1,6 +1,8 @@
 import {
 	applyMosaicDomainBatch,
 	assertMosaicDomainBatchEnvelope,
+	createRealtimeServiceSocket,
+	createRealtimeSessionRegistry,
 	MOSAIC_DOMAIN_BATCH_PROTOCOL_VERSION,
 	mosaicDomain,
 	type MosaicDomainBatchEnvelope,
@@ -13,20 +15,25 @@ import {
 	type MosaicTextOperation,
 	type MosaicTextSnapshot,
 	preflightMosaicDomainBatch,
+	type RealtimeObservation,
 	reprojectMosaicDomainBatches,
 	revertMosaicDomainBatch,
 } from "@atom.io/realtime"
 import {
 	createMosaicDomainBatchClient,
+	createMosaicDomainResidencySocketTransport,
 	type MosaicDomainBatchClientTransport,
 } from "@atom.io/realtime/client"
 import {
+	bindMosaicDomainResidencyServerSocket,
 	createMosaicDomainBatchServer,
+	createMosaicDomainResidencyServer,
 	InMemoryMosaicDomainBatchStorage,
 	type MosaicDomainBatchAppendRequest,
 	type MosaicDomainBatchStorageAdapter,
 } from "@atom.io/realtime/server"
 import {
+	createDeterministicTransport,
 	headless,
 	testMosaicDomainBatchStorageAdapter,
 } from "@atom.io/realtime/testing/headless"
@@ -1558,17 +1565,58 @@ describe(`Mosaic Domain atomic batches`, () => {
 	test(`deduplicates batches and fails closed on conflicting batch or operation IDs`, async () => {
 		const state = await designFixture(`server-deduplication`)
 		const storage = new InMemoryMosaicDomainBatchStorage()
+		const traces: RealtimeObservation[] = []
+		const observe = (sample: RealtimeObservation) => {
+			traces.push(sample)
+		}
 		const server = createMosaicDomainBatchServer({
+			observe,
 			domain: state.domain,
 			storage,
 		})
 		const connection = server.connect({ actor: `alice`, session: `session-a` })
 		const first = proposal(state.domain)
-		const accepted = await connection.propose(first)
+		using residency = createMosaicDomainResidencyServer({
+			domain: state.domain,
+			batches: server,
+		})
+		const registry = createRealtimeSessionRegistry()
+		const session = registry.open({
+			actor: `alice`,
+			session: `session-a`,
+			connection: `socket`,
+		})
+		const sockets = createDeterministicTransport().createDuplex(
+			{ id: `client`, role: `client` },
+			{ id: `server`, role: `server` },
+		)
+		const service = createRealtimeServiceSocket(sockets.right, session, {
+			observe,
+		})
+		const stop = bindMosaicDomainResidencyServerSocket(
+			residency.connect(session),
+			service,
+		)
+		using client = createMosaicDomainResidencySocketTransport(sockets.left, {
+			idSource: () => `wire-request`,
+		})
+		const accepted = await client.propose(first)
+		expect(traces.map((sample) => [sample.stage, sample.traceId])).toEqual(
+			[`receive`, `queue`, `persist`, `converge`, `broadcast`, `send`].map(
+				(stage) => [stage, first.id],
+			),
+		)
+		expect(traces[0].requestId).toBe(`wire-request`)
+		expect(traces.at(-1)?.requestId).toBe(`wire-request`)
+		stop()
+		registry.dispose()
+		traces.length = 0
 		const duplicate = await connection.propose(structuredClone(first))
 		expect(accepted.status).toBe(`accepted`)
 		expect(duplicate).toEqual(accepted)
 		expect(server.revision).toBe(1)
+		expect(traces.map((sample) => sample.stage)).toEqual([`queue`])
+		traces.length = 0
 
 		const batchCollision = await connection.propose({
 			...first,
@@ -1583,6 +1631,12 @@ describe(`Mosaic Domain atomic batches`, () => {
 			status: `rejected`,
 		})
 
+		expect(traces.at(-1)).toMatchObject({
+			stage: `rejection`,
+			reason: `batch-id-collision`,
+			traceId: first.id,
+		})
+		traces.length = 0
 		const operationCollision = await connection.propose({
 			...first,
 			affectedMembers: [first.affectedMembers[0]],
@@ -1598,6 +1652,11 @@ describe(`Mosaic Domain atomic batches`, () => {
 		expect(operationCollision).toMatchObject({
 			rejection: { code: `operation-id-collision` },
 			status: `rejected`,
+		})
+		expect(traces.map((sample) => sample.stage)).toEqual([`queue`, `rejection`])
+		expect(traces.at(-1)).toMatchObject({
+			reason: `operation-id-collision`,
+			traceId: `batch-2`,
 		})
 		expect((await storage.recover(state.domain.identity)).tail).toHaveLength(1)
 	})
@@ -2151,6 +2210,88 @@ describe(`Mosaic Domain atomic batches`, () => {
 		await testMosaicDomainBatchStorageAdapter(
 			() => new InMemoryMosaicDomainBatchStorage(),
 		)
+	})
+
+	test(`traces durable sequence and session limits without reporting a rejected batch as persisted`, async () => {
+		const state = await designFixture(`server-watermark-limits`)
+		const storage = new InMemoryMosaicDomainBatchStorage({
+			maxRecentReceipts: 1,
+			maxSessionWatermarks: 1,
+		})
+		const observe = vitest.fn<(sample: RealtimeObservation) => void>()
+		const server = createMosaicDomainBatchServer({
+			domain: state.domain,
+			limits: { maxRecentDependencies: 1 },
+			observe,
+			storage,
+		})
+		const alice = server.connect({ actor: `alice`, session: `session-a` })
+		const bob = server.connect({ actor: `bob`, session: `session-b` })
+		const first = proposal(state.domain)
+		const next = (id: string, sequence: number): MosaicDomainBatchProposal => ({
+			...first,
+			id,
+			operations: first.operations.map((operation) => ({
+				...operation,
+				id: `${operation.id}-${id}`,
+			})),
+			sequence,
+		})
+		await expect(alice.propose(first)).resolves.toMatchObject({
+			status: `accepted`,
+		})
+		await expect(alice.propose(next(`skipped`, 3))).resolves.toMatchObject({
+			rejection: { code: `gap`, recovery: `retry` },
+		})
+		await expect(
+			bob.propose({ ...next(`new-session`, 1), session: `session-b` }),
+		).resolves.toMatchObject({
+			rejection: { code: `backpressure`, recovery: `retry` },
+		})
+		await expect(alice.propose(next(`batch-2`, 2))).resolves.toMatchObject({
+			status: `accepted`,
+		})
+		await expect(alice.propose(first)).resolves.toMatchObject({
+			rejection: { code: `sequence-retired`, recovery: `resnapshot` },
+		})
+		await expect(
+			alice.propose({
+				...next(`expired-dependency`, 3),
+				dependencies: [first.id],
+			}),
+		).resolves.toMatchObject({ rejection: { code: `missing-dependency` } })
+		expect(
+			observe.mock.calls
+				.map(([sample]) => sample)
+				.filter(({ stage }) => stage === `persist` || stage === `rejection`)
+				.map(({ stage, traceId, reason }) => [stage, traceId, reason]),
+		).toEqual([
+			[`persist`, first.id, undefined],
+			[`rejection`, `skipped`, `gap`],
+			[`rejection`, `new-session`, `backpressure`],
+			[`persist`, `batch-2`, undefined],
+			[`rejection`, first.id, `sequence-retired`],
+			[`rejection`, `expired-dependency`, `missing-dependency`],
+		])
+		expect((await storage.recover(state.domain.identity)).headRevision).toBe(2)
+
+		const restarted = await designFixture(`server-watermark-restart`)
+		const recovered = createMosaicDomainBatchServer({
+			domain: restarted.domain,
+			limits: { maxRecentDependencies: 1 },
+			storage,
+		})
+		const revivedAlice = recovered.connect({
+			actor: `alice`,
+			session: `session-a`,
+		})
+		await expect(
+			revivedAlice.propose({
+				...next(`after-restart`, 3),
+				dependencies: [first.id],
+			}),
+		).resolves.toMatchObject({ rejection: { code: `missing-dependency` } })
+		expect(recovered.revision).toBe(2)
 	})
 
 	test(`bounds proposal work and reports queue backpressure`, async () => {

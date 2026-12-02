@@ -5,7 +5,17 @@ import {
 	type MosaicDomainHistoryRequest,
 	type MosaicDomainHistoryRequestResult,
 	type MosaicDomainHistorySnapshot,
+	type RealtimeRequestIdentity,
+	type RealtimeSubmission,
 } from "@atom.io/realtime"
+
+import { createRealtimeSubmission } from "./realtime-submission.ts"
+
+export type MosaicDomainHistoryReceipt = RealtimeSubmission<
+	RealtimeRequestIdentity<MosaicDomainHistoryMode>,
+	MosaicDomainHistoryRequestResult,
+	MosaicDomainHistoryClientProblem
+>
 
 export type MosaicDomainHistoryClientTransport = {
 	request(
@@ -40,6 +50,10 @@ export type MosaicDomainHistoryClientOptions = {
 }
 
 export type MosaicDomainHistoryClient = Disposable & {
+	submit(
+		mode: MosaicDomainHistoryMode,
+		requestId: string,
+	): MosaicDomainHistoryReceipt
 	flush(): Promise<void>
 	redo(): Promise<MosaicDomainHistoryRequestResult>
 	refresh(): Promise<MosaicDomainHistorySnapshot>
@@ -56,6 +70,19 @@ export type MosaicDomainHistoryClient = Disposable & {
 
 const identifier = (value: unknown): value is string =>
 	typeof value === `string` && value.length > 0 && value.length <= 512
+
+class HistoryTransportError extends Error {}
+
+async function deliver<Value>(send: () => Promise<Value>): Promise<Value> {
+	try {
+		return await send()
+	} catch (error) {
+		throw new HistoryTransportError(
+			error instanceof Error ? error.message : String(error),
+			{ cause: error },
+		)
+	}
+}
 
 /** Coordinate one authenticated actor/session cursor over MOS-16 history. */
 export function createMosaicDomainHistoryClient(
@@ -131,7 +158,7 @@ export function createMosaicDomainHistoryClient(
 	const refresh = async (): Promise<MosaicDomainHistorySnapshot> => {
 		if (disposed) throw new Error(`This Domain history client is disposed.`)
 		try {
-			const received = await options.transport.snapshot()
+			const received = await deliver(() => options.transport.snapshot())
 			if (disposed) throw new Error(`This Domain history client is disposed.`)
 			return acceptSnapshot(received)
 		} catch (error) {
@@ -147,93 +174,162 @@ export function createMosaicDomainHistoryClient(
 		}
 	}
 
+	const interruptions = new Set<() => void>()
+	const request = (
+		mode: MosaicDomainHistoryMode,
+		suppliedId?: string,
+	): Promise<MosaicDomainHistoryRequestResult> => {
+		if (disposed)
+			return Promise.reject(new Error(`This Domain history client is disposed.`))
+		if (pending >= maxPendingRequests) {
+			return Promise.reject(new Error(`Domain history client queue is full.`))
+		}
+		pending++
+		notify()
+		return enqueue(async () => {
+			try {
+				if (disposed) throw new Error(`This Domain history client is disposed.`)
+				if (!started) await controller.start()
+				if (disposed) throw new Error(`This Domain history client is disposed.`)
+				if (current === null) throw new Error(`Domain history has no snapshot.`)
+				const nextSequence = sequence + 1
+				const id =
+					suppliedId ??
+					idSource({
+						mode,
+						sequence: nextSequence,
+						session: options.session,
+					})
+				if (!identifier(id)) throw new Error(`History request IDs are invalid.`)
+				let result: MosaicDomainHistoryRequestResult
+				let cursor = current.cursor
+				let retries = 0
+				for (;;) {
+					if (disposed)
+						throw new Error(`This Domain history client is disposed.`)
+					result = await deliver(() =>
+						options.transport.request({
+							cursor: structuredClone(cursor),
+							id,
+							mode,
+							sequence: nextSequence,
+							session: options.session,
+						}),
+					)
+					if (disposed) {
+						throw new Error(`This Domain history client is disposed.`)
+					}
+					assertMosaicDomainHistoryRequestResult(result, {
+						actor: options.actor,
+						minimumRevision: current.cursor.revision,
+					})
+					const expectedSequence =
+						result.status === `accepted` ? nextSequence : sequence
+					if (result.snapshot.sessionSequence !== expectedSequence) {
+						throw new Error(
+							`Domain history returned an invalid session sequence.`,
+						)
+					}
+					current = structuredClone(result.snapshot)
+					cursor = current.cursor
+					if (
+						result.status !== `rejected` ||
+						result.recovery === `domain-resnapshot` ||
+						retries++ >= 1
+					) {
+						break
+					}
+				}
+				sequence = result.snapshot.sessionSequence
+				if (result.status === `rejected`) {
+					problem = { reason: result.reason, recovery: result.recovery }
+					status = `rejected`
+				} else {
+					problem = null
+					status = `live`
+				}
+				notify()
+				return structuredClone(result)
+			} catch (error) {
+				if (!disposed) {
+					status = `offline`
+					problem = {
+						reason: error instanceof Error ? error.message : String(error),
+						recovery: `history-resnapshot`,
+					}
+					notify()
+				}
+				throw error
+			} finally {
+				pending--
+				notify()
+			}
+		})
+	}
 	const controller: MosaicDomainHistoryClient = {
 		async flush() {
 			await queue
 		},
 		redo: () => controller.request(`redo`),
 		refresh: () => enqueue(refresh),
-		request(mode) {
-			if (disposed)
-				return Promise.reject(
-					new Error(`This Domain history client is disposed.`),
-				)
-			if (pending >= maxPendingRequests) {
-				return Promise.reject(new Error(`Domain history client queue is full.`))
+		request,
+		submit(mode, requestId) {
+			const handle = createRealtimeSubmission<
+				RealtimeRequestIdentity<MosaicDomainHistoryMode>,
+				MosaicDomainHistoryRequestResult,
+				MosaicDomainHistoryClientProblem
+			>(
+				{ requestId, resource: mode, session: options.session },
+				options.onObserverError,
+			)
+			const interrupt = () => {
+				handle.update({
+					status: `interrupted`,
+					reason: `disposed`,
+					recovery: `resnapshot`,
+				})
 			}
-			pending++
-			notify()
-			return enqueue(async () => {
-				try {
-					if (!started) await controller.start()
-					if (current === null)
-						throw new Error(`Domain history has no snapshot.`)
-					const nextSequence = sequence + 1
-					const id = idSource({
-						mode,
-						sequence: nextSequence,
-						session: options.session,
-					})
-					if (!identifier(id))
-						throw new Error(`History request IDs are invalid.`)
-					let result: MosaicDomainHistoryRequestResult
-					let retries = 0
-					for (;;) {
-						result = await options.transport.request({
-							cursor: structuredClone(current.cursor),
-							id,
-							mode,
-							sequence: nextSequence,
-							session: options.session,
+			if (disposed) {
+				interrupt()
+				return handle.receipt
+			}
+			if (!identifier(requestId) || pending >= maxPendingRequests) {
+				handle.update({
+					status: `rejected`,
+					rejection: {
+						reason: `Invalid history request or full queue.`,
+						recovery: null,
+					},
+					retryable: false,
+				})
+				return handle.receipt
+			}
+			interruptions.add(interrupt)
+			handle.update({ status: `sending` })
+			void request(mode, requestId)
+				.then(
+					(result) => {
+						if (result.status === `rejected`)
+							handle.update({
+								status: `rejected`,
+								rejection: { reason: result.reason, recovery: result.recovery },
+								retryable: result.recovery === `retry`,
+							})
+						else handle.update({ status: `accepted`, value: result })
+					},
+					(error: unknown) => {
+						handle.update({
+							status: `interrupted`,
+							reason:
+								error instanceof HistoryTransportError
+									? `transport-failed`
+									: `invalid-response`,
+							recovery: `resnapshot`,
 						})
-						if (disposed) {
-							throw new Error(`This Domain history client is disposed.`)
-						}
-						assertMosaicDomainHistoryRequestResult(result, {
-							actor: options.actor,
-							minimumRevision: current.cursor.revision,
-						})
-						current = structuredClone(result.snapshot)
-						const expectedSequence =
-							result.status === `accepted` ? nextSequence : sequence
-						if (result.snapshot.sessionSequence !== expectedSequence) {
-							throw new Error(
-								`Domain history returned an invalid session sequence.`,
-							)
-						}
-						if (
-							result.status !== `rejected` ||
-							result.recovery === `domain-resnapshot` ||
-							retries++ >= 1
-						) {
-							break
-						}
-					}
-					sequence = result.snapshot.sessionSequence
-					if (result.status === `rejected`) {
-						problem = { reason: result.reason, recovery: result.recovery }
-						status = `rejected`
-					} else {
-						problem = null
-						status = `live`
-					}
-					notify()
-					return structuredClone(result)
-				} catch (error) {
-					if (!disposed) {
-						status = `offline`
-						problem = {
-							reason: error instanceof Error ? error.message : String(error),
-							recovery: `history-resnapshot`,
-						}
-						notify()
-					}
-					throw error
-				} finally {
-					pending--
-					notify()
-				}
-			})
+					},
+				)
+				.finally(() => interruptions.delete(interrupt))
+			return handle.receipt
 		},
 		get state() {
 			return state()
@@ -270,6 +366,8 @@ export function createMosaicDomainHistoryClient(
 			if (disposed) return
 			disposed = true
 			status = `disposed`
+			for (const interrupt of interruptions) interrupt()
+			interruptions.clear()
 			listeners.clear()
 		},
 	}

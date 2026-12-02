@@ -925,7 +925,7 @@ describe(`Mosaic Domain partial residency`, () => {
 		})
 		const address = clientState.domain.address(`values`, `offline-member`)
 		const lease = await client.acquire(address)
-		await client.submit({
+		const first = await client.submitWithReceipt({
 			address,
 			operation: { type: `set`, value: 41 },
 		})
@@ -933,6 +933,7 @@ describe(`Mosaic Domain partial residency`, () => {
 			address,
 			operation: { type: `set`, value: 42 },
 		})
+		expect(first.state.status).toBe(`offline`)
 		expect(client.state.pendingBatchIds).toHaveLength(2)
 		lease.release()
 		await settle()
@@ -944,6 +945,7 @@ describe(`Mosaic Domain partial residency`, () => {
 
 		offline = false
 		await client.reconnect()
+		expect(await first.settled).toMatchObject({ status: `accepted`, value: 1 })
 		expect(client.state.pendingBatchIds).toEqual([])
 		expect(client.state.residentMemberCount).toBe(0)
 		const reacquired = await client.acquire(address)
@@ -1632,4 +1634,138 @@ describe(`Mosaic Domain partial residency`, () => {
 			await scenario.teardown()
 		}
 	})
+})
+
+test(`residency receipts release a lost reply and reuse a sequence rejected before append`, async () => {
+	const authority = await residencyFixture(
+		`residency-serialized-receipts-server`,
+	)
+	const local = await residencyFixture(`residency-serialized-receipts-client`)
+	let allow = false
+	const firstReply = Promise.withResolvers<void>()
+	const batches = createMosaicDomainBatchServer({
+		domain: authority.domain,
+		authorize: () => allow,
+	})
+	const server = createMosaicDomainResidencyServer({
+		batches,
+		domain: authority.domain,
+	})
+	const connection = server.connect({ actor: `alice`, session: `tab` })
+	const sequences: number[] = []
+	const client = createMosaicDomainResidencyClient({
+		actor: `alice`,
+		domain: local.domain,
+		session: `tab`,
+		transport: {
+			...connection,
+			async propose(proposal) {
+				sequences.push(proposal.sequence)
+				if (sequences.length === 1) await firstReply.promise
+				const result = await connection.propose(proposal)
+				if (result.status === `accepted` && sequences.length === 2)
+					return new Promise(() => {})
+				return result
+			},
+		},
+	})
+	const address = local.domain.address(`values`, `rejected-then-accepted`)
+	const lease = await client.acquire(address)
+	const submit = (value: number) =>
+		client.submitWithReceipt({
+			address,
+			operation: { type: `set`, value },
+		})
+	const rejected = await submit(1)
+	const lostReply = await submit(2)
+	expect(sequences).toEqual([1])
+	const log = vi
+		.spyOn(local.silo.store.logger, `error`)
+		.mockImplementation(() => {})
+	rejected.subscribe(({ status }) => {
+		if (status === `rejected`) throw new Error(`residency listener failed`)
+	})
+	firstReply.resolve()
+	expect(await rejected.settled).toMatchObject({
+		status: `rejected`,
+		rejection: { code: `unauthorized` },
+	})
+	expect(log).toHaveBeenCalledWith(
+		`🐞`,
+		`transaction`,
+		`tab`,
+		expect.stringContaining(`receipt listener`),
+		expect.any(Error),
+	)
+	log.mockRestore()
+	allow = true
+	const next = await submit(3)
+	expect(await lostReply.settled).toMatchObject({ status: `accepted`, value: 1 })
+	expect(await next.settled).toMatchObject({ status: `accepted`, value: 2 })
+	expect(sequences).toEqual([1, 1, 2])
+	expect(
+		authority.silo.getState(authority.valueAtoms, `rejected-then-accepted`),
+	).toBe(3)
+	lease.release()
+	await client.dispose()
+})
+
+test(`a retired receipt keeps the accepted sequence and unblocks the next proposal`, async () => {
+	const authority = await residencyFixture(`retired-receipt-authority`)
+	const local = await residencyFixture(`retired-receipt-client`)
+	const batches = createMosaicDomainBatchServer({ domain: authority.domain })
+	const server = createMosaicDomainResidencyServer({
+		batches,
+		domain: authority.domain,
+	})
+	const connection = server.connect({ actor: `alice`, session: `tab` })
+	const sequences: number[] = []
+	const client = createMosaicDomainResidencyClient({
+		actor: `alice`,
+		domain: local.domain,
+		session: `tab`,
+		transport: {
+			...connection,
+			subscribe: (requests, listener) =>
+				connection.subscribe(requests, (accepted) => {
+					if (accepted.metadata.revision !== 1) listener(accepted)
+				}),
+			async propose(proposal) {
+				sequences.push(proposal.sequence)
+				const result = await connection.propose(proposal)
+				if (sequences.length !== 1 || result.status !== `accepted`) return result
+				return {
+					status: `rejected`,
+					rejection: {
+						batchId: proposal.id,
+						code: `sequence-retired`,
+						reason: `The acceptance receipt has expired.`,
+						recovery: `resnapshot`,
+					},
+				}
+			},
+		},
+	})
+	const address = local.domain.address(`values`, `retired`)
+	const lease = await client.acquire(address)
+	const retired = await client.submitWithReceipt({
+		address,
+		operation: { type: `set`, value: 1 },
+	})
+	await expect(retired.settled).resolves.toMatchObject({
+		status: `rejected`,
+		rejection: { code: `sequence-retired` },
+	})
+	const next = await client.submitWithReceipt({
+		address,
+		operation: { type: `set`, value: 2 },
+	})
+	await expect(next.settled).resolves.toMatchObject({
+		status: `accepted`,
+		value: 2,
+	})
+	expect(sequences).toEqual([1, 2])
+	expect(local.silo.getState(lease.token)).toBe(2)
+	lease.release()
+	await client.dispose()
 })

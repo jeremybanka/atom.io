@@ -18,6 +18,11 @@ export type MosaicDomainPresenceServerOptions = {
 	readonly domain: MosaicDomainInstance<any, any, any>
 	readonly limits?: Partial<MosaicDomainPresenceLimits>
 	readonly now?: () => number
+	readonly authorize?: (
+		identity: { actor: string; session: string },
+		action: `read` | `write`,
+		address: MosaicDomainPresenceProposal[`address`],
+	) => boolean
 	/** Presence lifetime after its last accepted update. Defaults to 15 seconds. */
 	readonly ttlMs?: number
 }
@@ -25,6 +30,9 @@ export type MosaicDomainPresenceServerOptions = {
 export type MosaicDomainPresenceConnection = {
 	disconnect(reason?: `disconnect`): Promise<void>
 	publish(
+		proposal: MosaicDomainPresenceProposal,
+	): Promise<MosaicDomainPresenceResult>
+	publishSignal?(
 		proposal: MosaicDomainPresenceProposal,
 	): Promise<MosaicDomainPresenceResult>
 	snapshot(): Promise<MosaicDomainPresenceSnapshot>
@@ -47,6 +55,8 @@ export type MosaicDomainPresenceServer = Disposable & {
 }
 
 type SessionState = {
+	actor: string
+	session: string
 	active: boolean
 	count: number
 	sequence: number
@@ -59,7 +69,7 @@ type LivePresence = {
 }
 
 const identityKey = (actor: string, session: string): string =>
-	`${actor}\u0000${session}`
+	JSON.stringify([actor, session])
 
 const presenceKey = (presence: {
 	readonly actor: string
@@ -115,6 +125,26 @@ export function createMosaicDomainPresenceServer(
 	let pending = 0
 	let tail = Promise.resolve()
 
+	const permitted = (
+		actor: string,
+		session: string,
+		action: `read` | `write`,
+		address: MosaicDomainPresenceProposal[`address`],
+	): boolean => {
+		try {
+			return (
+				options.authorize === undefined ||
+				options.authorize(
+					{ actor, session },
+					action,
+					structuredClone(address),
+				) === true
+			)
+		} catch {
+			return false
+		}
+	}
+
 	const broadcast = (presence: MosaicDomainPresenceEnvelope): void => {
 		for (const listener of listeners) {
 			try {
@@ -147,6 +177,7 @@ export function createMosaicDomainPresenceServer(
 			domain: current.envelope.domain,
 			expiresAt: null,
 			kind: `clear`,
+			...(current.envelope.transient && { transient: true }),
 			protocolVersion: current.envelope.protocolVersion,
 			sequence: state.sequence,
 			session: current.envelope.session,
@@ -224,6 +255,7 @@ export function createMosaicDomainPresenceServer(
 		actor: string,
 		session: string,
 		state: SessionState,
+		connected: () => boolean,
 	): Promise<MosaicDomainPresenceResult> => {
 		if (disposed) {
 			return rejection(
@@ -288,6 +320,13 @@ export function createMosaicDomainPresenceServer(
 				`discard-update`,
 			)
 		}
+		if (!connected() || !permitted(actor, session, `write`, parsed.address))
+			return rejection(
+				`unauthorized`,
+				`Signal publication is not authorized.`,
+				proposal.sequence,
+				`discard-update`,
+			)
 		if (parsed.member.role !== `ephemeral`) {
 			return rejection(
 				`unauthorized`,
@@ -331,6 +370,27 @@ export function createMosaicDomainPresenceServer(
 				`discard-update`,
 			)
 		}
+		if (!connected() || !permitted(actor, session, `write`, parsed.address))
+			return rejection(
+				`unauthorized`,
+				`Signal publication is not authorized.`,
+				proposal.sequence,
+				`discard-update`,
+			)
+		const key = presenceKey({ actor, session, address: parsed.address })
+		const current = live.get(key)
+		if (
+			proposal.transient &&
+			current !== undefined &&
+			!current.envelope.transient
+		) {
+			return rejection(
+				`capacity-exceeded`,
+				`A signal cannot replace retained presence at the same address.`,
+				state.sequence,
+				`retry`,
+			)
+		}
 		state.sequence = proposal.sequence
 		const envelope: MosaicDomainPresenceEnvelope = {
 			actor,
@@ -338,12 +398,12 @@ export function createMosaicDomainPresenceServer(
 			domain: structuredClone(options.domain.identity),
 			expiresAt: proposal.kind === `update` ? now() + ttlMs : null,
 			kind: proposal.kind,
+			...(proposal.transient && { transient: true as const }),
 			protocolVersion: proposal.protocolVersion,
 			sequence: proposal.sequence,
 			session,
 			...(proposal.kind === `update` ? { value: structuredClone(value!) } : {}),
 		}
-		const key = presenceKey(envelope)
 		if (proposal.kind === `clear`) {
 			live.delete(key)
 			if (slots.get(addressKey) === owner) slots.delete(addressKey)
@@ -373,7 +433,14 @@ export function createMosaicDomainPresenceServer(
 						`Mosaic Domain presence session capacity is exhausted.`,
 					)
 				}
-				state = { active: true, count: 0, sequence: 0, windowStartedAt: now() }
+				state = {
+					actor,
+					session,
+					active: true,
+					count: 0,
+					sequence: 0,
+					windowStartedAt: now(),
+				}
 				sessions.set(key, state)
 			} else {
 				state.active = true
@@ -385,6 +452,8 @@ export function createMosaicDomainPresenceServer(
 				(presence: MosaicDomainPresenceEnvelope) => void
 			>()
 			const relay = (presence: MosaicDomainPresenceEnvelope): void => {
+				if (!connected || !permitted(actor, session, `read`, presence.address))
+					return
 				for (const listener of connectionListeners) {
 					try {
 						listener(presence)
@@ -400,7 +469,7 @@ export function createMosaicDomainPresenceServer(
 				}
 			}
 			listeners.add(relay)
-			return {
+			const connection: MosaicDomainPresenceConnection = {
 				async disconnect() {
 					if (!connected) return
 					connected = false
@@ -478,24 +547,33 @@ export function createMosaicDomainPresenceServer(
 					state.count++
 					pending++
 					try {
-						return await enqueue(() => process(received, actor, session, state))
+						return await enqueue(() =>
+							process(received, actor, session, state, () => connected),
+						)
 					} finally {
 						pending--
 					}
+				},
+				publishSignal(proposal) {
+					return connection.publish({ ...proposal, transient: true })
 				},
 				async snapshot() {
 					if (!connected || disposed) {
 						throw new Error(`Presence connection is closed.`)
 					}
 					return enqueue(() => {
-						if (disposed) {
+						if (!connected || disposed) {
 							throw new Error(`Presence connection is closed.`)
 						}
 						sweepExpiredNow()
 						return {
-							presence: [...live.values()].map(({ envelope }) =>
-								structuredClone(envelope),
-							),
+							presence: [...live.values()]
+								.filter(
+									({ envelope }) =>
+										!envelope.transient &&
+										permitted(actor, session, `read`, envelope.address),
+								)
+								.map(({ envelope }) => structuredClone(envelope)),
 							sequence: state.sequence,
 						}
 					})
@@ -505,6 +583,7 @@ export function createMosaicDomainPresenceServer(
 					return () => connectionListeners.delete(listener)
 				},
 			}
+			return connection
 		},
 		forgetSession(actor, session) {
 			const key = identityKey(actor, session)
@@ -524,15 +603,10 @@ export function createMosaicDomainPresenceServer(
 			if (disposed) return
 			disposed = true
 			clearInterval(timer)
-			for (const [key, state] of sessions) {
+			for (const state of sessions.values()) {
 				if (!state.active) continue
-				const separator = key.indexOf(`\u0000`)
 				state.active = false
-				clearOwned(
-					key.slice(0, separator),
-					key.slice(separator + 1),
-					`disconnect`,
-				)
+				clearOwned(state.actor, state.session, `disconnect`)
 			}
 			listeners.clear()
 			cleanupListeners.clear()

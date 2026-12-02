@@ -30,7 +30,7 @@ export function bindMosaicDomainPresenceServerSocket(
 		promise: Promise<Value>,
 		label: string,
 	): Promise<Value> => work?.track(promise, label) ?? promise
-	const onProposal = (input: unknown): void => {
+	const handleProposal = (input: unknown, signal: boolean): void => {
 		let request: MosaicDomainPresenceRequest
 		try {
 			request = structuredClone(input) as MosaicDomainPresenceRequest
@@ -46,8 +46,13 @@ export function bindMosaicDomainPresenceServerSocket(
 		) {
 			return
 		}
+		if (signal !== (request.proposal?.transient === true)) return
+		const delivery = signal
+			? connection.publishSignal?.(request.proposal)
+			: connection.publish(request.proposal)
+		if (delivery === undefined) return
 		void track(
-			connection.publish(request.proposal).then((result) => {
+			delivery.then((result) => {
 				if (disposed) return
 				const response: MosaicDomainPresenceResponse = {
 					requestId: request.requestId,
@@ -57,6 +62,12 @@ export function bindMosaicDomainPresenceServerSocket(
 			}),
 			`mosaic presence proposal`,
 		).catch(() => undefined)
+	}
+	const onProposal = (input: unknown): void => {
+		handleProposal(input, false)
+	}
+	const onSignal = (input: unknown): void => {
+		handleProposal(input, true)
 	}
 	const onSnapshot = (input: unknown): void => {
 		let request: MosaicDomainPresenceSnapshotRequest
@@ -91,11 +102,13 @@ export function bindMosaicDomainPresenceServerSocket(
 		}
 	})
 	socket.on(MOSAIC_DOMAIN_PRESENCE_EVENTS.proposal, onProposal)
+	socket.on(MOSAIC_DOMAIN_PRESENCE_EVENTS.signal, onSignal)
 	socket.on(MOSAIC_DOMAIN_PRESENCE_EVENTS.snapshot, onSnapshot)
 	const cleanup = async (): Promise<void> => {
 		if (disposed) return
 		disposed = true
 		socket.off(MOSAIC_DOMAIN_PRESENCE_EVENTS.proposal, onProposal)
+		socket.off(MOSAIC_DOMAIN_PRESENCE_EVENTS.signal, onSignal)
 		socket.off(MOSAIC_DOMAIN_PRESENCE_EVENTS.snapshot, onSnapshot)
 		socket.off(`disconnect`, onDisconnect)
 		const failures: unknown[] = []

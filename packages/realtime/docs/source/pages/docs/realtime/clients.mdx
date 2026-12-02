@@ -319,6 +319,12 @@ problem. The Socket.IO transport helpers use typed success/error
 acknowledgements for residency, history, and presence with bounded pending
 requests and timeouts.
 
+A presence client can submit a transient signal for an ephemeral member such as a pointer position, typing indicator or heartbeat. Within each interval, the latest signal replaces earlier queued signals for that member. Each submission exposes an independent receipt. Supersession identifies its replacement. The server authorizes each read and publication, applies its presence rate budget and expires silent senders. Signals reach current listeners only and are absent from snapshots, reconnect replay and durable history. The socket adapter uses a dedicated signal event so older authorities cannot interpret a signal as retained presence. Custom transports opt in by implementing live-only delivery. Use separate addresses for retained presence and signals because a signal cannot replace a retained value.
+
+<Exhibit src="realtime/coordinate-domain-presence.ts" />
+
+History clients can submit an undo or redo with an explicit request ID and observe its receipt across a cursor retry. The accepted value distinguishes a completed history move from a valid request with no available gesture. Partial-residency clients can request a receipt for a prepared batch and retain it across an offline reconnect. For a one-member Mosaic, obtain the receipt by the operation ID of a committed local change. Terminal rejection retains the model’s own reason and recovery instructions.
+
 Both controllers isolate observer exceptions from protocol progress. Subscribe
 for UI state; do not let a rendering callback invalidate an already accepted
 transport result.

@@ -8,6 +8,8 @@ import type {
 	MosaicRecovery,
 	MosaicRejectionCode,
 	MosaicSignal,
+	RealtimeRequestIdentity,
+	RealtimeSubmission,
 } from "@atom.io/realtime"
 import type { MutableAtomToken, RegularAtomToken } from "atom.io"
 import type { Json } from "atom.io/foundations/json"
@@ -63,6 +65,13 @@ export type MosaicClientProblem<
 			readonly reason: string
 	  }
 
+export type MosaicOperationReceipt<T extends AnyMosaicTransceiver> =
+	RealtimeSubmission<
+		RealtimeRequestIdentity<string>,
+		null,
+		MosaicClientProblem<T>
+	>
+
 export type MosaicSubmitOptions = {
 	/** Use `createGroupId` to group several intents into one undo gesture. */
 	readonly group?: string | null
@@ -103,6 +112,7 @@ export interface MosaicController<
 		intent: MosaicIntent<T>,
 		options?: MosaicSubmitOptions,
 	): MosaicSignal<T> | null
+	operationReceipt(id: string): MosaicOperationReceipt<T> | null
 	clearProblem(): void
 	connect(transport: MosaicClientTransport): () => void
 	createGroupId(): string

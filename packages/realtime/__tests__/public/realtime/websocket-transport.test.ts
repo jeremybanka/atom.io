@@ -2,6 +2,7 @@ import type { RealtimeWebSocket } from "@atom.io/realtime"
 import { createWebSocketTransport } from "@atom.io/realtime"
 import {
 	createMosaicDomainResidencySocketTransport,
+	createRigidStateClient,
 	pullAtom,
 } from "@atom.io/realtime/client"
 import { bindMosaicDomainResidencyServerSocket } from "@atom.io/realtime/server"
@@ -9,6 +10,7 @@ import { acceptCloudflareRealtimeConnection } from "@atom.io/realtime/server/clo
 import { Silo } from "atom.io"
 import { getFromStore } from "atom.io/internal"
 import { describe, expect, test, vi } from "vitest"
+import { z } from "zod"
 
 class Wire extends EventTarget implements RealtimeWebSocket {
 	public readyState = 0
@@ -390,5 +392,83 @@ test(`keeps disconnect handlers on the old connection when a listener replaces i
 		socket.emit(`data`)
 	}).toThrow(`send failed`)
 	expect(next.closed).toBe(4011)
+	socket.dispose()
+})
+
+test.each([true, false])(
+	`pulls recover across failed upgrades without requiring randomUUID (%s)`,
+	(hasCrypto) => {
+		const original = globalThis.crypto
+		vi.stubGlobal(
+			`crypto`,
+			hasCrypto
+				? { getRandomValues: original.getRandomValues.bind(original) }
+				: undefined,
+		)
+		try {
+			const first = new Wire()
+			const socket = createWebSocketTransport(first, { sessionId: `initial` })
+			const silo = new Silo({
+				name: `reconnecting-rigid-client`,
+				lifespan: `ephemeral`,
+				isProduction: false,
+			})
+			const valueAtom = silo.atom<number>({ key: `value`, default: 0 })
+			const state = createRigidStateClient({
+				store: silo.store,
+				token: valueAtom,
+				socket,
+				schema: z.number(),
+			})
+			first.close()
+			const second = new Wire()
+			socket.replace(second, `replacement`)
+			second.open()
+			const frames = second.sent.map((frame) => JSON.parse(frame))
+			expect(frames).toEqual([
+				{
+					v: 1,
+					event: `rigid:request:value`,
+					args: [
+						{ protocol: 1, kind: `subscribe`, subscription: expect.any(String) },
+					],
+				},
+			])
+			state.dispose()
+			socket.dispose()
+		} finally {
+			vi.unstubAllGlobals()
+		}
+	},
+)
+
+test(`an oversized outbound argument list leaves the socket usable, and close errors report a disconnect`, () => {
+	const wire = new Wire()
+	wire.accept()
+	const report = vi.fn()
+	const onDisconnect = vi.fn()
+	const socket = createWebSocketTransport(wire, {
+		sessionId: `one`,
+		onError: report,
+	})
+	socket.on(`disconnect`, onDisconnect)
+	expect(() => {
+		socket.emit(`data`, ...Array.from({ length: 1025 }, () => 0))
+	}).toThrow(`Too many realtime event arguments`)
+	expect(socket.id).toBe(`one`)
+	const sendError = new Error(`send`)
+	const closeError = new Error(`close`)
+	vi.spyOn(wire, `send`).mockImplementationOnce(() => {
+		throw sendError
+	})
+	vi.spyOn(wire, `close`).mockImplementationOnce(() => {
+		throw closeError
+	})
+	expect(() => {
+		socket.emit(`data`, 1)
+	}).toThrow(sendError)
+	expect(socket.id).toBeUndefined()
+	expect(onDisconnect).toHaveBeenCalledOnce()
+	expect(report.mock.calls.flat()).toEqual([closeError, sendError])
 	socket.dispose()
 })

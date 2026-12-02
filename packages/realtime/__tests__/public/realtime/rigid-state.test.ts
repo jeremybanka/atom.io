@@ -591,6 +591,9 @@ describe(`Rigid bounded failure outcomes`, () => {
 
 	test(`limits and authority epochs must be valid before registering a resource`, () => {
 		expect(() => fixture(z.number(), { leaseDurationMs: 0 })).toThrow(`positive`)
+		expect(() =>
+			fixture(z.number(), { leaseDurationMs: 2_147_483_648 }),
+		).toThrow(`out of range`)
 		expect(() => fixture(z.number(), { epoch: `` })).toThrow(`epoch`)
 		const f = fixture()
 		expect(() => f.addClient(`a`, false, { maxMessageBytes: 0 })).toThrow(
@@ -787,5 +790,107 @@ test(`keeps a reader subscribed through a temporarily unavailable snapshot`, asy
 		status: `readonly`,
 		snapshot: { value: 7 },
 	})
+	f.dispose()
+})
+
+test(`a missed initial snapshot recovers on later delivery even if an observer throws`, async () => {
+	const f = fixture()
+	const restore = f.transport.use({
+		effect: { type: `drop` },
+		filter: { direction: `server-to-client` },
+	})
+	const reader = f.addClient(`reader`, false, { timeoutMs: 10 })
+	const report = vi
+		.spyOn(reader.silo.store.logger, `error`)
+		.mockImplementation(() => {})
+	const broken = reader.client.subscribe(() => {
+		throw new Error(`observer failure`)
+	})
+	const observed = vi.fn()
+	const unsubscribe = reader.client.subscribe(observed)
+	f.clock.advance(10)
+	expect(reader.client.state).toMatchObject({
+		status: `failed`,
+		problem: { code: `unavailable`, reason: `The resource did not respond.` },
+	})
+	expect(report).toHaveBeenCalledOnce()
+	expect(observed).toHaveBeenCalledOnce()
+	restore()
+	f.authority.setState(f.token, 3)
+	await tick()
+	expect(reader.client.state).toMatchObject({
+		status: `readonly`,
+		snapshot: { value: 3 },
+	})
+	expect(observed).toHaveBeenCalledTimes(2)
+	broken()
+	unsubscribe()
+	f.dispose()
+})
+
+test(`an unavailable authorization callback revokes readers without interrupting peers`, async () => {
+	let unavailable = false
+	const f = fixture(z.number(), {
+		authorize: (identity) => {
+			if (identity === `affected` && unavailable)
+				throw new Error(`policy unavailable`)
+			return true
+		},
+	})
+	const affected = f.addClient(`affected`, false)
+	const healthy = f.addClient(`healthy`, false)
+	await tick()
+	unavailable = true
+	f.authority.setState(f.token, 3)
+	await tick()
+	expect(affected.client.state.status).toBe(`revoked`)
+	expect(healthy.client.state.snapshot?.value).toBe(3)
+	f.dispose()
+})
+
+test(`an invalid rejection for a pending write interrupts the write and fails the stream`, async () => {
+	const f = fixture()
+	const writer = f.addClient(`writer`)
+	await tick()
+	const stop = f.transport.use({
+		effect: { type: `drop` },
+		filter: { direction: `client-to-server` },
+	})
+	const result = writer.client.write(1)
+	const request = writer.requests.at(-1)
+	writer.sockets.left.receive(`rigid:response:token`, [
+		{
+			kind: `result`,
+			status: `rejected`,
+			protocol: 1,
+			subscription: request?.[`subscription`] as string,
+			requestId: request?.[`requestId`] as string,
+			delivery: 50,
+			problem: { code: `unknown`, reason: `bad` },
+		},
+	])
+	await expect(result).resolves.toMatchObject({ status: `interrupted` })
+	expect(writer.client.state.status).toBe(`failed`)
+	stop()
+	f.dispose()
+})
+
+test(`a validator exception fails only the affected reader`, async () => {
+	const f = fixture()
+	const throwingSchema: StandardSchemaV1<unknown, number> = {
+		"~standard": {
+			version: 1,
+			vendor: `test`,
+			validate: () => {
+				throw new Error(`validation failure`)
+			},
+		},
+	}
+	const affected = f.addClient(`affected`, false, { schema: throwingSchema })
+	const healthy = f.addClient(`healthy`, false)
+	await tick()
+	expect(affected.client.state.status).toBe(`failed`)
+	expect(affected.client.state.snapshot).toBeNull()
+	expect(healthy.client.state.snapshot?.value).toBe(0)
 	f.dispose()
 })

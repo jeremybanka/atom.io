@@ -2,6 +2,7 @@ import type { RigidMutableStatus } from "@atom.io/realtime"
 import {
 	pullMutableAtom,
 	pullMutableAtomFamilyMember,
+	pullSelector,
 } from "@atom.io/realtime/client"
 import {
 	realtimeMutableFamilyProvider,
@@ -457,6 +458,87 @@ test(`an undeliverable delta leaves the store and other streams usable`, async (
 	await tick()
 	expect(received).toHaveLength(2)
 	expect(f.statuses.at(-1)?.status).toBe(`failed`)
+	stop()
+	f.dispose()
+})
+
+test(`a selector retains the same versioned stream as its mutable root`, async () => {
+	const f = fixture()
+	await tick()
+	const countSelector = f.client.selector<number>({
+		key: `count`,
+		get: ({ get }) => get(f.targetAtom).size,
+	})
+	expect(f.client.getState(countSelector)).toBe(0)
+	const stop = pullSelector(f.client.store, f.pair.left, countSelector)
+	f.server.setState(f.sourceAtom, (state) => state.add(4))
+	await tick()
+	expect(f.client.getState(countSelector)).toBe(1)
+	stop()
+	f.dispose()
+})
+
+test(`a versioned pull times out when its provider cannot speak the protocol`, () => {
+	const f = fixture()
+	const pair = f.network.createDuplex(
+		{ id: `unsupported-client`, role: `client` },
+		{ id: `unsupported-host`, role: `server` },
+	)
+	const status = vi.fn()
+	expect(() =>
+		pullMutableAtom(f.client.store, pair.left, f.targetAtom, {
+			snapshotSchema,
+			signalSchema,
+			clock: f.clock,
+			hydrationTimeoutMs: 2_147_483_648,
+		}),
+	).toThrow(`out of range`)
+	const stop = pullMutableAtom(f.client.store, pair.left, f.targetAtom, {
+		snapshotSchema,
+		signalSchema,
+		clock: f.clock,
+		hydrationTimeoutMs: 10,
+		onStatus: status,
+	})
+	f.clock.advance(10)
+	expect(status).toHaveBeenLastCalledWith(
+		expect.objectContaining({ status: `failed` }),
+	)
+	stop()
+	f.dispose()
+})
+
+test(`a failed mutable initialization cannot leave a subscriber for later mutations`, async () => {
+	const f = fixture()
+	const other = f.network.createDuplex(
+		{ id: `bad-client`, role: `client` },
+		{ id: `bad-server`, role: `server` },
+	)
+	const reported = vi
+		.spyOn(f.server.store.logger, `error`)
+		.mockImplementation(() => {})
+	const send = other.right.emit
+	const attempted = vi
+		.spyOn(other.right, `emit`)
+		.mockImplementation((event, ...values) => {
+			if (event === `init:numbers`)
+				throw new Error(`initial snapshot could not be sent`)
+			send.call(other.right, event, ...values)
+		})
+	const stop = realtimeMutableProvider({
+		socket: other.right,
+		consumer: `user::b`,
+		store: f.server.store,
+	})(f.sourceAtom)
+	other.left.emit(`sub:numbers`)
+	f.server.setState(f.sourceAtom, (state) => state.add(1))
+	await tick()
+	expect(attempted.mock.calls.map(([name]) => name)).toEqual([
+		`init:numbers`,
+		`stream-error:numbers`,
+	])
+	expect(reported).toHaveBeenCalledOnce()
+	expect(f.value()).toEqual([1])
 	stop()
 	f.dispose()
 })

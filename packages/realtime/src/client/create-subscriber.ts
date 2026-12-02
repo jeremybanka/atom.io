@@ -36,6 +36,30 @@ export function getSubMap(socket: Socket): Map<string, SubData> {
 	return subMap
 }
 
+export function flushIdleSubscriber(socket: Socket, key: string): void {
+	const subMap = getSubMap(socket)
+	const sub = subMap.get(key)
+	if (sub?.refcount !== 0 || sub.task === null) return
+	sub.clock.cancel(sub.task)
+	closeSubscriber(subMap, key, sub)
+}
+
+function closeSubscriber(
+	subMap: Map<string, SubData>,
+	key: string,
+	sub: SubData,
+): void {
+	subMap.delete(key)
+	sub.stopWatchingForReconnect()
+	try {
+		sub.close()
+	} finally {
+		sub.task = null
+		sub.completionResolve?.()
+		sub.completionResolve = null
+	}
+}
+
 export function createSubscriber<K extends string>(
 	socket: Socket,
 	key: K,
@@ -67,6 +91,8 @@ export function createSubscriber<K extends string>(
 		}
 		sub.refcount++
 	} else {
+		const deferOpen =
+			socket.buffersDisconnectedEmits === false && socket.id === undefined
 		const reconnect = () => {
 			if (
 				!sub ||
@@ -79,7 +105,7 @@ export function createSubscriber<K extends string>(
 
 			const isFirstConnection = sub.sessionId === undefined
 			sub.sessionId = socket.id
-			if (isFirstConnection) return
+			if (isFirstConnection && !deferOpen) return
 
 			sub.close()
 			sub.close = open(key)
@@ -88,7 +114,7 @@ export function createSubscriber<K extends string>(
 		sub = {
 			clock,
 			store: options.store,
-			close: open(key),
+			close: deferOpen ? () => {} : open(key),
 			coalesceMs,
 			completion: null,
 			completionResolve: null,
@@ -113,15 +139,7 @@ export function createSubscriber<K extends string>(
 			})
 			sub.task = sub.clock.schedule(
 				() => {
-					try {
-						sub.close()
-					} finally {
-						sub.stopWatchingForReconnect()
-						subMap.delete(key)
-						sub.task = null
-						sub.completionResolve?.()
-						sub.completionResolve = null
-					}
+					closeSubscriber(subMap, key, sub)
 				},
 				sub.coalesceMs,
 				`subscription:${key}`,

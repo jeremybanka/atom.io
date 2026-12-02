@@ -46,28 +46,33 @@ export function bindMosaicDomainResidencyServerSocket(
 		requestId: string,
 		promise: Promise<Value>,
 	): void => {
-		void track(promise, `mosaic domain residency socket request`).then(
-			(value) => {
-				if (disposed) return
-				const result: MosaicDomainResidencySocketResponse<Value> = {
-					ok: true,
-					requestId,
-					value,
-				}
-				socket.emit(event, result as Json.Serializable)
-			},
-			(error: unknown) => {
-				if (disposed) return
-				const result: MosaicDomainResidencySocketResponse<Value> = {
-					error: {
-						reason: error instanceof Error ? error.message : String(error),
-					},
-					ok: false,
-					requestId,
-				}
-				socket.emit(event, result)
-			},
-		)
+		void track(promise, `mosaic domain residency socket request`)
+			.then(
+				(value) => {
+					if (disposed) return
+					const result: MosaicDomainResidencySocketResponse<Value | null> = {
+						ok: true,
+						requestId,
+						value: value ?? null,
+					}
+					socket.emit(event, result as Json.Serializable)
+				},
+				(error: unknown) => {
+					if (disposed) return
+					const result: MosaicDomainResidencySocketResponse<Value> = {
+						error: {
+							reason: error instanceof Error ? error.message : String(error),
+						},
+						ok: false,
+						requestId,
+					}
+					socket.emit(event, result)
+				},
+			)
+			.catch(() => {
+				// A reply the transport cannot deliver must not leave the binding active.
+				cleanup()
+			})
 	}
 	const clone = <Value>(input: unknown): Value | null => {
 		try {

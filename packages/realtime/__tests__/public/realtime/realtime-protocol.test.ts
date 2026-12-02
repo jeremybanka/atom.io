@@ -73,7 +73,10 @@ describe(`protocol negotiation`, () => {
 		await Promise.all([first, second, disposal, session.dispose()])
 		expect(start).toHaveBeenCalledTimes(1)
 		expect(cleanup).toHaveBeenCalledTimes(1)
-		await expect(session.negotiate(offer)).rejects.toThrow(`disposed`)
+		await expect(session.negotiate(offer)).resolves.toMatchObject({
+			status: `rejected`,
+			code: `disposed`,
+		})
 	})
 })
 
@@ -89,4 +92,32 @@ test(`application setup cannot start another negotiation synchronously`, async (
 	expect((await outer).status).toBe(`accepted`)
 	expect(start).toHaveBeenCalledOnce()
 	await session.dispose()
+})
+
+test(`failed installation reports a protocol rejection and releases every installed service`, async () => {
+	const released = vi.fn()
+	const report = vi.fn()
+	const session = createRealtimeProtocolSession(
+		offer,
+		(_selected, addCleanup) => {
+			addCleanup(() => {
+				throw new Error(`cleanup details`)
+			})
+			addCleanup(released)
+			throw new Error(`install details`)
+		},
+		report,
+	)
+	const negotiation = session.negotiate(offer)
+	const disposing = session.dispose()
+	await expect(negotiation).resolves.toMatchObject({
+		status: `rejected`,
+		code: `setup-failed`,
+	})
+	await expect(disposing).resolves.toBeUndefined()
+	expect(released).toHaveBeenCalledOnce()
+	expect(report).toHaveBeenCalledTimes(2)
+	expect(() =>
+		createRealtimeProtocolSession({ ...offer, versions: [] }, () => released),
+	).toThrow(`local protocol offer`)
 })

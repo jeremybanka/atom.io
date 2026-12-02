@@ -1,11 +1,12 @@
 import type {
+	Clock,
 	RealtimeCommand,
 	RealtimeCommandIdentity,
 	RealtimeCommandRejection,
 	RealtimeCommandRequest,
 	RealtimeCommandResult,
 } from "@atom.io/realtime"
-import { encodeRealtimePayload } from "@atom.io/realtime"
+import { encodeRealtimePayload, systemClock } from "@atom.io/realtime"
 import type { Json } from "atom.io/foundations/json"
 
 export type RealtimeCommandContext = {
@@ -41,6 +42,9 @@ export function realtimeCommandHandler<
 export type RealtimeCommandServerOptions = {
 	readonly handlers: readonly RealtimeCommandHandler[]
 	readonly maxRequests?: number
+	readonly maxRequestsPerActor?: number
+	readonly receiptRetentionMs?: number
+	readonly clock?: Clock
 	readonly maxPending?: number
 	readonly maxPayloadBytes?: number
 	readonly duplicate?: `replay` | `reject`
@@ -55,14 +59,33 @@ export type RealtimeCommandServer = {
 	dispose(): void
 }
 
+function canonicalParameters(value: Json.Serializable): Json.Serializable {
+	if (Array.isArray(value)) return value.map(canonicalParameters)
+	if (typeof value !== `object` || value === null) return value
+	return Object.fromEntries(
+		Object.entries(value)
+			.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+			.map(([key, field]) => [key, canonicalParameters(field)]),
+	)
+}
+
 /** Bounded process-local idempotency. Persist application effects and receipts together for crash-safe execution. */
 export function createRealtimeCommandServer(
 	options: RealtimeCommandServerOptions,
 ): RealtimeCommandServer {
 	const maxRequests = options.maxRequests ?? 1_024
+	const maxPerActor = options.maxRequestsPerActor ?? Math.ceil(maxRequests / 2)
+	const retention = options.receiptRetentionMs ?? 300_000
+	const clock = options.clock ?? systemClock
 	const maxPending = options.maxPending ?? 64
 	const maxBytes = options.maxPayloadBytes ?? 65_536
-	for (const limit of [maxRequests, maxPending, maxBytes]) {
+	for (const limit of [
+		maxRequests,
+		maxPerActor,
+		retention,
+		maxPending,
+		maxBytes,
+	]) {
 		if (!Number.isSafeInteger(limit) || limit < 1)
 			throw new Error(`Command limits must be positive safe integers.`)
 	}
@@ -74,8 +97,25 @@ export function createRealtimeCommandServer(
 	}
 	const receipts = new Map<
 		string,
-		{ fingerprint: string; result: Promise<RealtimeCommandResult> }
+		{
+			actor: string
+			fingerprint: string
+			result: Promise<RealtimeCommandResult>
+		}
 	>()
+	const actorCounts = new Map<string, number>()
+	const expiration = new Map<string, number>()
+	const prune = (now: number): void => {
+		for (const [key, until] of expiration) {
+			if (until > now) break
+			expiration.delete(key)
+			const receipt = receipts.get(key)!
+			receipts.delete(key)
+			const count = actorCounts.get(receipt.actor)!
+			if (count > 1) actorCounts.set(receipt.actor, count - 1)
+			else actorCounts.delete(receipt.actor)
+		}
+	}
 	let pending = 0
 	let disposed = false
 	const report = (error: unknown): void => {
@@ -91,9 +131,9 @@ export function createRealtimeCommandServer(
 				actor: authenticated.actor,
 				session: authenticated.session,
 			})
-			const fingerprint = encodeRealtimePayload(input, maxBytes)
+			const encodedRequest = encodeRealtimePayload(input, maxBytes)
 			const candidate = (
-				fingerprint === null ? null : JSON.parse(fingerprint)
+				encodedRequest === null ? null : JSON.parse(encodedRequest)
 			) as Partial<RealtimeCommandRequest> | null
 			const identity: RealtimeCommandIdentity = {
 				requestId:
@@ -118,7 +158,7 @@ export function createRealtimeCommandServer(
 			})
 			if (disposed) return reject(`disposed`, `Command server is disposed.`)
 			if (
-				!fingerprint ||
+				!encodedRequest ||
 				!identity.requestId ||
 				!identity.resource ||
 				!context.actor ||
@@ -142,7 +182,27 @@ export function createRealtimeCommandServer(
 					return reject(`invalid`, `Invalid command parameters.`)
 				if (!(await handler.authorize(context, parameters.value)))
 					return reject(`unauthorized`, `Command is not authorized.`)
+				const safeParameters = encodeRealtimePayload(parameters.value, maxBytes)
+				if (safeParameters === null)
+					return reject(`invalid`, `Invalid command parameters.`)
+				const fingerprint = Array.from(
+					new Uint8Array(
+						await crypto.subtle.digest(
+							`SHA-256`,
+							new TextEncoder().encode(
+								JSON.stringify([
+									identity.resource,
+									canonicalParameters(
+										JSON.parse(safeParameters) as Json.Serializable,
+									),
+								]),
+							),
+						),
+					),
+					(byte) => byte.toString(16).padStart(2, `0`),
+				).join(``)
 				if (disposed) return reject(`disposed`, `Command server is disposed.`)
+				prune(clock.now())
 				const key = JSON.stringify([
 					context.actor,
 					context.session,
@@ -159,8 +219,9 @@ export function createRealtimeCommandServer(
 						return reject(`duplicate`, `Request ID was already used.`)
 					return structuredClone(await previous.result)
 				}
-				if (receipts.size >= maxRequests)
-					return reject(`capacity`, `Command receipt capacity reached.`)
+				const actorCount = actorCounts.get(context.actor) ?? 0
+				if (receipts.size >= maxRequests || actorCount >= maxPerActor)
+					return reject(`capacity`, `Command receipt capacity reached.`, true)
 				// Reserve the request before executing application code, including synchronous callbacks.
 				const result: Promise<RealtimeCommandResult> = Promise.resolve().then(
 					async () => {
@@ -197,11 +258,18 @@ export function createRealtimeCommandServer(
 						}
 					},
 				)
-				receipts.set(key, { fingerprint, result })
-				return structuredClone(await result)
+				receipts.set(key, { actor: context.actor, fingerprint, result })
+				actorCounts.set(context.actor, actorCount + 1)
+				const settled = await result
+				if (!disposed) expiration.set(key, clock.now() + retention)
+				return structuredClone(settled)
 			} catch (error) {
 				report(error)
-				return reject(`failed`, `Command could not be authorized or validated.`)
+				return reject(
+					`failed`,
+					`Command could not be authorized or validated.`,
+					true,
+				)
 			} finally {
 				pending--
 			}
@@ -209,6 +277,8 @@ export function createRealtimeCommandServer(
 		dispose() {
 			disposed = true
 			receipts.clear()
+			expiration.clear()
+			actorCounts.clear()
 		},
 	}
 }

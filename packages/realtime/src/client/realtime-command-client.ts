@@ -98,9 +98,20 @@ export function createRealtimeCommandClient(
 						return
 					}
 					controller.update({ status: `sending` })
-					const input = await options.request(
-						JSON.parse(encoded) as RealtimeCommandRequest,
-					)
+					let input: unknown
+					try {
+						input = await options.request(
+							JSON.parse(encoded) as RealtimeCommandRequest,
+						)
+					} catch (error) {
+						report(error)
+						controller.update({
+							status: `interrupted`,
+							reason: `transport-failed`,
+							recovery: `resnapshot`,
+						})
+						return
+					}
 					if (disposed) return
 					const response = encodeRealtimePayload(input, maxBytes)
 					if (response === null) throw new Error(`Invalid response.`)
@@ -136,7 +147,14 @@ export function createRealtimeCommandClient(
 						].includes(result.rejection.code) &&
 						typeof result.rejection.reason === `string`
 					) {
-						controller.update(result)
+						controller.update({
+							status: `rejected`,
+							retryable: result.retryable,
+							rejection: Object.freeze({
+								code: result.rejection.code,
+								reason: result.rejection.reason,
+							}),
+						})
 					} else throw new Error(`Invalid command result.`)
 				} catch (error) {
 					report(error)

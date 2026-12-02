@@ -4,6 +4,7 @@ import {
 	createRealtimeCommandServer,
 	realtimeCommandHandler,
 } from "@atom.io/realtime/server"
+import { VirtualClock } from "@atom.io/realtime/testing/headless"
 import { z } from "zod"
 
 const command = realtimeCommand({
@@ -85,8 +86,11 @@ describe(`validated commands`, () => {
 
 	test(`bounds receipt retention without evicting deduplication evidence`, async () => {
 		const execute = vi.fn(() => 3)
+		const clock = new VirtualClock()
 		const server = createRealtimeCommandServer({
 			maxRequests: 1,
+			clock,
+			receiptRetentionMs: 10,
 			handlers: [
 				realtimeCommandHandler(command, { authorize: () => true, execute }),
 			],
@@ -94,9 +98,16 @@ describe(`validated commands`, () => {
 		await server.handle(context, request)
 		expect(
 			await server.handle(context, { ...request, requestId: `two` }),
-		).toMatchObject({ rejection: { code: `capacity` }, retryable: false })
+		).toMatchObject({ rejection: { code: `capacity` }, retryable: true })
 		expect((await server.handle(context, request)).status).toBe(`accepted`)
 		expect(execute).toHaveBeenCalledTimes(1)
+		clock.advance(10)
+		expect(
+			await server.handle(context, { ...request, requestId: `two` }),
+		).toMatchObject({
+			status: `accepted`,
+		})
+		expect(execute).toHaveBeenCalledTimes(2)
 	})
 
 	test(`bounds concurrent validation and blocks disposal during authorization`, async () => {
@@ -464,4 +475,92 @@ test.each([
 	expect(
 		await client.submit(command, 1, request.requestId).settled,
 	).toMatchObject({ status: `interrupted`, reason: `invalid-response` })
+})
+
+test(`compares validated command parameters and protects remaining capacity for other actors`, async () => {
+	const definition = realtimeCommand({
+		name: `pair`,
+		parameters: z.object({ first: z.number(), second: z.number() }),
+		result: z.number(),
+	})
+	const execute = vi.fn(() => 3)
+	const server = createRealtimeCommandServer({
+		maxRequests: 2,
+		handlers: [
+			realtimeCommandHandler(definition, { authorize: () => true, execute }),
+		],
+	})
+	const input = {
+		...request,
+		resource: definition.name,
+		parameters: { first: 1, second: 2 },
+	}
+	const result = await server.handle(context, input)
+	expect(
+		await server.handle(context, {
+			...input,
+			ignored: true,
+			parameters: { second: 2, ignored: `ignored`, first: 1 },
+		}),
+	).toEqual(result)
+	expect(execute).toHaveBeenCalledTimes(1)
+	expect(
+		await server.handle(context, { ...input, requestId: `two` }),
+	).toMatchObject({
+		rejection: { code: `capacity` },
+	})
+	expect(await server.handle({ ...context, actor: `bob` }, input)).toMatchObject(
+		{
+			status: `accepted`,
+		},
+	)
+})
+
+test(`distinguishes pre-execution errors and exposes only immutable rejection fields`, async () => {
+	const execute = vi.fn(() => 3)
+	const server = createRealtimeCommandServer({
+		handlers: [
+			realtimeCommandHandler(command, {
+				authorize: () => {
+					throw new Error(`lookup failed`)
+				},
+				execute,
+			}),
+		],
+	})
+	expect(await server.handle(context, request)).toMatchObject({
+		status: `rejected`,
+		retryable: true,
+	})
+	expect(execute).not.toHaveBeenCalled()
+	const client = createRealtimeCommandClient({
+		session: context.session,
+		request: (identity) =>
+			Promise.resolve({
+				...identity,
+				value: `extra`,
+				status: `rejected`,
+				retryable: false,
+				rejection: { code: `failed`, reason: `failed`, extra: `extra` },
+			}),
+	})
+	const receipt = await client.submit(command, 2, `one`).settled
+	expect(receipt).toEqual({
+		status: `rejected`,
+		retryable: false,
+		rejection: { code: `failed`, reason: `failed` },
+		resource: request.resource,
+		session: request.session,
+		requestId: request.requestId,
+	})
+	if (receipt.status === `rejected`)
+		expect(Object.isFrozen(receipt.rejection)).toBe(true)
+	const disconnected = createRealtimeCommandClient({
+		session: context.session,
+		request: () => Promise.reject(new Error(`closed`)),
+	})
+	expect(await disconnected.submit(command, 2, `one`).settled).toMatchObject({
+		status: `interrupted`,
+		reason: `transport-failed`,
+	})
 })

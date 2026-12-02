@@ -15,7 +15,7 @@ export type RealtimeRequestResult<Value, Rejection> =
 	| { readonly status: `superseded`; readonly supersededBy: string }
 	| {
 			readonly status: `interrupted`
-			readonly reason: `disposed` | `invalid-response`
+			readonly reason: `disposed` | `invalid-response` | `transport-failed`
 			readonly recovery: `resnapshot`
 	  }
 

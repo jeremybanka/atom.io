@@ -23,16 +23,18 @@ existing submission hook.
 ## duplicates and failures
 
 By default the server replays the same result for an identical request ID and
-payload within the same actor/session. Concurrent duplicates execute once.
-Changing the content under an existing ID returns a collision. The optional
-reject policy returns an explicit duplicate rejection instead. Authorization is
-checked again before replaying a retained response.
+validated parameters within the same actor/session. Object key order and fields
+the parameter schema discards do not affect the replay. Concurrent duplicates
+execute once. Changing the command or validated parameters under an existing ID
+returns a collision. The optional reject policy returns an explicit duplicate
+rejection instead. Authorization is checked again before replaying a result.
 
-Receipt retention and pending work have explicit bounds. The server rejects new
-requests when receipt capacity is exhausted; it never silently evicts evidence
-and executes an old request again. Scope servers to bounded connection/session
-lifetimes or provide an application-level durable command service for longer
-lived workloads. Dispose the controller at the end of its ownership boundary.
+The server retains settled results for five minutes by default and keeps
+in-flight results until completion. When the global or per-actor limit is
+reached, new requests receive a retryable capacity rejection. A request ID can
+execute again after its receipt expires. Set a retention window that covers the
+application's expected recovery time. To replay after reconnect, keep the command
+server and its authenticated session identity across transport connections.
 
 This implementation provides process-local idempotency. It cannot guarantee
 exactly-once effects across a process crash. Production commands that change a
@@ -52,7 +54,9 @@ incompatibility produces a safe terminal rejection.
 <Exhibit src="realtime/negotiate-protocol.ts" />
 
 The gate runs once per authenticated connection and waits for asynchronous
-service installation during disposal. It does not inject a handshake into legacy
+service installation during disposal. Use the setup callback's cleanup
+registration for services installed before setup completes. If a later step
+fails, the gate releases the registered services and returns a rejected result. It does not inject a handshake into legacy
 Rigid or Mosaic APIs: the host must exchange offers, deliver the result, and
 install those APIs only inside the gate. Existing applications require an explicit
 rollout before enforcing negotiation.

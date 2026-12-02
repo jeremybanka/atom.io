@@ -21,6 +21,8 @@ export type RealtimeProtocolResult =
 				| `incompatible-version`
 				| `missing-capability`
 				| `incompatible-model`
+				| `disposed`
+				| `setup-failed`
 			readonly reason: string
 			readonly retryable: false
 	  }

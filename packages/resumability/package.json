@@ -85,7 +85,7 @@
 		"@types/bun": "npm:bun-types@1.4.5",
 		"@types/node": "26.6.11",
 		"@vitest/coverage-v8": "5.1.2",
-		"astro": "7.4.13",
+		"astro": "7.4.14",
 		"atom.io": "workspace:*",
 		"breakage": "0.10.2",
 		"esbuild": "0.28.2",

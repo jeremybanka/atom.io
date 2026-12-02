@@ -171,6 +171,14 @@
 			"automerge": false
 		},
 		{
+			"description": "Preserve @atom.io/react 0.2 coverage in the released React 19 devtools environment.",
+			"matchFileNames": [
+				"packages/devtools/peer-environments/released-react19/package.json"
+			],
+			"matchPackageNames": ["@atom.io/react"],
+			"allowedVersions": "^0.2.1"
+		},
+		{
 			"description": "Keep released SDK representatives on the 0.53 compatibility era.",
 			"matchFileNames": ["packages/*/peer-environments/released-*/package.json"],
 			"matchPackageNames": ["atom.io"],

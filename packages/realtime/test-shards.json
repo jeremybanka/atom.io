@@ -34,6 +34,7 @@
 		"__tests__/public/realtime/mosaic-text-range-controller.test.ts",
 		"__tests__/public/realtime/mosaic-text-range.test.tsx",
 		"__tests__/public/realtime/mosaic-text-root.test.ts",
+		"__tests__/public/realtime/pull-selector.test.ts",
 		"__tests__/public/realtime/realtime-command.test.ts",
 		"__tests__/public/realtime/realtime-protocol.test.ts",
 		"__tests__/public/realtime/rigid-mutable.test.ts",

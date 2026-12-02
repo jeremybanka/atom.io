@@ -17,7 +17,7 @@ import { retainVersionedMutable } from "./pull-versioned-mutable.ts"
 
 type SharedSelectorWatcher = {
 	consumers: number
-	stop: () => void
+	stop?: () => void
 }
 
 const selectorWatchers = new WeakMap<
@@ -53,7 +53,7 @@ export function pullSelectorRoots(
 	}
 
 	const existing = bySubject.get(subject)
-	const watcher = existing ?? { consumers: 0, stop: () => {} }
+	const watcher: SharedSelectorWatcher = existing ?? { consumers: 0 }
 	watcher.consumers++
 	if (!existing) {
 		bySubject.set(subject, watcher)
@@ -71,7 +71,7 @@ export function pullSelectorRoots(
 		released = true
 		if (--watcher.consumers === 0) {
 			bySubject.delete(subject)
-			watcher.stop()
+			watcher.stop?.()
 		}
 	}
 }

@@ -1,7 +1,11 @@
 import { EventEmitter } from "node:events"
 
 import type { Socket } from "@atom.io/realtime"
-import { pullSelector, pullSelectorFamilyMember } from "@atom.io/realtime/client"
+import {
+	pullAtom,
+	pullSelector,
+	pullSelectorFamilyMember,
+} from "@atom.io/realtime/client"
 import { type ReadonlyPureSelectorOptions, Silo } from "atom.io"
 import { vi } from "vitest"
 
@@ -33,23 +37,32 @@ describe.each([`selector`, `selector-family member`] as const)(
 					isProduction: false,
 				})
 				const { socket, events, emit } = testSocket()
-				const pickSecond = silo.atom({ key: `pickSecond`, default: false })
-				const first = silo.atom({ key: `first`, default: 1 })
-				const second = silo.atom({ key: `second`, default: 2 })
-				const get: ReadonlyPureSelectorOptions<number>[`get`] = ({ get }) =>
-					get(get(pickSecond) ? second : first)
-				const family = silo.selectorFamily<number, string>({
-					key: `family`,
-					get: () => get,
+				const pickSecondAtom = silo.atom<boolean>({
+					key: `pickSecond`,
+					default: false,
 				})
-				const selected =
+				const firstAtom = silo.atom<number>({ key: `first`, default: 1 })
+				const secondAtom = silo.atom<number>({ key: `second`, default: 2 })
+				const readSelection: ReadonlyPureSelectorOptions<number>[`get`] = ({
+					get,
+				}) => get(get(pickSecondAtom) ? secondAtom : firstAtom)
+				const selectionSelectors = silo.selectorFamily<number, string>({
+					key: `selection`,
+					get: () => readSelection,
+				})
+				const selectedSelector =
 					kind === `selector`
-						? silo.selector({ key: `selector`, get })
-						: silo.findState(family, `member`)
+						? silo.selector<number>({ key: `selector`, get: readSelection })
+						: silo.findState(selectionSelectors, `member`)
 				const pull = () =>
 					kind === `selector`
-						? pullSelector(silo.store, socket, selected)
-						: pullSelectorFamilyMember(silo.store, socket, family, `member`)
+						? pullSelector(silo.store, socket, selectedSelector)
+						: pullSelectorFamilyMember(
+								silo.store,
+								socket,
+								selectionSelectors,
+								`member`,
+							)
 				const releases = [pull(), pull()] as const
 				const [release, releaseRemaining] =
 					releasedIndex === 0 ? releases : [releases[1], releases[0]]
@@ -60,17 +73,17 @@ describe.each([`selector`, `selector-family member`] as const)(
 					vi.runAllTimers()
 					expect(emit.mock.calls).toEqual([[`sub:pickSecond`], [`sub:first`]])
 
-					silo.setState(pickSecond, true)
+					silo.setState(pickSecondAtom, true)
 					expect(emit).toHaveBeenCalledWith(`sub:second`)
 					events.emit(`serve:second`, 42)
-					expect(silo.getState(selected)).toBe(42)
+					expect(silo.getState(selectedSelector)).toBe(42)
 					vi.runAllTimers()
 					expect(emit).toHaveBeenCalledWith(`unsub:first`)
 					expect(events.listenerCount(`serve:first`)).toBe(0)
 
 					emit.mockClear()
 					releaseRemaining()
-					silo.setState(pickSecond, false)
+					silo.setState(pickSecondAtom, false)
 					vi.runAllTimers()
 					expect(emit.mock.calls).toEqual([
 						[`unsub:pickSecond`],
@@ -100,59 +113,106 @@ test.each([
 		isProduction: false,
 	})
 	const { socket, events, emit } = testSocket()
-	const pickSecond = silo.atomFamily<boolean, string>({
+	const pickSecondAtoms = silo.atomFamily<boolean, string>({
 		key: `pickSecond`,
 		default: false,
 	})
-	const first = silo.atom({ key: `first`, default: 1 })
-	const alternate = silo.atom({ key: `alternate`, default: 2 })
-	const second = silo.atom({ key: `second`, default: 3 })
-	let initial = first
-	const family = silo.selectorFamily<number, string>({
-		key: `family`,
+	const firstAtom = silo.atom<number>({ key: `first`, default: 1 })
+	const alternateAtom = silo.atom<number>({ key: `alternate`, default: 2 })
+	const secondAtom = silo.atom<number>({ key: `second`, default: 3 })
+	let initialAtom = firstAtom
+	const selectionSelectors = silo.selectorFamily<number, string>({
+		key: `selection`,
 		get: (key) => {
-			const root = initial
-			return ({ get }) => get(get(pickSecond, key) ? second : root)
+			const root = initialAtom
+			return ({ get }) => get(get(pickSecondAtoms, key) ? secondAtom : root)
 		},
 	})
 	const releaseOriginal = pullSelectorFamilyMember(
 		silo.store,
 		socket,
-		family,
+		selectionSelectors,
 		`member`,
 	)
-	silo.disposeState(family, `member`)
-	silo.disposeState(pickSecond, `member`)
-	if (replaceRoot) initial = alternate
+	silo.disposeState(selectionSelectors, `member`)
+	silo.disposeState(pickSecondAtoms, `member`)
+	if (replaceRoot) initialAtom = alternateAtom
 	const releaseReplacement = pullSelectorFamilyMember(
 		silo.store,
 		socket,
-		family,
+		selectionSelectors,
 		`member`,
 	)
-	const branch = silo.findState(pickSecond, `member`)
+	const branchAtom = silo.findState(pickSecondAtoms, `member`)
 	try {
 		releaseOriginal()
 		vi.runAllTimers()
-		expect(events.listenerCount(`serve:${branch.key}`)).toBe(1)
-		expect(events.listenerCount(`serve:${initial.key}`)).toBe(1)
-		events.emit(`serve:${initial.key}`, 10)
-		expect(silo.getState(family, `member`)).toBe(10)
+		expect(events.listenerCount(`serve:${branchAtom.key}`)).toBe(1)
+		expect(events.listenerCount(`serve:${initialAtom.key}`)).toBe(1)
+		events.emit(`serve:${initialAtom.key}`, 10)
+		expect(silo.getState(selectionSelectors, `member`)).toBe(10)
 
-		silo.setState(branch, true)
+		silo.setState(branchAtom, true)
 		expect(emit).toHaveBeenCalledWith(`sub:second`)
 		events.emit(`serve:second`, 42)
-		expect(silo.getState(family, `member`)).toBe(42)
+		expect(silo.getState(selectionSelectors, `member`)).toBe(42)
 		vi.runAllTimers()
-		expect(events.listenerCount(`serve:${initial.key}`)).toBe(0)
+		expect(events.listenerCount(`serve:${initialAtom.key}`)).toBe(0)
 
 		releaseReplacement()
 		vi.runAllTimers()
-		expect(events.listenerCount(`serve:${branch.key}`)).toBe(0)
+		expect(events.listenerCount(`serve:${branchAtom.key}`)).toBe(0)
 		expect(events.listenerCount(`serve:second`)).toBe(0)
 	} finally {
 		releaseOriginal()
 		releaseReplacement()
+		vi.runAllTimers()
+		vi.useRealTimers()
+	}
+})
+
+test(`rolls back an incomplete selector pull and can retry`, () => {
+	vi.useFakeTimers()
+	const silo = new Silo({
+		name: `selector-pulls`,
+		lifespan: `ephemeral`,
+		isProduction: false,
+	})
+	const otherSilo = new Silo({
+		name: `other-pulls`,
+		lifespan: `ephemeral`,
+		isProduction: false,
+	})
+	const { socket, events, emit } = testSocket()
+	const firstAtom = silo.atom<number>({ key: `first`, default: 1 })
+	const secondAtom = silo.atom<number>({ key: `second`, default: 2 })
+	otherSilo.install([secondAtom], silo.store)
+	const sumSelector = silo.selector<number>({
+		key: `sum`,
+		get: ({ get }) => get(firstAtom) + get(secondAtom),
+	})
+	const releaseConflict = pullAtom(otherSilo.store, socket, secondAtom)
+	try {
+		expect(() => pullSelector(silo.store, socket, sumSelector)).toThrow(
+			`bound to another store`,
+		)
+		expect(emit).toHaveBeenCalledWith(`sub:first`)
+		vi.runAllTimers()
+		expect(events.listenerCount(`serve:first`)).toBe(0)
+		expect(events.listenerCount(`serve:second`)).toBe(1)
+
+		releaseConflict()
+		vi.runAllTimers()
+		const releaseRetry = pullSelector(silo.store, socket, sumSelector)
+		try {
+			events.emit(`serve:first`, 10)
+			events.emit(`serve:second`, 20)
+			expect(silo.getState(sumSelector)).toBe(30)
+		} finally {
+			releaseRetry()
+		}
+	} finally {
+		releaseConflict()
 		vi.runAllTimers()
 		vi.useRealTimers()
 	}

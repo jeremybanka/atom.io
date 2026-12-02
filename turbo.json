@@ -180,6 +180,19 @@
 				"$TURBO_ROOT$/eslint.config.ts"
 			]
 		},
+		"//#lint:eslint:astro-template": {
+			"dependsOn": [
+				"@atom.io/devtools#build",
+				"@atom.io/eslint-plugin#build",
+				"@atom.io/spa#build",
+				"resumability#build"
+			],
+			"inputs": [
+				"eslint.config.ts",
+				"scripts/lint-common.ts",
+				"templates/spa-astro-ssr/**"
+			]
+		},
 		"lint:oxlint": {
 			"dependsOn": ["build", "^build"],
 			"inputs": [

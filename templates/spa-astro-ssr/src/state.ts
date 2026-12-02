@@ -43,7 +43,7 @@ const shelfTargetAtoms = atomFamily<number, number>({
 	key: `shelfTarget`,
 	default: (id) => (id === 1 ? 30 : 20),
 })
-const targetSelectors = selectorFamily<number, number>({
+const targetStockSelectors = selectorFamily<number, number>({
 	key: `targetStock`,
 	get:
 		(id) =>
@@ -51,20 +51,20 @@ const targetSelectors = selectorFamily<number, number>({
 			get(shelfTargetAtoms, id) +
 			(get(marketDayAtom) ? get(marketReserveAtom) : 0),
 })
-export const reorderSelectors = selectorFamily<number | null, number>({
+export const reorderUnitsSelectors = selectorFamily<number | null, number>({
 	key: `reorderUnits`,
 	get:
 		(id) =>
 		({ get }) => {
 			const product = get(productAtoms, id)
 			if (product instanceof Promise || product instanceof Error) return null
-			return Math.max(0, get(targetSelectors, id) - product.stock)
+			return Math.max(0, get(targetStockSelectors, id) - product.stock)
 		},
 })
-export const purchaseOrderSelector = selector<number | null>({
+export const purchaseOrderUnitsSelector = selector<number | null>({
 	key: `purchaseOrderUnits`,
 	get: ({ get }) => {
-		const quantities = productIds.map((id) => get(reorderSelectors, id))
+		const quantities = productIds.map((id) => get(reorderUnitsSelectors, id))
 		return quantities.reduce<number | null>(
 			(total, units) =>
 				total === null || units === null ? null : total + units,

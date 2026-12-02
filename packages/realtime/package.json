@@ -1,6 +1,6 @@
 {
 	"name": "@atom.io/realtime",
-	"version": "0.2.0",
+	"version": "0.2.1",
 	"description": "Realtime collaboration, clients, servers, and testing for atom.io.",
 	"homepage": "https://atom.io.fyi/docs/realtime",
 	"repository": {

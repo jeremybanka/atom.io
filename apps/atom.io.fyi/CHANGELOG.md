@@ -1,5 +1,26 @@
 # atom.io.fyi
 
+## 0.2.125
+
+### Patch Changes
+
+- 01a3825: Add validated, authorized commands with bounded process-local duplicate handling, correlated submission receipts, and explicit protocol admission helpers. Support a separate wire schema for transformed command results and preserve the server's settled value. Preserve guarded socket identity across reconnect and prevent removed listeners from receiving queued validation results.
+- Updated dependencies [f5cf5b5]
+- Updated dependencies [fd92130]
+- Updated dependencies [3502650]
+- Updated dependencies [01a3825]
+- Updated dependencies [dbe5c88]
+- Updated dependencies [aca4877]
+- Updated dependencies [3d59efe]
+- Updated dependencies [a6b4031]
+- Updated dependencies [21f8230]
+- Updated dependencies [01a3825]
+  - atom.io@0.54.20
+  - @atom.io/devtools@0.2.3
+  - @atom.io/react@0.3.0
+  - @atom.io/solid@0.2.0
+  - @atom.io/spa@0.0.14
+
 ## 0.2.124
 
 ### Patch Changes

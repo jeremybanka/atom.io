@@ -7,10 +7,12 @@ import type {
 	StandardSchemaV1,
 } from "@atom.io/realtime"
 import {
+	createHydrationSender,
 	employSocket,
 	encodeRealtimePayload,
 	isRigidRecord,
 	isRigidRevision,
+	REALTIME_HYDRATION_CHUNKS,
 	rigidEvents,
 	systemClock,
 } from "@atom.io/realtime"
@@ -33,6 +35,8 @@ export type RigidStateServerOptions<
 	/** Authorize at subscription, delivery, claim, renewal and write acceptance. */
 	readonly authorize: (identity: Identity, access: `read` | `write`) => boolean
 	readonly resource?: string
+	readonly modelVersion?: number
+	readonly chunkBytes?: number
 	readonly clock?: Clock
 	readonly leaseDurationMs?: number
 	readonly maxMessageBytes?: number
@@ -67,13 +71,19 @@ export function createRigidStateServer<
 		if (!Number.isSafeInteger(value) || value < 1)
 			throw new Error(`Rigid limits must be positive safe integers`)
 	}
-	const events = rigidEvents(options.resource ?? options.token.key)
+	const resource = options.resource ?? options.token.key
+	const modelVersion = options.modelVersion ?? 1
+	if (!isRigidRevision(modelVersion))
+		throw new Error(`Invalid Rigid model version.`)
+	const transfer = createHydrationSender(maxBytes, options.chunkBytes)
+	const events = rigidEvents(resource)
 	const epoch = options.epoch ?? crypto.randomUUID()
 	if (!epoch) throw new Error(`Rigid epoch must not be empty`)
 	type Connection = {
 		socket: Socket
 		identity: Identity
 		subscription: string | null
+		chunks: boolean
 		active: boolean
 		revoked: boolean
 		delivery: number
@@ -97,11 +107,22 @@ export function createRigidStateServer<
 	let revision = 0
 	let disposed = false
 	let tail = Promise.resolve()
-	const snapshot = (): RigidSnapshot<Value> => ({
+	const snapshotAt = (
+		value: Value,
+		nextRevision: number,
+	): RigidSnapshot<Value> => ({
+		identity: {
+			resource,
+			modelVersion,
+			revision: nextRevision,
+			snapshotId: JSON.stringify([epoch, nextRevision]),
+		},
 		epoch,
-		revision,
-		value: getFromStore(options.store, options.token),
+		revision: nextRevision,
+		value,
 	})
+	const snapshot = (): RigidSnapshot<Value> =>
+		snapshotAt(getFromStore(options.store, options.token), revision)
 	const permitted = (
 		connection: Connection,
 		access: `read` | `write`,
@@ -116,24 +137,49 @@ export function createRigidStateServer<
 		connection: Connection,
 		message: Record<string, Json.Serializable>,
 		delivery = connection.delivery + 1,
-	): { frame: Json.Serializable } | { reason: string } => {
+	): { frames: Json.Serializable[] } | { reason: string } => {
+		const subscription = connection.subscription
 		try {
-			// Match the JSON serializer used by Socket.IO, including toJSON and
-			// optional properties. The native transport can impose further limits.
+			// Match the ordinary Socket.IO representation before validating frames.
 			const encoded = JSON.stringify({
 				protocol: 1,
-				subscription: connection.subscription,
+				subscription,
 				delivery,
 				...message,
 			})
 			if (wireBytes.encode(encoded).length > maxBytes)
 				return { reason: `The resource exceeds the Rigid delivery budget.` }
 			const frame = JSON.parse(encoded) as Json.Serializable
-			if (connection.socket.canEncodeEvent?.(events.response, frame) === false)
+			const frames: Json.Serializable[] = []
+			if (
+				connection.chunks &&
+				options.chunkBytes !== undefined &&
+				subscription !== null &&
+				message[`snapshot`] !== undefined
+			) {
+				if (
+					!transfer(
+						frame,
+						(part) => {
+							frames.push(part)
+						},
+						{
+							correlation: { kind: `rigid`, subscription, delivery },
+						},
+					)
+				)
+					return { reason: `The resource exceeds the Rigid transfer budget.` }
+			} else frames.push(frame)
+			if (
+				frames.some(
+					(part) =>
+						connection.socket.canEncodeEvent?.(events.response, part) === false,
+				)
+			)
 				return {
 					reason: `The resource exceeds the transport delivery budget or encoding limits.`,
 				}
-			return { frame }
+			return { frames }
 		} catch {
 			return { reason: `The resource cannot be serialized as JSON.` }
 		}
@@ -145,14 +191,14 @@ export function createRigidStateServer<
 		if (!connection.active || connection.subscription === null) return false
 		const currentSubscription = connection.subscription
 		const currentDelivery = connection.delivery
+		const carriesSnapshot = Object.hasOwn(message, `snapshot`)
 		const encoded = encodeFrame(connection, message)
-		if (
-			!connection.active ||
-			connection.subscription !== currentSubscription ||
-			connection.delivery !== currentDelivery ||
-			(connection.revoked && message[`snapshot`] !== undefined)
-		)
-			return false
+		const stillCurrent = (delivery: number): boolean =>
+			connection.active &&
+			connection.subscription === currentSubscription &&
+			connection.delivery === delivery &&
+			(!carriesSnapshot || !connection.revoked)
+		if (!stillCurrent(currentDelivery)) return false
 		if (`reason` in encoded) {
 			if (
 				message[`kind`] === `state` &&
@@ -161,15 +207,48 @@ export function createRigidStateServer<
 				send(connection, { kind: `unavailable` })
 			return false
 		}
+		const delivery = ++connection.delivery
+		const isCurrent = (): boolean =>
+			(!carriesSnapshot || permitted(connection, `read`)) &&
+			stillCurrent(delivery)
 		try {
-			connection.delivery++
-			connection.socket.emit(events.response, encoded.frame)
-			return true
+			if (encoded.frames.length > 1 && connection.socket.emitBatch) {
+				if (
+					connection.socket.emitBatch(events.response, encoded.frames, isCurrent)
+				)
+					return true
+			} else {
+				for (const part of encoded.frames) {
+					if (!isCurrent()) return false
+					connection.socket.emit(events.response, part)
+				}
+				return true
+			}
 		} catch {
-			// Keep the subscription through transient backpressure.
-			if (message[`kind`] === `state`) send(connection, { kind: `unavailable` })
-			return false
+			/* Transport send failures are reported with a small control frame when possible. */
 		}
+		if (
+			carriesSnapshot &&
+			isCurrent() &&
+			!send(connection, { kind: `unavailable` }) &&
+			encoded.frames.length > 1
+		) {
+			const socket = connection.socket
+			if (
+				socket.emitBatch &&
+				`dispose` in socket &&
+				typeof socket.dispose === `function`
+			) {
+				try {
+					socket.dispose()
+				} catch {
+					/* Close failures cannot escape a store notification. */
+				} finally {
+					connection.dispose()
+				}
+			}
+		}
+		return false
 	}
 	const stateMessage = (
 		connection: Connection,
@@ -274,6 +353,7 @@ export function createRigidStateServer<
 				socket,
 				identity,
 				subscription: null,
+				chunks: false,
 				active: true,
 				revoked: false,
 				delivery: 0,
@@ -351,6 +431,7 @@ export function createRigidStateServer<
 						if (connection.subscription !== input[`subscription`])
 							release(connection)
 						connection.subscription = input[`subscription`]
+						connection.chunks = input[`transfer`] === REALTIME_HYDRATION_CHUNKS
 						connection.revoked = false
 						if (!permitted(connection, `read`)) revoke(connection)
 						else state(connection)
@@ -505,11 +586,7 @@ export function createRigidStateServer<
 								)
 								return
 							}
-							const proposed = {
-								epoch,
-								revision: revision + 1,
-								value: parsed.value,
-							}
+							const proposed = snapshotAt(parsed.value, revision + 1)
 							const frame = encodeFrame(
 								connection,
 								stateMessage(connection, proposed),

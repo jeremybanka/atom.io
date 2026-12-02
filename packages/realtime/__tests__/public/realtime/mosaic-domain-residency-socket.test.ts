@@ -1,6 +1,10 @@
 import {
+	createHydrationReceiver,
+	createHydrationSender,
+	createWebSocketTransport,
 	MOSAIC_DOMAIN_RESIDENCY_EVENTS,
 	type MosaicDomainResidencyAcceptedSlice,
+	REALTIME_HYDRATION_CHUNKS,
 } from "@atom.io/realtime"
 import { createMosaicDomainResidencySocketTransport } from "@atom.io/realtime/client"
 import { bindMosaicDomainResidencyServerSocket } from "@atom.io/realtime/server"
@@ -97,7 +101,13 @@ describe(`Mosaic Domain residency socket transport`, () => {
 		const cleanup = bindMosaicDomainResidencyServerSocket(
 			connection as never,
 			pair.server,
+			undefined,
+			{ chunkBytes: 13 },
 		)
+		let chunks = 0
+		pair.client.on(MOSAIC_DOMAIN_RESIDENCY_EVENTS.hydrateResult, (frame) => {
+			if (frame.transfer) chunks++
+		})
 		const transport = createMosaicDomainResidencySocketTransport(pair.client, {
 			idSource: (() => {
 				let id = 0
@@ -109,6 +119,7 @@ describe(`Mosaic Domain residency socket transport`, () => {
 		await expect(transport.hydrate([])).resolves.toMatchObject({
 			headRevision: 3,
 		})
+		expect(chunks).toBeGreaterThan(1)
 		await expect(transport.propose({} as never)).resolves.toMatchObject({
 			status: `rejected`,
 		})
@@ -611,4 +622,278 @@ test(`reports both subscription rejection and a failed unsubscribe`, async () =>
 	})
 	transport[Symbol.dispose]()
 	expect(pair.clientListenerCount(`connect`)).toBe(0)
+})
+
+test(`partial transfer metadata is bounded and decoding never exposes an incomplete checkpoint`, () => {
+	const collect = vi.fn()
+	const receiver = createHydrationReceiver(1024)
+	const wire: unknown[] = []
+	expect(
+		createHydrationSender(1024, 2)({ unicode: `é🌱` }, (part) => {
+			wire.push(part)
+		}),
+	).toBe(true)
+	const first = wire[0] as Record<string, unknown>
+	const last = wire.at(-1) as Record<string, unknown>
+	for (const partial of [
+		[wire[1]],
+		[first, first],
+		[first, { ...first, index: 1, bytes: 2048 }],
+		[first, { ...first, index: 1, id: `` }],
+		[{ ...first, data: `!` }],
+		[{ ...first, bytes: 2, count: 2, data: `YWJj` }],
+		[first, last],
+		[
+			{ ...first, index: 0, bytes: 3, count: 2, data: `YQ==` },
+			{ ...first, index: 1, bytes: 3, count: 2, data: `Yg==` },
+		],
+		[
+			{ ...first, index: 0, bytes: 2, count: 2, data: `YQ==` },
+			{ ...first, index: 1, bytes: 2, count: 2, data: `Yg==` },
+		],
+	]) {
+		const rejected = vi.fn()
+		for (const part of [...partial, ...wire.slice(1)])
+			receiver.read(part, collect, rejected)
+		expect(rejected).toHaveBeenCalled()
+		receiver.clear()
+		expect(collect).not.toHaveBeenCalled()
+	}
+	for (const part of wire) receiver.read(part, collect)
+	expect(collect).toHaveBeenCalledExactlyOnceWith({ unicode: `é🌱` })
+	for (const [max, size] of [
+		[0, 1],
+		[1, 2],
+		[2, 0],
+	] as const) {
+		expect(() => createHydrationSender(max, size)).toThrow(`limits`)
+	}
+	expect(() => createHydrationReceiver(0)).toThrow(`limits`)
+	expect(createHydrationSender(8192, 1)(`a`.repeat(4096), collect)).toBe(false)
+	expect(createHydrationSender(3)(`large`, collect)).toBe(false)
+	expect(createHydrationSender(100, 50)(1, collect)).toBe(true)
+	expect(collect).toHaveBeenLastCalledWith(1)
+})
+
+test(`unchunked hydration preserves legacy values and only fragments for a capable client`, async () => {
+	const pair = socketPair()
+	let nested: unknown = { known: true, optional: undefined }
+	for (let i = 0; i < 40; i++) nested = { child: nested }
+	const checkpoint = { headRevision: 2, members: [nested] }
+	const authority = { hydrate: () => Promise.resolve(checkpoint) }
+	const replies = vi.fn()
+	pair.client.on(MOSAIC_DOMAIN_RESIDENCY_EVENTS.hydrateResult, replies)
+	const stop = bindMosaicDomainResidencyServerSocket(
+		authority as never,
+		pair.server,
+		undefined,
+		{
+			chunkBytes: 64,
+		},
+	)
+	pair.client.emit(MOSAIC_DOMAIN_RESIDENCY_EVENTS.hydrate, {
+		requestId: `legacy`,
+		requests: [],
+	})
+	await vi.waitFor(() => {
+		expect(replies).toHaveBeenCalledExactlyOnceWith({
+			ok: true,
+			requestId: `legacy`,
+			value: checkpoint,
+		})
+	})
+	stop()
+	const plain = bindMosaicDomainResidencyServerSocket(
+		authority as never,
+		pair.server,
+	)
+	const transport = createMosaicDomainResidencySocketTransport(pair.client)
+	await expect(transport.hydrate([])).resolves.toStrictEqual(checkpoint)
+	transport[Symbol.dispose]()
+	plain()
+})
+
+test(`a bounded receiving client rejects only its oversized checkpoint without waiting for the timeout`, async () => {
+	const pair = socketPair()
+	let members = [`x`.repeat(512)]
+	const stop = bindMosaicDomainResidencyServerSocket(
+		{ hydrate: () => Promise.resolve({ members }) } as never,
+		pair.server,
+		undefined,
+		{ chunkBytes: 64 },
+	)
+	const transport = createMosaicDomainResidencySocketTransport(pair.client, {
+		maxHydrationBytes: 200,
+	})
+	await expect(transport.hydrate([])).rejects.toThrow(
+		`configured transfer budget`,
+	)
+	members = [`small`]
+	await expect(transport.hydrate([])).resolves.toEqual({ members })
+	transport[Symbol.dispose]()
+	stop()
+})
+
+test(`native transport rejects an entire fragmented reply that would exceed its buffer and can retry`, async () => {
+	class Wire extends EventTarget {
+		public readyState = 1
+		public bufferedAmount = 0
+		public sent: string[] = []
+		public peer?: Wire
+		public send(data: string): void {
+			this.sent.push(data)
+			this.peer?.dispatchEvent(new MessageEvent(`message`, { data }))
+		}
+		public close(): void {
+			this.readyState = 3
+			this.dispatchEvent(new Event(`close`))
+			if (this.peer) this.peer.readyState = 3
+			this.peer?.dispatchEvent(new Event(`close`))
+		}
+	}
+	const left = new Wire()
+	const right = new Wire()
+	left.peer = right
+	right.peer = left
+	const client = createWebSocketTransport(left, { sessionId: `client` })
+	const server = createWebSocketTransport(right, {
+		sessionId: `server`,
+		maxMessageBytes: 512,
+		maxBufferedBytes: 1_024,
+	})
+	let members = [`x`.repeat(800)]
+	const errors = vi.fn()
+	const stop = bindMosaicDomainResidencyServerSocket(
+		{ hydrate: () => Promise.resolve({ members }) } as never,
+		server,
+		undefined,
+		{ chunkBytes: 100, onError: errors },
+	)
+	const transport = createMosaicDomainResidencySocketTransport(client)
+	await expect(transport.hydrate([])).rejects.toThrow(`transport buffer budget`)
+	expect(right.sent).toHaveLength(1)
+	expect(JSON.parse(right.sent[0]).args[0]).toMatchObject({ ok: false })
+	members = [`x`.repeat(100)]
+	await expect(transport.hydrate([])).resolves.toEqual({ members })
+	const retried = right.sent.slice(1)
+	expect(retried.length).toBeGreaterThan(1)
+	expect(JSON.parse(retried[0]).args[0]).toMatchObject({
+		index: 0,
+		count: retried.length,
+	})
+	right.bufferedAmount = 1024
+	await expect(transport.hydrate([])).rejects.toThrow(`disconnected`)
+	expect(errors).toHaveBeenCalledWith(expect.any(Error))
+	expect(server.id).toBeUndefined()
+	transport[Symbol.dispose]()
+	stop()
+	client.dispose()
+	server.dispose()
+})
+
+test(`a fragment with a different request identity rejects the affected transfer`, () => {
+	const sender = createHydrationSender(1024, 4)
+	const receiver = createHydrationReceiver(1024)
+	const frames: unknown[] = []
+	const delivered = vi.fn()
+	const rejected = vi.fn()
+	const correlation = { kind: `residency` as const, requestId: `first` }
+	expect(
+		sender(
+			{ requestId: `first`, value: `text` },
+			(frame) => {
+				frames.push(frame)
+			},
+			{
+				correlation,
+			},
+		),
+	).toBe(true)
+	const [head, next, ...tail] = frames as Record<string, unknown>[]
+	expect(head[`transfer`]).toBe(REALTIME_HYDRATION_CHUNKS)
+	for (const frame of [
+		head,
+		{ ...next, correlation: { ...correlation, requestId: `other` } },
+		...tail,
+	]) {
+		receiver.read(frame, delivered, rejected)
+	}
+	expect(delivered).not.toHaveBeenCalled()
+	expect(rejected).toHaveBeenCalledExactlyOnceWith({
+		code: `invalid`,
+		correlation,
+	})
+})
+
+test(`a custom socket throwing after a fragment settles the request and permits a retry`, async () => {
+	const pair = socketPair()
+	const failure = new Error(`socket writer failed`)
+	const observed = vi.fn(() => {
+		throw new Error(`diagnostics unavailable`)
+	})
+	const original = pair.server.emit.bind(pair.server)
+	let shouldThrow = true
+	pair.server.emit = (event, payload) => {
+		if (shouldThrow && payload.index === 1) {
+			shouldThrow = false
+			throw failure
+		}
+		original(event, payload)
+	}
+	const checkpoint = { members: [`x`.repeat(160)] }
+	const stop = bindMosaicDomainResidencyServerSocket(
+		{ hydrate: () => Promise.resolve(checkpoint) } as never,
+		pair.server,
+		undefined,
+		{ chunkBytes: 100, onError: observed },
+	)
+	const transport = createMosaicDomainResidencySocketTransport(pair.client)
+	await expect(transport.hydrate([])).rejects.toThrow(
+		`could not deliver the response`,
+	)
+	expect(observed).toHaveBeenCalledWith(failure)
+	await expect(transport.hydrate([])).resolves.toEqual(checkpoint)
+	transport[Symbol.dispose]()
+	stop()
+})
+
+test(`an explicit residency limit still applies to an unfragmented response from an older socket`, async () => {
+	const pair = socketPair()
+	const checkpoint = { members: [`x`.repeat(500)] }
+	const stop = bindMosaicDomainResidencyServerSocket(
+		{ hydrate: () => Promise.resolve(checkpoint) } as never,
+		pair.server,
+	)
+	const transport = createMosaicDomainResidencySocketTransport(pair.client, {
+		maxHydrationBytes: 200,
+	})
+	await expect(transport.hydrate([])).rejects.toThrow(
+		`configured transfer budget`,
+	)
+	transport[Symbol.dispose]()
+	stop()
+})
+
+test(`a complete fragment stream cannot settle a different request through its body`, () => {
+	const sender = createHydrationSender(1024, 15)
+	const receiver = createHydrationReceiver(1024)
+	const frames: unknown[] = []
+	const delivered = vi.fn()
+	const rejected = vi.fn()
+	const correlation = { kind: `residency` as const, requestId: `expected` }
+	expect(
+		sender(
+			{ requestId: `different`, value: `text` },
+			(frame) => {
+				frames.push(frame)
+			},
+			{ correlation },
+		),
+	).toBe(true)
+	for (const frame of frames) receiver.read(frame, delivered, rejected)
+	expect(delivered).not.toHaveBeenCalled()
+	expect(rejected).toHaveBeenCalledExactlyOnceWith({
+		code: `invalid`,
+		correlation,
+	})
 })

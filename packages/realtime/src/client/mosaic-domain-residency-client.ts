@@ -4,6 +4,7 @@ import {
 	assertMosaicDomainBatchEnvelope,
 	assertMosaicDomainResidencyAcceptedSlice,
 	hydrateMosaicDomainBatches,
+	matchesRealtimeHydration,
 	MOSAIC_DOMAIN_BATCH_PROTOCOL_VERSION,
 	type MosaicAcceptedDomainBatchEnvelope,
 	type MosaicDomainBatchEnvelope,
@@ -114,6 +115,8 @@ export type MosaicDomainResidencyClientOptions<
 	readonly estimateBytes?: (snapshot: Json.Serializable) => number
 	readonly idSource?: (context: MosaicDomainResidencyIdContext) => string
 	readonly maxBufferedAcceptances?: number
+	/** Require identity even for custom or older transports. */
+	readonly requireHydrationIdentity?: boolean
 	readonly maxResidentBytes?: number
 	readonly maxResidentMembers?: number
 	readonly session: string
@@ -473,6 +476,22 @@ export function createMosaicDomainResidencyClient<
 			checkpoint.headRevision < 0
 		) {
 			throw new Error(`A Mosaic Domain residency revision is invalid.`)
+		}
+		if (
+			(options.requireHydrationIdentity || checkpoint.identity !== undefined) &&
+			!matchesRealtimeHydration(
+				checkpoint.identity,
+				JSON.stringify([
+					options.domain.identity.definition.key,
+					options.domain.identity.instance,
+				]),
+				options.domain.identity.definition.version,
+				checkpoint.headRevision,
+			)
+		) {
+			throw new Error(
+				`Mosaic Domain checkpoint identity does not match this resource.`,
+			)
 		}
 		const expectedIds = new Set(wire.map(({ id }) => id))
 		const resolutions = new Map<

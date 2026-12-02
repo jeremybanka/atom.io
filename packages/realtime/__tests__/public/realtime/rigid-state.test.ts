@@ -1010,12 +1010,113 @@ test(`a lost publication does not leave the writer permanently out of sequence`,
 	f.dispose()
 })
 
-test(`rejects writes outside either endpoint's byte budget without breaking the next sequence`, async () => {
-	const f = fixture(z.number(), { maxMessageBytes: 300 })
-	const a = f.addClient(`a`, true, { maxMessageBytes: 600 })
+test(`fragmented hydration validates the configured model and recovers a missing part on resubscribe`, async () => {
+	const f = fixture(z.number(), { chunkBytes: 24, modelVersion: 2 })
+	const incompatible = f.addClient(`older`, false)
 	await tick()
-	const local = `l`.repeat(600) as unknown as number
-	const remote = `r`.repeat(350) as unknown as number
+	expect(incompatible.client.state.status).toBe(`failed`)
+	expect(incompatible.silo.getState(incompatible.value)).toBe(-1)
+	const losePart = f.transport.use({
+		effect: { type: `drop` },
+		filter: {
+			direction: `server-to-client`,
+			predicate: ({ args }) => (args[0] as { index?: number }).index === 1,
+		},
+	})
+	const a = f.addClient(`a`, false, { modelVersion: 2, timeoutMs: 5 })
+	await tick()
+	expect(a.client.state).toMatchObject({
+		status: `unavailable`,
+		problem: { reason: `Snapshot fragments are invalid or out of order.` },
+	})
+	f.clock.advance(5)
+	expect(a.silo.getState(a.value)).toBe(-1)
+	losePart()
+	a.sockets.left.receive(`disconnect`, [])
+	a.sockets.left.receive(`connect`, [])
+	await tick()
+	expect(a.client.state.snapshot).toMatchObject({
+		value: 0,
+		identity: { resource: `token`, modelVersion: 2, revision: 0 },
+	})
+	f.dispose()
+})
+
+test(`a larger Rigid snapshot invalidates an older projection and the subscription recovers`, async () => {
+	const f = fixture(z.number(), { chunkBytes: 80, maxMessageBytes: 1024 })
+	const a = f.addClient(`budget`, false, { maxMessageBytes: 420 })
+	await tick()
+	expect(a.client.state.snapshot?.value).toBe(0)
+	Object.defineProperty(a.sockets.right, `canEncodeEvent`, {
+		value: (event: string, ...args: unknown[]) =>
+			new TextEncoder().encode(JSON.stringify({ event, args, v: 1 })).length <=
+			512,
+	})
+	f.authority.setState(f.token, `a`.repeat(580) as unknown as number)
+	await tick()
+	expect(a.client.state).toMatchObject({
+		status: `unavailable`,
+		snapshot: null,
+		problem: { reason: `The snapshot exceeds the configured transfer budget.` },
+	})
+	f.authority.setState(f.token, 9)
+	await tick()
+	expect(a.client.state.snapshot?.value).toBe(9)
+	f.dispose()
+})
+
+test(`an authority with chunks enabled still serves an unfragmented snapshot to an older subscriber`, () => {
+	const f = fixture(z.number(), { chunkBytes: 24 })
+	const sockets = f.transport.createDuplex(
+		{ id: `legacy`, role: `client` },
+		{ id: `authority`, role: `server` },
+	)
+	const stop = f.server.connect(sockets.right, `legacy`)
+	const received = vi.fn()
+	sockets.left.on(`rigid:response:token`, received)
+	sockets.left.emit(`rigid:request:token`, {
+		protocol: 1,
+		subscription: `legacy`,
+		kind: `subscribe`,
+	})
+	expect(received).toHaveBeenCalledExactlyOnceWith(
+		expect.objectContaining({
+			kind: `state`,
+			snapshot: expect.objectContaining({ value: 0 }),
+		}),
+	)
+	stop()
+	f.dispose()
+})
+
+test(`the first model version accepts an unfragmented snapshot from an older authority`, async () => {
+	const f = fixture()
+	const a = f.addClient(`legacy`, false)
+	await tick()
+	const { subscription } = a.requests[0]
+	a.sockets.right.emit(`rigid:response:token`, {
+		protocol: 1,
+		subscription: subscription as string,
+		delivery: 2,
+		kind: `state`,
+		status: `readonly`,
+		lease: null,
+		snapshot: { epoch: a.client.state.snapshot!.epoch, revision: 1, value: 42 },
+	})
+	await tick()
+	expect(a.client.state.snapshot).toMatchObject({
+		identity: { resource: `token`, modelVersion: 1, revision: 1 },
+		value: 42,
+	})
+	f.dispose()
+})
+
+test(`rejects writes outside either endpoint's byte budget without breaking the next sequence`, async () => {
+	const f = fixture(z.number(), { maxMessageBytes: 440 })
+	const a = f.addClient(`a`, true, { maxMessageBytes: 780 })
+	await tick()
+	const local = `l`.repeat(780) as unknown as number
+	const remote = `r`.repeat(480) as unknown as number
 	await expect(a.client.write(local)).resolves.toMatchObject({
 		status: `rejected`,
 		problem: { code: `invalid` },
@@ -1030,7 +1131,7 @@ test(`rejects writes outside either endpoint's byte budget without breaking the 
 })
 
 test(`keeps a reader subscribed through a temporarily unavailable snapshot`, async () => {
-	const f = fixture(z.number(), { maxMessageBytes: 300 })
+	const f = fixture(z.number(), { maxMessageBytes: 440 })
 	const a = f.addClient(`a`, false)
 	await tick()
 	f.authority.setState(f.token, `x`.repeat(400) as unknown as number)
@@ -1121,7 +1222,7 @@ test(`uses normal JSON projection semantics and rejects writes that cannot be de
 	const schema = z
 		.unknown()
 		.transform((value) => (value === 99 ? `x`.repeat(450) : value) as number)
-	const f = fixture(schema, { maxMessageBytes: 360 })
+	const f = fixture(schema, { maxMessageBytes: 540 })
 	const a = f.addClient(`a`, true, {
 		schema: z.unknown() as unknown as StandardSchemaV1<unknown, number>,
 	})
@@ -1318,3 +1419,29 @@ test.each([`version`, `lease`] as const)(
 		}
 	},
 )
+
+test(`revocation during fragmented delivery prevents the remaining fragments from being sent`, async () => {
+	const f = fixture(z.number(), { chunkBytes: 70 })
+	const a = f.addClient(`reader`, false)
+	await tick()
+	expect(a.client.state.snapshot?.value).toBe(0)
+	const original = a.sockets.right.emit.bind(a.sockets.right)
+	const parts = vi.fn()
+	a.sockets.right.emit = (event, ...args) => {
+		const first = args[0] as { index?: unknown }
+		if (typeof first.index === `number`) {
+			parts(first.index)
+			if (first.index === 0) {
+				f.denied.add(`reader`)
+				f.server.revalidate()
+			}
+		}
+		original(event, ...args)
+	}
+	f.authority.setState(f.token, 1)
+	await tick()
+	expect(parts.mock.calls).toEqual([[0]])
+	expect(a.client.state).toMatchObject({ status: `revoked`, snapshot: null })
+	expect(a.silo.getState(a.value)).toBe(0)
+	f.dispose()
+})

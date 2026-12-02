@@ -1227,7 +1227,12 @@ test.each([true, false])(
 					v: 1,
 					event: `rigid:request:value`,
 					args: [
-						{ protocol: 1, kind: `subscribe`, subscription: expect.any(String) },
+						{
+							protocol: 1,
+							kind: `subscribe`,
+							subscription: expect.any(String),
+							transfer: `realtime:hydration-chunk:v1`,
+						},
 					],
 				},
 			])
@@ -1283,12 +1288,12 @@ test(`Rigid recovers through native encoding limits and temporary send backpress
 	}
 	const clientSocket = createWebSocketTransport(clientWire, {
 		sessionId: `client`,
-		maxMessageBytes: 420,
+		maxMessageBytes: 520,
 	})
 	const serverSocket = createWebSocketTransport(serverWire, {
 		sessionId: `server`,
-		maxMessageBytes: 420,
-		maxBufferedBytes: 530,
+		maxMessageBytes: 520,
+		maxBufferedBytes: 690,
 	})
 	const f = new Silo({
 		name: `authority`,
@@ -1332,7 +1337,7 @@ test(`Rigid recovers through native encoding limits and temporary send backpress
 		await expect(client.write(`second`)).resolves.toMatchObject({
 			status: `accepted`,
 		})
-		serverWire.bufferedAmount = 370
+		serverWire.bufferedAmount = 520
 		f.setState(valueAtom, `x`.repeat(35))
 		expect(client.state.status).toBe(`unavailable`)
 		serverWire.bufferedAmount = 0
@@ -1349,4 +1354,37 @@ test(`Rigid recovers through native encoding limits and temporary send backpress
 		clientSocket.dispose()
 		serverSocket.dispose()
 	}
+})
+
+test(`WebSocket batches validate all frames and use the same failure teardown as one send`, () => {
+	const wire = new Wire()
+	wire.accept()
+	const onError = vi.fn()
+	const disconnected = vi.fn()
+	const observed = vi.fn()
+	const socket = createWebSocketTransport(wire, {
+		sessionId: `batch`,
+		maxMessageBytes: 120,
+		onError,
+	})
+	socket.on(`disconnect`, disconnected)
+	socket.onAnyOutgoing(observed)
+	expect(socket.emitBatch?.(`connect`, [1])).toBe(false)
+	expect(socket.emitBatch?.(`data`, [1, `x`.repeat(150)])).toBe(false)
+	expect(socket.emitBatch?.(`data`, [1, 2], () => false)).toBe(false)
+	expect(wire.sent).toEqual([])
+	expect(socket.emitBatch?.(`data`, [3, 4])).toBe(true)
+	expect(observed.mock.calls).toEqual([
+		[`data`, 3],
+		[`data`, 4],
+	])
+	const failure = new Error(`physical send failed`)
+	vi.spyOn(wire, `send`).mockImplementationOnce(() => {
+		throw failure
+	})
+	expect(socket.emitBatch?.(`data`, [5])).toBe(false)
+	expect(disconnected).toHaveBeenCalledOnce()
+	expect(onError).toHaveBeenCalledWith(failure)
+	expect(socket.emitBatch?.(`data`, [6])).toBe(false)
+	socket.dispose()
 })

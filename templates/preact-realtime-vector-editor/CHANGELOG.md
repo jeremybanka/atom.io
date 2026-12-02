@@ -1,5 +1,15 @@
 # @atom.io/template-preact-realtime-vector-editor
 
+## 0.1.21
+
+### Patch Changes
+
+- Updated dependencies [5a7befa]
+  - atom.io@0.54.21
+  - @atom.io/react@0.3.0
+  - @atom.io/realtime@0.2.1
+  - @atom.io/template-preact-svg-editor@0.1.22
+
 ## 0.1.20
 
 ### Patch Changes

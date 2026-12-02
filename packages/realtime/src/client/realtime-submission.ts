@@ -15,7 +15,7 @@ export type RealtimeSubmissionController<Identity, Value, Rejection> = {
 /** @internal The owning client keeps only unresolved receipts. */
 export function createRealtimeSubmission<Identity, Value, Rejection>(
 	identity: Identity,
-	onListenerError: (error: unknown) => void,
+	onListenerError?: (error: unknown) => void,
 ): RealtimeSubmissionController<Identity, Value, Rejection> {
 	type State = RealtimeSubmissionState<Identity, Value, Rejection>
 	type Result = Identity & RealtimeRequestResult<Value, Rejection>
@@ -30,7 +30,11 @@ export function createRealtimeSubmission<Identity, Value, Rejection>(
 		try {
 			listener(state)
 		} catch (error) {
-			onListenerError(error)
+			try {
+				void Promise.resolve(onListenerError?.(error)).catch(() => undefined)
+			} catch {
+				// Diagnostics cannot interrupt receipt settlement.
+			}
 		}
 	}
 	const receipt: RealtimeSubmission<Identity, Value, Rejection> = Object.freeze({

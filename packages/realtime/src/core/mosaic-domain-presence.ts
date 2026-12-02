@@ -20,6 +20,8 @@ export type MosaicDomainPresenceProposal<
 	readonly protocolVersion: MosaicDomainPresenceProtocolVersion
 	readonly sequence: number
 	readonly session: string
+	/** Deliver live only and omit from presence snapshots. */
+	readonly transient?: true
 	readonly value?: Json.Serializable
 }
 
@@ -88,12 +90,14 @@ export const MOSAIC_DOMAIN_PRESENCE_EVENTS: Readonly<{
 	accepted: string
 	proposal: string
 	result: string
+	signal: string
 	snapshot: string
 	snapshotResult: string
 }> = Object.freeze({
 	accepted: `atom.io:mosaic-domain-presence:accepted`,
 	proposal: `atom.io:mosaic-domain-presence:proposal`,
 	result: `atom.io:mosaic-domain-presence:result`,
+	signal: `atom.io:mosaic-domain-presence:signal`,
 	snapshot: `atom.io:mosaic-domain-presence:snapshot`,
 	snapshotResult: `atom.io:mosaic-domain-presence:snapshot-result`,
 })
@@ -172,6 +176,8 @@ export function assertMosaicDomainPresenceProposal(
 			`A Mosaic Domain presence sequence must be a positive integer.`,
 		)
 	}
+	if (Object.hasOwn(value, `transient`) && value[`transient`] !== true)
+		throw new Error(`Invalid signal delivery mode.`)
 	if (value[`kind`] !== `update` && value[`kind`] !== `clear`) {
 		throw new Error(`A Mosaic Domain presence kind is invalid.`)
 	}

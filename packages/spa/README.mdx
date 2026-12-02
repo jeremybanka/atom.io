@@ -33,6 +33,8 @@ import StorybookConfig from "./exhibits/storybook/.storybook/main.ts" with {
 import StorybookStory from "./exhibits/storybook/src/Welcome.stories.tsx" with {
   type: "code",
 };
+import BunConfig from "./exhibits/bunfig.toml" with { type: "code" };
+import RunBun from "./exhibits/run-bun.sh" with { type: "code" };
 import Main from "./exhibits/main.tsx" with { type: "code" };
 import Types from "./exhibits/tsconfig.json" with { type: "code" };
 import OptionalProps from "./exhibits/optional-props.tsx" with { type: "code" };
@@ -76,7 +78,7 @@ import StyleObjects from "./exhibits/style-objects.tsx" with { type: "code" };
 
 An experimental JSX framework whose state engine is atom.io. Components run once per mounted instance. Calls to accessors inside compiled JSX subscribe the affected DOM computations; atom.io updates those computations without rerunning component setup.
 
-The npm package is named @atom.io/spa. Its browser runtime, Vite compiler, server renderer, and Astro integration are implemented here. State and general reactions belong to atom.io.
+The npm package is named @atom.io/spa. Its browser runtime, JSX compiler, Vite and Bun plugins, server renderer, and Astro integration are implemented here. State and general reactions belong to atom.io.
 
 ## Start with the Astro template
 
@@ -173,6 +175,18 @@ Pass the SPA component to stage from @atom.io/spa/storybook and use the result a
 Storybook arg updates flow through SPA's reactive props and preserve the mounted component and its state, including when an HTML decorator wraps the story again. Storybook's reload action gives the story a fresh SPA root. After a host has left the document, SPA disposes the root and its subscriptions at the next microtask. SPA reserves the atom-io-spa-story custom element in the preview window.
 
 Pass SPA root options as the second argument to stage when a story needs capabilities or a store. Without a store option, roots use the implicit atom.io store. Pass a function that returns a fresh store in the root options to isolate each mount.
+
+## Bun
+
+On Bun 1.4.5 or later, register the SPA compiler in bunfig.toml.
+
+<BunConfig />
+
+Use the HTML and main.tsx entrypoints from the Vite example to start Bun's frontend dev server.
+
+<RunBun />
+
+The plugin also works with HTML routes served by Bun.serve in development mode. Keep state definitions in a separate module as in the hot-update example above. Editing a component-only module keeps existing atom values. Editing a state definition or changing a component's runtime exports reloads the page.
 
 ## Hooks
 

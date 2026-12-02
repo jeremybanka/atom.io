@@ -50,6 +50,10 @@
 			"development": "./dist/development/vite.js",
 			"import": "./dist/vite.js"
 		},
+		"./bun": {
+			"types": "./dist/bun.d.ts",
+			"import": "./dist/bun.js"
+		},
 		"./storybook": {
 			"types": "./dist/storybook.d.ts",
 			"development": "./dist/development/storybook.js",
@@ -178,7 +182,8 @@
 		"test:browser:storybook": "node scripts/storybook-browser-test.ts",
 		"test:browser:resumption": "node scripts/resumption-browser-test.ts && node scripts/resumption-browser-test.ts --dev",
 		"test:browser:layout": "node scripts/layout-browser-test.ts",
-		"test:browser:hmr": "node scripts/hmr-browser-test.ts && node scripts/hmr-astro-browser-test.ts",
+		"test:browser:hmr": "node scripts/hmr-browser-test.ts && node scripts/hmr-astro-browser-test.ts && pnpm test:browser:hmr:bun",
+		"test:browser:hmr:bun": "bun scripts/hmr-bun-browser-test.ts",
 		"test:browser:install": "playwright install --only-shell chromium",
 		"build:browser": "astro build --root __tests__/astro",
 		"build:browser:resumption": "astro build --root __tests__/resumption",
@@ -199,6 +204,7 @@
 		"@storybook/addon-docs": "11.0.7",
 		"@storybook/html-vite": "11.0.7",
 		"@tsdown/css": "0.23.11",
+		"@types/bun": "npm:bun-types@1.5.0",
 		"@types/node": "26.6.12",
 		"@types/three": "0.187.0",
 		"@vitest/coverage-v8": "5.1.2",

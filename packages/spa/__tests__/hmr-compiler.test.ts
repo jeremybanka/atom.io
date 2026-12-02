@@ -72,6 +72,12 @@ it.each([
 it(`reloads plain modules with state definitions or runtime exports`, () => {
 	expect(
 		requiresModuleReload(
+			`const identity = <T>(value: T) => value; export const value = identity(1)`,
+			`state.ts`,
+		),
+	).toBe(true)
+	expect(
+		requiresModuleReload(
 			`import { atom as createState } from 'atom.io'; const token = createState({key:'x',default:0})`,
 			`state.ts`,
 		),

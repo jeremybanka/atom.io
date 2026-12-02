@@ -58,7 +58,7 @@ function stateIn(program: Node): boolean {
 }
 
 export function requiresModuleReload(code: string, filename: string): boolean {
-	const program = parseSync(filename, code, { lang: `tsx` }).program
+	const { program } = parseSync(filename, code)
 	return (
 		stateIn(program) ||
 		program.body.some((node) => {

@@ -1,6 +1,6 @@
 {
 	"name": "atom.io",
-	"version": "0.54.20",
+	"version": "0.54.21",
 	"description": "Versatile state engine for TypeScript applications.",
 	"homepage": "https://atom.io.fyi",
 	"repository": {

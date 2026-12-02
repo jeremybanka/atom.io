@@ -1,5 +1,15 @@
 # @atom.io/template-spa-astro-ssr
 
+## 0.0.24
+
+### Patch Changes
+
+- 5a7befa: Align the Astro SSR template's selector variable names with their state keys so the app and its documentation examples pass the atom.io ESLint naming rule.
+- Updated dependencies [5a7befa]
+  - atom.io@0.54.21
+  - resumability@0.0.3
+  - @atom.io/spa@0.0.14
+
 ## 0.0.23
 
 ### Patch Changes

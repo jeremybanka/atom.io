@@ -1,4 +1,6 @@
 import {
+	createHydrationSender,
+	encodeHydrationPayload,
 	MOSAIC_DOMAIN_RESIDENCY_EVENTS,
 	type MosaicDomainResidencyAcceptedSocketEvent,
 	type MosaicDomainResidencyHydrateSocketRequest,
@@ -7,10 +9,13 @@ import {
 	type MosaicDomainResidencySubscribeSocketRequest,
 	type MosaicDomainResidencyTransport,
 	type MosaicDomainResidencyUnsubscribeSocketRequest,
+	REALTIME_HYDRATION_CHUNKS,
+	type Socket,
 } from "@atom.io/realtime"
 import type { Json } from "atom.io/foundations/json"
 
-export type MosaicDomainResidencyServerSocket = {
+export type MosaicDomainResidencyServerSocket = Pick<Socket, `emitBatch`> & {
+	dispose?(): void
 	emit(event: string, payload: Json.Serializable): void
 	off(event: string, listener?: (payload: any) => void): void
 	on(event: string, listener: (payload: any) => void): void
@@ -28,44 +33,118 @@ export function bindMosaicDomainResidencyServerSocket(
 	connection: MosaicDomainResidencyTransport,
 	socket: MosaicDomainResidencyServerSocket,
 	work?: MosaicDomainResidencyWorkTracker,
-	options: { readonly maxSubscriptions?: number } = {},
+	options: {
+		readonly maxSubscriptions?: number
+		readonly maxHydrationBytes?: number
+		readonly chunkBytes?: number
+		readonly onError?: (error: unknown) => void
+	} = {},
 ): () => void {
+	const transfer = createHydrationSender(
+		options.maxHydrationBytes ?? 16 * 1024 * 1024,
+		options.chunkBytes,
+	)
 	const maxSubscriptions = options.maxSubscriptions ?? 32
 	if (!Number.isSafeInteger(maxSubscriptions) || maxSubscriptions < 1) {
 		throw new Error(`Residency socket limits must be positive integers.`)
 	}
 	let disposed = false
 	const subscriptions = new Map<string, () => void>()
-	const pendingSubscriptions = new Set<string>()
+	const pendingSubscriptions = new Map<string, { cancelled: boolean }>()
 	const track = <Value>(
 		promise: Promise<Value>,
 		label: string,
 	): Promise<Value> => work?.track(promise, label) ?? promise
+	const report = (error: unknown): void => {
+		try {
+			options.onError?.(error)
+		} catch {
+			/* Do not change the outcome when diagnostics fail. */
+		}
+	}
+	const respondFailure = (
+		event: string,
+		requestId: string,
+		reason: string,
+	): void => {
+		if (disposed) return
+		try {
+			socket.emit(event, { ok: false, requestId, error: { reason } })
+		} catch (error) {
+			report(error)
+			try {
+				socket.dispose?.()
+			} catch (closeError) {
+				report(closeError)
+			}
+			try {
+				cleanup()
+			} catch (cleanupError) {
+				report(cleanupError)
+			}
+		}
+	}
 	const response = <Value>(
 		event: string,
 		requestId: string,
 		promise: Promise<Value>,
+		chunks = false,
 	): void => {
 		void track(promise, `mosaic domain residency socket request`).then(
 			(value) => {
 				if (disposed) return
-				const result: MosaicDomainResidencySocketResponse<Value> = {
+				const result: MosaicDomainResidencySocketResponse<Value | null> = {
 					ok: true,
 					requestId,
-					value,
+					value: value ?? null,
 				}
-				socket.emit(event, result as Json.Serializable)
+				try {
+					const frame = result as Json.Serializable
+					const emit = (part: Json.Serializable): void => {
+						socket.emit(event, part)
+					}
+					if (event !== MOSAIC_DOMAIN_RESIDENCY_EVENTS.hydrateResult) {
+						emit(frame)
+						return
+					}
+					if (chunks && options.chunkBytes !== undefined) {
+						const batch = socket.emitBatch?.bind(socket)
+						if (
+							transfer(frame, emit, {
+								correlation: { kind: `residency`, requestId },
+								...(batch && {
+									sendChunks: (parts) => batch(event, parts, () => !disposed),
+								}),
+							})
+						)
+							return
+					} else if (
+						options.maxHydrationBytes === undefined ||
+						encodeHydrationPayload(frame, options.maxHydrationBytes) !== null
+					) {
+						emit(frame)
+						return
+					}
+					respondFailure(
+						event,
+						requestId,
+						`Checkpoint exceeds the configured transfer or transport buffer budget.`,
+					)
+				} catch (error) {
+					report(error)
+					respondFailure(
+						event,
+						requestId,
+						`Residency socket could not deliver the response.`,
+					)
+				}
 			},
 			(error: unknown) => {
-				if (disposed) return
-				const result: MosaicDomainResidencySocketResponse<Value> = {
-					error: {
-						reason: error instanceof Error ? error.message : String(error),
-					},
-					ok: false,
+				respondFailure(
+					event,
 					requestId,
-				}
-				socket.emit(event, result)
+					error instanceof Error ? error.message : String(error),
+				)
 			},
 		)
 	}
@@ -98,6 +177,7 @@ export function bindMosaicDomainResidencyServerSocket(
 			MOSAIC_DOMAIN_RESIDENCY_EVENTS.hydrateResult,
 			request.requestId,
 			connection.hydrate(request.requests),
+			request.transfer === REALTIME_HYDRATION_CHUNKS,
 		)
 	}
 	const onPropose = (input: unknown): void => {
@@ -133,8 +213,8 @@ export function bindMosaicDomainResidencyServerSocket(
 			return
 		}
 		if (
-			!subscriptions.has(request.subscriptionId) &&
-			(pendingSubscriptions.has(request.subscriptionId) ||
+			pendingSubscriptions.has(request.subscriptionId) ||
+			(!subscriptions.has(request.subscriptionId) &&
 				subscriptions.size + pendingSubscriptions.size >= maxSubscriptions)
 		) {
 			response(
@@ -146,14 +226,20 @@ export function bindMosaicDomainResidencyServerSocket(
 			)
 			return
 		}
-		pendingSubscriptions.add(request.subscriptionId)
+		const pending = { cancelled: false }
+		pendingSubscriptions.set(request.subscriptionId, pending)
 		response(
 			MOSAIC_DOMAIN_RESIDENCY_EVENTS.subscribeResult,
 			request.requestId,
 			Promise.resolve()
 				.then(() =>
 					connection.subscribe(request.requests, (accepted) => {
-						if (disposed || !subscriptions.has(request.subscriptionId)) return
+						if (
+							disposed ||
+							pending.cancelled ||
+							!subscriptions.has(request.subscriptionId)
+						)
+							return
 						const event: MosaicDomainResidencyAcceptedSocketEvent = {
 							accepted,
 							subscriptionId: request.subscriptionId,
@@ -162,7 +248,7 @@ export function bindMosaicDomainResidencyServerSocket(
 					}),
 				)
 				.then((stop) => {
-					if (disposed) {
+					if (disposed || pending.cancelled) {
 						stop()
 						return
 					}
@@ -175,6 +261,8 @@ export function bindMosaicDomainResidencyServerSocket(
 	const onUnsubscribe = (input: unknown): void => {
 		const request = clone<MosaicDomainResidencyUnsubscribeSocketRequest>(input)
 		if (request === null || !identifier(request.subscriptionId)) return
+		const pending = pendingSubscriptions.get(request.subscriptionId)
+		if (pending) pending.cancelled = true
 		subscriptions.get(request.subscriptionId)?.()
 		subscriptions.delete(request.subscriptionId)
 	}

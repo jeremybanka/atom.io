@@ -526,6 +526,8 @@ describe(`syncMosaic`, () => {
 		expect(proposals.at(-1)?.dependencies).toEqual([`operation-0`])
 		const first = proposals[0]
 		if (first === undefined) throw new Error(`Expected the first proposal`)
+		const receipt = controller.operationReceipt(first.id)
+		expect(receipt?.state.status).toBe(`sending`)
 		const checkpoint = new Text()
 		checkpoint.do({
 			actor: controller.actor,
@@ -546,6 +548,12 @@ describe(`syncMosaic`, () => {
 				snapshot: checkpoint.toJSON(),
 			}),
 		)
+		expect(receipt?.state).toMatchObject({
+			status: `accepted`,
+			requestId: first.id,
+		})
+		expect(controller.operationReceipt(first.id)?.state.status).toBe(`accepted`)
+		expect(controller.operationReceipt(controller.session)).toBeNull()
 		controller.change({ text: `third`, type: `replace-text` })
 		proposals = socket.sent<MosaicOperationProposal<MosaicTextOperation>>(
 			MOSAIC_EVENTS.operation,
@@ -985,7 +993,10 @@ describe(`syncMosaic`, () => {
 	it(`fails closed for terminal rejections`, () => {
 		const { $, controller, socket } = setup(`terminal-rejection`, true)
 		hydrate(controller, socket)
-		controller.change({ text: `pending`, type: `replace-text` })
+		const id = controller.change({ text: `pending`, type: `replace-text` })!.id
+		const receipt = controller.operationReceipt(id)
+		expect(controller.operationReceipt(id)).toBe(receipt)
+		expect(controller.operationReceipt(`unknown`)).toBeNull()
 
 		socket.receive(MOSAIC_EVENTS.rejection, {
 			atom: controller.address,
@@ -997,6 +1008,11 @@ describe(`syncMosaic`, () => {
 			session: controller.session,
 		})
 
+		expect(receipt?.state).toMatchObject({
+			status: `rejected`,
+			rejection: { code: `unauthorized` },
+		})
+		expect(controller.operationReceipt(id)?.state.status).toBe(`rejected`)
 		expect($.getState(controller.syncState).status).toBe(`rejected`)
 		expect($.getState(controller.syncState).pending).toEqual([])
 		expect(
@@ -1357,4 +1373,42 @@ describe(`syncMosaic`, () => {
 		expect($.getState(controller.syncState).pending).toEqual([])
 		expect($.getState(controller.syncState).revision).toBe(1)
 	})
+})
+
+test(`outbox receipt stays offline until transport failure or disposal`, () => {
+	const { controller } = setup(`offline-receipt`)
+	const id = controller.change({ text: `unsent`, type: `replace-text` })!.id
+	const receipt = controller.operationReceipt(id)
+	expect(receipt?.state.status).toBe(`offline`)
+	controller.dispose()
+	expect(receipt?.state).toMatchObject({
+		status: `interrupted`,
+		reason: `disposed`,
+	})
+	expect(controller.operationReceipt(id)).toBeNull()
+})
+
+test(`a receipt observes dispatch after hydration and after retry`, () => {
+	const { controller, socket } = setup(`receipt-dispatch`, true)
+	const id = controller.change({ text: `queued`, type: `replace-text` })?.id
+	if (id === undefined) throw new Error(`Expected a queued operation`)
+	const receipt = controller.operationReceipt(id)
+	expect(receipt?.state.status).toBe(`queued`)
+	const observed: string[] = []
+	const stop = receipt?.subscribe(({ status }) => {
+		observed.push(status)
+	})
+	const emit = vitest.spyOn(socket, `emit`).mockImplementationOnce(() => {
+		throw new Error(`transport refused the frame`)
+	})
+	expect(() => {
+		socket.receive(MOSAIC_EVENTS.snapshot, snapshot(controller))
+	}).toThrow(`transport refused the frame`)
+	expect(observed).toEqual([`queued`])
+	emit.mockRestore()
+	controller.retryPending()
+	expect(observed).toEqual([`queued`, `sending`])
+	expect(socket.sent(MOSAIC_EVENTS.operation)).toHaveLength(1)
+	stop?.()
+	controller.dispose()
 })

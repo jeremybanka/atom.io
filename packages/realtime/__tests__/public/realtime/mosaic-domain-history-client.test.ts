@@ -112,7 +112,13 @@ describe(`Mosaic Domain history client`, () => {
 		const unsubscribe = client.subscribe(() => {
 			throw new Error(`observer failure`)
 		})
-		await expect(client.undo()).resolves.toMatchObject({ status: `accepted` })
+		const receipt = client.submit(`undo`, `undo-action`)
+		expect(await receipt.settled).toMatchObject({
+			status: `accepted`,
+			requestId: `undo-action`,
+			value: { acceptedRevision: 6 },
+		})
+		expect(requests.every((request) => request.id === `undo-action`)).toBe(true)
 		expect(requests).toHaveLength(2)
 		expect(requests.map(({ cursor }) => cursor.revision)).toEqual([4, 5])
 		expect(new Set(requests.map(({ id }) => id)).size).toBe(1)
@@ -533,4 +539,145 @@ describe(`Mosaic Domain history server socket`, () => {
 			}),
 		).toThrow(`authenticated session`)
 	})
+})
+
+test(`history receipts distinguish rejected, interrupted and unavailable requests`, async () => {
+	const initial = snapshot({ revision: 3, sequence: 0 })
+	const work = Promise.withResolvers<MosaicDomainHistoryRequestResult>()
+	const request = vi.fn(() => work.promise)
+	const onObserverError = vi.fn(() => {
+		throw new Error(`observer diagnostics failed`)
+	})
+	const client = createMosaicDomainHistoryClient({
+		actor: `ada`,
+		session: `tab`,
+		maxPendingRequests: 1,
+		onObserverError,
+		transport: {
+			snapshot: () => Promise.resolve(initial),
+			request,
+		},
+	})
+	expect(client.submit(`undo`, ``).state.status).toBe(`rejected`)
+	const first = client.submit(`undo`, `first`)
+	expect(client.submit(`redo`, `second`).state.status).toBe(`rejected`)
+	work.resolve({
+		status: `rejected`,
+		snapshot: initial,
+		recovery: `domain-resnapshot`,
+		reason: `out of date`,
+	})
+	expect(await first.settled).toMatchObject({
+		status: `rejected`,
+		retryable: false,
+		rejection: { recovery: `domain-resnapshot` },
+	})
+	const next = client.submit(`redo`, `last`)
+	next.subscribe(() => {
+		throw new Error(`observer failed`)
+	})
+	client[Symbol.dispose]()
+	expect(await next.settled).toMatchObject({
+		status: `interrupted`,
+		reason: `disposed`,
+	})
+	expect(client.submit(`undo`, `late`).state.status).toBe(`interrupted`)
+	await client.flush()
+	expect(request).toHaveBeenCalledTimes(1)
+	expect(onObserverError).toHaveBeenCalledTimes(2)
+	const failing = createMosaicDomainHistoryClient({
+		actor: `ada`,
+		session: `tab`,
+		transport: {
+			snapshot: () => Promise.resolve(initial),
+			request: () => Promise.reject(new Error(`offline`)),
+		},
+	})
+	expect(await failing.submit(`undo`, `offline`).settled).toMatchObject({
+		status: `interrupted`,
+		reason: `transport-failed`,
+	})
+	failing[Symbol.dispose]()
+})
+
+test(`unavailable gestures settle without advancing the cursor and invalid replies preserve it`, async () => {
+	const initial = snapshot({ revision: 4, sequence: 1 })
+	const invalid = snapshot({ revision: 5, sequence: 4 })
+	const client = createMosaicDomainHistoryClient({
+		actor: `ada`,
+		session: `tab`,
+		transport: {
+			snapshot: () => Promise.resolve(initial),
+			request: ({ id }) =>
+				id === `bad`
+					? Promise.resolve({
+							status: `accepted`,
+							acceptedRevision: 5,
+							snapshot: invalid,
+						})
+					: Promise.resolve({ status: `unavailable`, snapshot: initial }),
+		},
+	})
+	const unavailable = client.submit(`redo`, `empty`)
+	expect(await unavailable.settled).toMatchObject({
+		status: `accepted`,
+		value: { status: `unavailable` },
+	})
+	expect(await client.submit(`undo`, `bad`).settled).toMatchObject({
+		status: `interrupted`,
+	})
+	expect(client.state.snapshot).toEqual(initial)
+	client[Symbol.dispose]()
+})
+
+test(`history recovers from failed initial transport and contains rejected receipt diagnostics`, async () => {
+	const initial = snapshot({ revision: 3, sequence: 0 })
+	const load = vi.fn(() => Promise.resolve(initial))
+	load.mockRejectedValueOnce(new Error(`snapshot setup failed`))
+	const request = vi.fn(() =>
+		Promise.resolve({ status: `unavailable` as const, snapshot: initial }),
+	)
+	const onObserverError = vi.fn(() =>
+		Promise.reject(new Error(`async diagnostic failed`)),
+	)
+	using client = createMosaicDomainHistoryClient({
+		actor: `ada`,
+		session: `tab`,
+		onObserverError,
+		transport: { snapshot: load, request },
+	})
+	const invalid = client.submit(`undo`, `first`)
+	invalid.subscribe(({ status }) => {
+		if (status === `interrupted`) throw new Error(`history listener failed`)
+	})
+	await expect(invalid.settled).resolves.toMatchObject({
+		status: `interrupted`,
+		reason: `transport-failed`,
+	})
+	expect(request).not.toHaveBeenCalled()
+	expect(onObserverError).toHaveBeenCalledOnce()
+	await expect(client.submit(`redo`, `second`).settled).resolves.toMatchObject({
+		status: `accepted`,
+		value: { status: `unavailable` },
+	})
+	expect(request).toHaveBeenCalledOnce()
+})
+
+test(`a request ID source that disposes history cannot dispatch a request`, async () => {
+	const initial = snapshot({ revision: 3, sequence: 0 })
+	const request = vi.fn(() =>
+		Promise.resolve({ status: `unavailable` as const, snapshot: initial }),
+	)
+	const client = createMosaicDomainHistoryClient({
+		actor: `ada`,
+		session: `tab`,
+		idSource() {
+			client[Symbol.dispose]()
+			return `disposed-id`
+		},
+		transport: { snapshot: () => Promise.resolve(initial), request },
+	})
+	await client.start()
+	await expect(client.undo()).rejects.toThrow(`disposed`)
+	expect(request).not.toHaveBeenCalled()
 })

@@ -12,6 +12,10 @@ import {
 	type MosaicDomainBatchRejection,
 	mosaicDomainMemberAddressKey,
 } from "./mosaic-domain-batch.ts"
+import type {
+	REALTIME_HYDRATION_CHUNKS,
+	RealtimeHydrationIdentity,
+} from "./realtime-hydration.ts"
 
 /** One directly addressed residency request. */
 export type MosaicDomainMemberSelection<
@@ -68,6 +72,8 @@ export type MosaicDomainResidencyResolution<
 export type MosaicDomainResidencyCheckpoint<
 	Identity extends MosaicDomainIdentity = MosaicDomainIdentity,
 > = {
+	/** Older custom transports can omit identity during migration. */
+	readonly identity?: RealtimeHydrationIdentity
 	readonly headRevision: number
 	readonly members: readonly MosaicDomainResidentSnapshot<Identity>[]
 	readonly resolutions: readonly MosaicDomainResidencyResolution<Identity>[]
@@ -148,6 +154,7 @@ export type MosaicDomainResidencyHydrateSocketRequest<
 	Identity extends MosaicDomainIdentity = MosaicDomainIdentity,
 	Range extends Json.Serializable = Json.Serializable,
 > = {
+	readonly transfer?: typeof REALTIME_HYDRATION_CHUNKS
 	readonly requestId: string
 	readonly requests: readonly MosaicDomainResidencyRequest<Identity, Range>[]
 }

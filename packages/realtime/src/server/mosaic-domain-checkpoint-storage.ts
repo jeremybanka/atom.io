@@ -937,7 +937,7 @@ export class InMemoryMosaicDomainCheckpointStorage implements MosaicDomainCheckp
 		request: MosaicDomainCheckpointBatchAppendRequest,
 	): MosaicDomainBatchAppendResult {
 		const batch = request.accepted.batch
-		const state = this.#domain(batch.domain)
+		const state = this.domainState(batch.domain)
 		const checkpointProposals = acceptedCheckpointProposals(
 			request.checkpointProposals,
 		)
@@ -1041,7 +1041,7 @@ export class InMemoryMosaicDomainCheckpointStorage implements MosaicDomainCheckp
 	public checkpointHead(
 		domain: MosaicDomainIdentity,
 	): MosaicDomainCheckpointHead {
-		const state = this.#domain(domain)
+		const state = this.domainState(domain)
 		return {
 			acceptedRootKeys: [
 				...new Set(
@@ -1059,7 +1059,7 @@ export class InMemoryMosaicDomainCheckpointStorage implements MosaicDomainCheckp
 	public collectCheckpointGarbage(
 		request: MosaicDomainCheckpointCollectionRequest,
 	): MosaicDomainCheckpointCollectionResult {
-		const state = this.#domain(request.domain)
+		const state = this.domainState(request.domain)
 		if (request.expectedRetentionEpoch !== state.retentionEpoch) {
 			return { retentionEpoch: state.retentionEpoch, status: `stale` }
 		}
@@ -1193,7 +1193,7 @@ export class InMemoryMosaicDomainCheckpointStorage implements MosaicDomainCheckp
 	public commitCheckpoint(
 		request: MosaicDomainCheckpointCommitRequest,
 	): MosaicDomainCheckpointCommitResult {
-		const state = this.#domain(request.domain)
+		const state = this.domainState(request.domain)
 		if (
 			request.expectedRevision !== state.headRevision ||
 			request.expectedRetentionEpoch !== state.retentionEpoch ||
@@ -1382,7 +1382,7 @@ export class InMemoryMosaicDomainCheckpointStorage implements MosaicDomainCheckp
 		domain: MosaicDomainIdentity,
 		leaseId: string,
 	): number {
-		const state = this.#domain(domain)
+		const state = this.domainState(domain)
 		if (!state.retentionLeases.delete(leaseId)) return state.retentionEpoch
 		state.retentionEpoch++
 		return state.retentionEpoch
@@ -1401,7 +1401,7 @@ export class InMemoryMosaicDomainCheckpointStorage implements MosaicDomainCheckp
 				`A checkpoint object page limit must be between 1 and 1024.`,
 			)
 		}
-		const state = this.#domain(domain)
+		const state = this.domainState(domain)
 		const keys = [...state.objects.keys()].sort()
 		const start =
 			options.after === undefined
@@ -1423,7 +1423,7 @@ export class InMemoryMosaicDomainCheckpointStorage implements MosaicDomainCheckp
 		domain: MosaicDomainIdentity,
 		key: MosaicDomainCheckpointObjectKey,
 	): MosaicDomainCheckpointObject | null {
-		const value = this.#domain(domain).objects.get(key)
+		const value = this.domainState(domain).objects.get(key)
 		return value === undefined ? null : clone(value)
 	}
 
@@ -1438,7 +1438,7 @@ export class InMemoryMosaicDomainCheckpointStorage implements MosaicDomainCheckp
 		) {
 			throw new Error(`A Mosaic Domain checkpoint read lease ID is invalid.`)
 		}
-		const state = this.#domain(domain)
+		const state = this.domainState(domain)
 		if (state.retentionLeases.has(leaseId)) {
 			throw new Error(`A Mosaic Domain checkpoint read lease already exists.`)
 		}
@@ -1485,7 +1485,7 @@ export class InMemoryMosaicDomainCheckpointStorage implements MosaicDomainCheckp
 		) {
 			throw new Error(`A Mosaic Domain checkpoint tail range is invalid.`)
 		}
-		const state = this.#domain(domain)
+		const state = this.domainState(domain)
 		if (throughRevision > state.headRevision) {
 			throw new Error(`A Mosaic Domain checkpoint tail moved beyond its head.`)
 		}
@@ -1510,7 +1510,7 @@ export class InMemoryMosaicDomainCheckpointStorage implements MosaicDomainCheckp
 		domain: MosaicDomainIdentity,
 		batchId: string,
 	): MosaicDomainBatchReceipt | null {
-		const receipt = this.#domain(domain).receipts.get(batchId)
+		const receipt = this.domainState(domain).receipts.get(batchId)
 		return receipt === undefined ? null : clone(receipt)
 	}
 
@@ -1521,7 +1521,7 @@ export class InMemoryMosaicDomainCheckpointStorage implements MosaicDomainCheckp
 		if (!Number.isSafeInteger(afterRevision) || afterRevision < 0) {
 			throw new Error(`A Mosaic Domain recovery revision must be non-negative.`)
 		}
-		const state = this.#domain(domain)
+		const state = this.domainState(domain)
 		const tail: MosaicAcceptedDomainBatchEnvelope[] = []
 		for (
 			let revision = afterRevision + 1;
@@ -1607,7 +1607,7 @@ export class InMemoryMosaicDomainCheckpointStorage implements MosaicDomainCheckp
 				`Mosaic Domain checkpoint staging exceeds ${maxStagedObjects} objects.`,
 			)
 		}
-		const state = this.#domain(domain)
+		const state = this.domainState(domain)
 		const candidates = new Map<
 			MosaicDomainCheckpointObjectKey,
 			MosaicDomainCheckpointObject
@@ -1757,7 +1757,7 @@ export class InMemoryMosaicDomainCheckpointStorage implements MosaicDomainCheckp
 		lease: MosaicDomainCheckpointRetentionLease,
 	): number {
 		assertLease(lease)
-		const state = this.#domain(domain)
+		const state = this.domainState(domain)
 		for (const key of lease.rootKeys ?? []) {
 			const root = state.objects.get(key)
 			if (root === undefined || mosaicDomainCheckpointObjectKey(root) !== key) {
@@ -1798,7 +1798,7 @@ export class InMemoryMosaicDomainCheckpointStorage implements MosaicDomainCheckp
 		readonly sessionWatermarkCount: number
 		readonly tailBatchCount: number
 	} {
-		const state = this.#domain(domain)
+		const state = this.domainState(domain)
 		return {
 			acceptedRootProtectionCount: [
 				...state.acceptedCheckpointRoots.values(),
@@ -1815,7 +1815,7 @@ export class InMemoryMosaicDomainCheckpointStorage implements MosaicDomainCheckp
 		}
 	}
 
-	#domain(identity: MosaicDomainIdentity): MemoryDomain {
+	protected domainState(identity: MosaicDomainIdentity): MemoryDomain {
 		const key = domainKey(identity)
 		let state = this.#domains.get(key)
 		if (state === undefined) {

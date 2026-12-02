@@ -76,7 +76,9 @@ const presence = createMosaicDomainPresenceClient({
 })
 
 await presence.start()
-await presence.publish(clientDomain.address(`cursors`, `ada/tab-1`), {
+const moved = presence.signal(clientDomain.address(`cursors`, `ada/tab-1`), {
 	x: 120,
 	y: 80,
 })
+
+await moved.settled

@@ -410,6 +410,15 @@ export function createMosaicDomainResidencyServer<
 			return resolved
 		}
 
+		const identity = (revision: number) => ({
+			resource: JSON.stringify([
+				options.domain.identity.definition.key,
+				options.domain.identity.instance,
+			]),
+			modelVersion: options.domain.identity.definition.version,
+			snapshotId: crypto.randomUUID(),
+			revision,
+		})
 		const readCheckpoint = async (
 			requests: readonly MosaicDomainResidencyRequest<Identity, Range>[],
 		): Promise<MosaicDomainResidencyCheckpoint<Identity>> => {
@@ -451,6 +460,7 @@ export function createMosaicDomainResidencyServer<
 					recovery.headRevision,
 				)
 				return {
+					identity: identity(recovery.headRevision),
 					headRevision: recovery.headRevision,
 					members,
 					resolutions: resolved.map((request) => ({
@@ -492,6 +502,7 @@ export function createMosaicDomainResidencyServer<
 				if (before.headRevision !== after.headRevision) continue
 				const token = revisionToken(options.domain.identity, after.headRevision)
 				return {
+					identity: identity(after.headRevision),
 					headRevision: after.headRevision,
 					members: [...members.values()],
 					resolutions: resolved.map((request) => ({

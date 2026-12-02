@@ -16,6 +16,7 @@ import {
 	type MosaicDomainPresenceConnection,
 	type MosaicDomainPresenceWorkTracker,
 } from "@atom.io/realtime/server"
+import { VirtualClock } from "@atom.io/realtime/testing/headless"
 import { Silo } from "atom.io"
 import { vi } from "vitest"
 import { z } from "zod"
@@ -1262,4 +1263,537 @@ describe(`Mosaic Domain presence`, () => {
 		expect(late.emitted).toEqual([])
 		fixture.domain[Symbol.dispose]()
 	})
+})
+
+test(`presence snapshot requests work on origins without crypto.randomUUID`, async () => {
+	vi.stubGlobal(`crypto`, {
+		getRandomValues: crypto.getRandomValues.bind(crypto),
+	})
+	try {
+		const fake = fakeSocket()
+		using transport = createMosaicDomainPresenceSocketTransport(fake.socket)
+		const pending = transport.snapshot()
+		const request = fake.emitted.at(-1)
+		expect(request?.payload.requestId).toEqual(expect.any(String))
+		fake.dispatch(MOSAIC_DOMAIN_PRESENCE_EVENTS.snapshotResult, {
+			requestId: request?.payload.requestId,
+			snapshot: { presence: [], sequence: 0 },
+		})
+		await expect(pending).resolves.toEqual({ presence: [], sequence: 0 })
+	} finally {
+		vi.unstubAllGlobals()
+	}
+})
+
+test(`signals coalesce per address, expire, and only reach authorized readers`, async () => {
+	const { domain } = await presenceFixture(`ephemeral-signals`)
+	const clock = new VirtualClock()
+	let allowWrite = true
+	const server = createMosaicDomainPresenceServer({
+		domain,
+		ttlMs: 20,
+		now: () => clock.now(),
+		authorize: ({ actor }, action) =>
+			actor === `writer` && (action === `read` || allowWrite),
+	})
+	const writer = server.connect({ actor: `writer`, session: `s` })
+	const reader = server.connect({ actor: `reader`, session: `r` })
+	const observe = vi.fn()
+	const published = vi.fn()
+	writer.subscribe(published)
+	reader.subscribe(observe)
+	const client = createMosaicDomainPresenceClient({
+		domain,
+		clock,
+		session: `s`,
+		signalIntervalMs: 10,
+		transport: writer,
+	})
+	await client.start()
+	const address = domain.address(`cursors`, `cursor`)
+	const first = client.signal(address, { x: 1, y: 1 })
+	const second = client.signal(address, { x: 2, y: 3 })
+	expect(await first.settled).toMatchObject({
+		status: `superseded`,
+		supersededBy: second.identity.requestId,
+	})
+	clock.advance(10)
+	expect(await second.settled).toMatchObject({ status: `accepted` })
+	expect(published).toHaveBeenCalledWith(
+		expect.objectContaining({ value: { x: 2, y: 3 }, transient: true }),
+	)
+	expect((await writer.snapshot()).presence).toHaveLength(0)
+	expect((await reader.snapshot()).presence).toHaveLength(0)
+	expect(observe).not.toHaveBeenCalled()
+	expect(client.state.presence).toHaveLength(1)
+	await client.refresh()
+	expect(client.state.presence).toHaveLength(1)
+	clock.advance(20)
+	expect(await server.sweepExpired()).toBe(1)
+	await client.flush()
+	expect(published).toHaveBeenCalledWith(
+		expect.objectContaining({ kind: `clear`, transient: true }),
+	)
+	expect(client.state.presence).toHaveLength(0)
+	await client.republish()
+	expect((await writer.snapshot()).presence).toHaveLength(0)
+	expect(
+		await writer.publish(
+			updateProposal(domain, { key: `retained`, session: `s`, sequence: 10 }),
+		),
+	).toMatchObject({ status: `accepted` })
+	expect((await writer.snapshot()).presence).toHaveLength(1)
+	expect((await reader.snapshot()).presence).toHaveLength(0)
+	expect(observe).not.toHaveBeenCalled()
+	await client.flush()
+	allowWrite = false
+	const denied = client.signal(address, { x: 3, y: 4 })
+	clock.advance(10)
+	expect(await denied.settled).toMatchObject({
+		status: `rejected`,
+		rejection: { code: `unauthorized` },
+	})
+	const queued = client.signal(address, { x: 3, y: 4 })
+	client[Symbol.dispose]()
+	expect(await queued.settled).toMatchObject({ status: `interrupted` })
+	await writer.disconnect()
+	await reader.disconnect()
+	server[Symbol.dispose]()
+})
+
+test(`transient signals bound retained work and settle independently on disconnect`, async () => {
+	const { domain } = await presenceFixture(`bounded-signals`)
+	const clock = new VirtualClock()
+	const begun = Promise.withResolvers<void>()
+	const release = Promise.withResolvers<never>()
+	const client = createMosaicDomainPresenceClient({
+		domain,
+		clock,
+		session: `tab`,
+		signalIntervalMs: 1,
+		maxPendingUpdates: 2,
+		maxBytes: 1024,
+		transport: {
+			snapshot: () => Promise.resolve({ presence: [], sequence: 0 }),
+			subscribe: () => () => {},
+			publish: () =>
+				Promise.reject(new Error(`unexpected retained publication`)),
+			publishSignal() {
+				begun.resolve()
+				return release.promise
+			},
+		},
+	})
+	const slot = domain.address(`cursors`, `first`)
+	const another = domain.address(`cursors`, `second`)
+	const invalid = client.signal(slot, `x`.repeat(1024))
+	expect(invalid.state).toMatchObject({
+		status: `rejected`,
+		rejection: { code: `invalid-payload` },
+	})
+	const sending = client.signal(slot, { x: 0, y: 0 })
+	clock.advance(1)
+	await begun.promise
+	const next = client.signal(slot, { x: 1, y: 1 })
+	const over = client.signal(another, { x: 2, y: 2 })
+	expect(over.state).toMatchObject({
+		status: `rejected`,
+		rejection: { code: `backpressure` },
+	})
+	clock.advance(1)
+	expect(next.state.status).toBe(`queued`)
+	release.reject(new Error(`disconnected`))
+	expect(await sending.settled).toMatchObject({
+		status: `interrupted`,
+		reason: `transport-failed`,
+	})
+	await vi.waitFor(() => {
+		expect(clock.pending()).toHaveLength(1)
+	})
+	clock.advance(1)
+	client[Symbol.dispose]()
+	expect(await next.settled).toMatchObject({
+		status: `interrupted`,
+		reason: `disposed`,
+	})
+	expect(client.signal(slot, { x: 3, y: 3 }).state.status).toBe(`interrupted`)
+})
+
+test(`pending validation cannot publish after revocation and session identities cannot alias`, async () => {
+	const { domain } = await presenceFixture(`scoped-signals`)
+	let fault = false
+	const started = Promise.withResolvers<void>()
+	const resume = Promise.withResolvers<void>()
+	const server = createMosaicDomainPresenceServer({
+		domain,
+		authorize: () => {
+			if (fault) throw new Error(`private grant failure`)
+			return true
+		},
+	})
+	const original = server.connect({ actor: `a\u0000b`, session: `tab` })
+	const other = server.connect({ actor: `a`, session: `b\u0000tab` })
+	const value = vi
+		.spyOn(domain, `validateValue`)
+		.mockImplementationOnce(async () => {
+			started.resolve()
+			await resume.promise
+			return { x: 3, y: 4 }
+		})
+	const pending = original.publish(updateProposal(domain))
+	await started.promise
+	fault = true
+	resume.resolve()
+	expect(await pending).toMatchObject({
+		status: `rejected`,
+		rejection: {
+			code: `unauthorized`,
+			reason: `Signal publication is not authorized.`,
+		},
+	})
+	expect((await other.snapshot()).presence).toEqual([])
+	fault = false
+	value.mockRestore()
+	expect(await original.publish(updateProposal(domain))).toMatchObject({
+		status: `accepted`,
+	})
+	await other.disconnect()
+	expect(server.forgetSession(`a`, `b\u0000tab`)).toBe(true)
+	expect((await original.snapshot()).presence).toHaveLength(1)
+	await original.disconnect()
+	server[Symbol.dispose]()
+})
+
+test(`disconnect fences queued snapshots and an already validated signal`, async () => {
+	const { domain } = await presenceFixture(`discard-pending-signals`)
+	const server = createMosaicDomainPresenceServer({ domain })
+	const writer = server.connect({ actor: `writer`, session: `tab` })
+	const started = Promise.withResolvers<void>()
+	const release = Promise.withResolvers<void>()
+	vi.spyOn(domain, `validateValue`).mockImplementationOnce(async () => {
+		started.resolve()
+		await release.promise
+		return { x: 3, y: 4 }
+	})
+	const result = writer.publish(updateProposal(domain))
+	await started.promise
+	const snap = writer.snapshot()
+	const closed = writer.disconnect()
+	release.resolve()
+	expect(await result).toMatchObject({
+		status: `rejected`,
+		rejection: { code: `unauthorized` },
+	})
+	await expect(snap).rejects.toThrow(/closed/)
+	await closed
+	server[Symbol.dispose]()
+})
+
+test(`live-only socket updates never use the legacy proposal or offline send buffer`, async () => {
+	vi.useFakeTimers()
+	try {
+		const { domain } = await presenceFixture(`legacy-signal-protocol`)
+		const wire = fakeSocket()
+		let connected = false
+		const legacyPublish = vi.fn()
+		const volatileEmit = vi.fn()
+		const socket = {
+			...wire.socket,
+			get connected() {
+				return connected
+			},
+			emit: legacyPublish,
+			volatile: { emit: volatileEmit },
+		}
+		using transport = createMosaicDomainPresenceSocketTransport(socket, {
+			requestTimeoutMs: 20,
+		})
+		const proposal = updateProposal(domain)
+		await expect(transport.publishSignal!(proposal)).rejects.toThrow(`offline`)
+		expect(volatileEmit).not.toHaveBeenCalled()
+		connected = true
+		const result = expect(transport.publishSignal!(proposal)).rejects.toThrow(
+			`timed out`,
+		)
+		expect(volatileEmit).toHaveBeenCalledWith(
+			MOSAIC_DOMAIN_PRESENCE_EVENTS.signal,
+			expect.objectContaining({
+				proposal: expect.objectContaining({ transient: true }),
+			}),
+		)
+		expect(legacyPublish).not.toHaveBeenCalled()
+		await vi.advanceTimersByTimeAsync(20)
+		await result
+		domain[Symbol.dispose]()
+	} finally {
+		vi.useRealTimers()
+	}
+})
+
+test(`clear, reconnect, and reentrant replacements fence queued signals`, async () => {
+	const { domain } = await presenceFixture(`queued-signal-fences`)
+	using server = createMosaicDomainPresenceServer({ domain })
+	const connection = server.connect({ actor: `ada`, session: `tab` })
+	const clock = new VirtualClock()
+	let generation = 1
+	using client = createMosaicDomainPresenceClient({
+		domain,
+		clock,
+		session: `tab`,
+		signalIntervalMs: 1,
+		transport: { ...connection, signalSession: () => generation },
+	})
+	await client.start()
+	const a = domain.address(`cursors`, `a`)
+	const b = domain.address(`cursors`, `b`)
+	const cleared = client.signal(a, { x: 1, y: 1 })
+	await client.clear(a)
+	clock.advance(1)
+	expect(await cleared.settled).toMatchObject({ status: `superseded` })
+	const stale = client.signal(a, { x: 2, y: 2 })
+	generation++
+	clock.advance(1)
+	expect(await stale.settled).toMatchObject({
+		status: `interrupted`,
+		reason: `transport-failed`,
+	})
+	const first = client.signal(a, { x: 3, y: 3 })
+	const old = client.signal(b, { x: 4, y: 4 })
+	let replacement: ReturnType<typeof client.signal> | undefined
+	first.subscribe(({ status }) => {
+		if (status === `sending`) replacement = client.signal(b, { x: 5, y: 5 })
+	})
+	clock.advance(1)
+	expect(await old.settled).toMatchObject({ status: `superseded` })
+	expect(await first.settled).toMatchObject({ status: `accepted` })
+	clock.advance(1)
+	expect(await replacement?.settled).toMatchObject({ status: `accepted` })
+	expect(client.state.presence).toEqual(
+		expect.arrayContaining([
+			expect.objectContaining({ address: b, value: { x: 5, y: 5 } }),
+		]),
+	)
+	await connection.disconnect()
+})
+
+test(`signal traffic cannot replace or starve retained presence renewal`, async () => {
+	vi.useFakeTimers()
+	try {
+		const { domain } = await presenceFixture(`retained-renewal-with-signals`)
+		const clock = new VirtualClock()
+		const release = Promise.withResolvers<void>()
+		const began = Promise.withResolvers<void>()
+		using server = createMosaicDomainPresenceServer({ domain })
+		const connection = server.connect({ actor: `ada`, session: `tab` })
+		const retained = domain.address(`cursors`, `retained`)
+		const signalAddress = domain.address(`cursors`, `signal`)
+		const publish = vi.fn(connection.publish)
+		using client = createMosaicDomainPresenceClient({
+			domain,
+			clock,
+			renewalMs: 10,
+			session: `tab`,
+			signalIntervalMs: 1,
+			maxPendingUpdates: 1,
+			transport: {
+				...connection,
+				publish,
+				async publishSignal(proposal) {
+					began.resolve()
+					await release.promise
+					return connection.publishSignal!(proposal)
+				},
+			},
+		})
+		await client.start()
+		await client.publish(retained, { x: 1, y: 1 })
+		const slow = client.signal(signalAddress, { x: 2, y: 2 })
+		clock.advance(1)
+		await began.promise
+		await vi.advanceTimersByTimeAsync(10)
+		expect(publish).toHaveBeenCalledTimes(2)
+		release.resolve()
+		expect(await slow.settled).toMatchObject({
+			status: `rejected`,
+			retryable: true,
+			rejection: { code: `stale` },
+		})
+		await Promise.resolve()
+		const conflicting = client.signal(retained, { x: 3, y: 3 })
+		clock.advance(1)
+		expect(await conflicting.settled).toMatchObject({
+			status: `rejected`,
+			retryable: true,
+			rejection: { code: `capacity-exceeded` },
+		})
+		const invalid = client.signal(signalAddress, { x: `broken`, y: 1 })
+		clock.advance(1)
+		expect(await invalid.settled).toMatchObject({
+			status: `rejected`,
+			retryable: false,
+			rejection: { code: `invalid-payload` },
+		})
+		await client.republish()
+		expect((await connection.snapshot()).presence).toEqual([
+			expect.objectContaining({ address: retained, value: { x: 1, y: 1 } }),
+		])
+		await connection.disconnect()
+	} finally {
+		vi.useRealTimers()
+	}
+})
+
+test(`the socket signal channel cannot publish through retained or unsupported handlers`, async () => {
+	const { domain } = await presenceFixture(`dedicated-signal-event`)
+	using server = createMosaicDomainPresenceServer({ domain })
+	const connection = server.connect({ actor: `ada`, session: `tab` })
+	const browser = fakeSocket()
+	const authority = fakeSocket()
+	const proposal = { ...updateProposal(domain), transient: true as const }
+	const request = { proposal, requestId: `wrong-channel` }
+	const legacy = { ...connection }
+	delete legacy.publishSignal
+	const retainedPublish = vi.spyOn(legacy, `publish`)
+	const stopLegacy = bindMosaicDomainPresenceServerSocket(
+		legacy,
+		authority.socket,
+	)
+	authority.dispatch(MOSAIC_DOMAIN_PRESENCE_EVENTS.signal, request)
+	authority.dispatch(MOSAIC_DOMAIN_PRESENCE_EVENTS.proposal, request)
+	expect(retainedPublish).not.toHaveBeenCalled()
+	expect(authority.emitted).toEqual([])
+	await stopLegacy()
+
+	const current = server.connect({ actor: `ada`, session: `tab` })
+	const stop = bindMosaicDomainPresenceServerSocket(current, {
+		...authority.socket,
+		emit: browser.dispatch,
+	})
+	using transport = createMosaicDomainPresenceSocketTransport({
+		...browser.socket,
+		id: `connected`,
+		emit: authority.dispatch,
+	})
+	const listener = vi.fn()
+	const unlisten = transport.subscribe(listener)
+	await expect(transport.publish(proposal)).resolves.toMatchObject({
+		status: `accepted`,
+		accepted: { transient: true },
+	})
+	expect(listener).toHaveBeenCalledWith(
+		expect.objectContaining({ transient: true }),
+	)
+	expect(await transport.snapshot()).toMatchObject({ presence: [], sequence: 1 })
+	unlisten()
+	await stop()
+})
+
+test(`synchronous socket send failures immediately free the presence request slot`, async () => {
+	const { domain } = await presenceFixture(`presence-send-throws`)
+	const wire = fakeSocket()
+	let canSend = false
+	using transport = createMosaicDomainPresenceSocketTransport(
+		{
+			...wire.socket,
+			emit(event, payload) {
+				if (!canSend) throw new Error(`socket send failed`)
+				wire.socket.emit(event, payload)
+			},
+		},
+		{ maxPendingRequests: 1 },
+	)
+	await expect(transport.publishSignal!(updateProposal(domain))).rejects.toThrow(
+		`offline`,
+	)
+	await expect(transport.publish(updateProposal(domain))).rejects.toThrow(
+		`socket send failed`,
+	)
+	await expect(transport.snapshot()).rejects.toThrow(`socket send failed`)
+	canSend = true
+	const result = transport.snapshot()
+	wire.dispatch(MOSAIC_DOMAIN_PRESENCE_EVENTS.snapshotResult, {
+		requestId: wire.emitted.at(-1)?.payload.requestId,
+		snapshot: { presence: [], sequence: 0 },
+	})
+	await expect(result).resolves.toMatchObject({ sequence: 0 })
+})
+
+test(`signal receipts distinguish unsupported, offline, oversized, and unacknowledged delivery`, async () => {
+	const { domain } = await presenceFixture(`signal-receipt-outcomes`)
+	const clock = new VirtualClock()
+	const address = domain.address(`cursors`, `cursor`)
+	const value = { x: 1, y: 2 }
+	const snapshot = () => Promise.resolve({ presence: [], sequence: 0 })
+	const retained = {
+		publish: vi.fn(() =>
+			Promise.reject(new Error(`unexpected retained publication`)),
+		),
+		snapshot,
+		subscribe: () => () => {},
+	}
+	const options = { domain, clock, session: `tab`, signalIntervalMs: 1 }
+	using legacy = createMosaicDomainPresenceClient({
+		...options,
+		transport: retained,
+	})
+	await expect(legacy.signal(address, value).settled).resolves.toMatchObject({
+		status: `rejected`,
+		rejection: { code: `incompatible-version` },
+	})
+
+	let connected = false
+	const publishSignal = vi.fn((proposal: MosaicDomainPresenceProposal) => {
+		const { transient: _transient, ...accepted } = proposal
+		return Promise.resolve({
+			status: `accepted` as const,
+			accepted: { ...accepted, actor: `ada`, expiresAt: 100 },
+		})
+	})
+	const transport = {
+		...retained,
+		publishSignal,
+		signalSession: () => (connected ? 1 : undefined),
+	}
+	const budget = new TextEncoder().encode(
+		JSON.stringify({ address, value }),
+	).byteLength
+	using offline = createMosaicDomainPresenceClient({
+		...options,
+		transport,
+		maxBytes: budget,
+	})
+	await expect(offline.signal(address, value).settled).resolves.toMatchObject({
+		status: `interrupted`,
+		reason: `transport-failed`,
+	})
+	connected = true
+	const oversized = offline.signal(address, value)
+	const log = vi.spyOn(domain.store.logger, `error`).mockImplementation(() => {})
+	oversized.subscribe(({ status }) => {
+		if (status === `rejected`) throw new Error(`signal observer failed`)
+	})
+	clock.advance(1)
+	await expect(oversized.settled).resolves.toMatchObject({
+		status: `rejected`,
+		rejection: { code: `invalid-payload` },
+	})
+	expect(log).toHaveBeenCalledWith(
+		`🐞`,
+		`unknown`,
+		`tab`,
+		expect.stringContaining(`receipt listener`),
+		expect.any(Error),
+	)
+	expect(publishSignal).not.toHaveBeenCalled()
+	log.mockRestore()
+
+	using current = createMosaicDomainPresenceClient({ ...options, transport })
+	const unacknowledged = current.signal(address, value)
+	clock.advance(1)
+	await expect(unacknowledged.settled).resolves.toMatchObject({
+		status: `interrupted`,
+		reason: `invalid-response`,
+	})
+	expect(current.state.presence).toEqual([])
+	expect(retained.publish).not.toHaveBeenCalled()
 })

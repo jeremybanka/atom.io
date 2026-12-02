@@ -21,6 +21,7 @@ import {
 } from "@atom.io/realtime"
 import type { Json } from "atom.io/foundations/json"
 
+import { assertBatchRejection } from "./mosaic-domain-batch-rejection.ts"
 import { createRealtimeSubmission } from "./realtime-submission.ts"
 
 export type MosaicDomainBatchClientTransport = {
@@ -151,47 +152,6 @@ const defaultIdSource = ({
 	session,
 }: MosaicDomainBatchClientIdContext): string =>
 	`${actor}:${session}:${kind}:${sequence}`
-
-const rejectionCodes = new Set<string>([
-	`backpressure`,
-	`batch-id-collision`,
-	`capacity-exceeded`,
-	`gap`,
-	`incompatible-version`,
-	`invalid-model-operation`,
-	`invalid-payload`,
-	`missing-dependency`,
-	`operation-id-collision`,
-	`sequence-retired`,
-	`unauthorized`,
-])
-const recoveryActions = new Set<string>([
-	`discard-batch`,
-	`resnapshot`,
-	`retry`,
-	`upgrade`,
-])
-
-function assertRejection(
-	value: unknown,
-): asserts value is MosaicDomainBatchRejection {
-	if (
-		typeof value !== `object` ||
-		value === null ||
-		!(`batchId` in value) ||
-		(value.batchId !== null && typeof value.batchId !== `string`) ||
-		!(`code` in value) ||
-		typeof value.code !== `string` ||
-		!rejectionCodes.has(value.code) ||
-		!(`reason` in value) ||
-		typeof value.reason !== `string` ||
-		!(`recovery` in value) ||
-		typeof value.recovery !== `string` ||
-		!recoveryActions.has(value.recovery)
-	) {
-		throw new Error(`The Mosaic Domain transport returned an invalid rejection.`)
-	}
-}
 
 /**
  * Bind atomic Domain optimism/reprojection to one Store and client session.
@@ -618,7 +578,10 @@ export function createMosaicDomainBatchClient(
 						throw new Error(`An acceptance must identify its submitted batch.`)
 					await applyAccepted(result.accepted)
 				} else {
-					assertRejection(result.rejection)
+					assertBatchRejection(
+						result.rejection,
+						`The Mosaic Domain transport returned an invalid rejection.`,
+					)
 					if (result.rejection.batchId !== item.proposal.id)
 						throw new Error(`A rejection must identify its submitted batch.`)
 					await handleRejection(item.proposal, result.rejection)

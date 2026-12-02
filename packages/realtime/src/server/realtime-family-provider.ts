@@ -10,7 +10,8 @@ import {
 	subscribeToState,
 } from "atom.io/internal"
 
-import type { ServerConfig } from "./index.ts"
+import { readFamilyKey, reserveFamilyRequest } from "./canonical-family-key.ts"
+import type { ServerConfig } from "./server-connection-types.ts"
 
 export type FamilyProvider = ReturnType<typeof realtimeAtomFamilyProvider>
 export function realtimeAtomFamilyProvider({
@@ -120,26 +121,36 @@ export function realtimeAtomFamilyProvider({
 				`can subscribe to family "${family.key}"`,
 			)
 			coreSubscriptions.add(
-				employSocket(socket, `sub:${family.key}`, (subKey: K) => {
+				employSocket(socket, `sub:${family.key}`, (input) => {
+					const subKey = readFamilyKey(input) as K | undefined
+					if (subKey === undefined) return
 					const serializedKey = stringifyJson(subKey)
 					if (!requestedFamilyMembers.has(serializedKey)) {
-						const token = findInStore(store, family, subKey)
-						const stopWatchingForUnsubscribe = employSocket(
+						const releaseCapacity = reserveFamilyRequest(socket, serializedKey)
+						if (!releaseCapacity) {
+							socket.emit(`unavailable:${family.key}`, subKey)
+							return
+						}
+						const memberKey = `${family.key}(${serializedKey})`
+						const stopUnsubscribe = employSocket(
 							socket,
-							`unsub:${token.key}`,
+							`unsub:${memberKey}`,
 							() => {
 								store.logger.info(
 									`🙈`,
 									`user`,
 									consumer,
-									`unsubscribed from state "${token.key}"`,
+									`unsubscribed from state "${memberKey}"`,
 								)
 								fillUnsubRequest(serializedKey)
 							},
 						)
 						requestedFamilyMembers.set(serializedKey, {
 							key: subKey,
-							stopWatchingForUnsubscribe,
+							stopWatchingForUnsubscribe() {
+								releaseCapacity()
+								stopUnsubscribe()
+							},
 						})
 					}
 					let exposedSubKeys: Iterable<K> | null

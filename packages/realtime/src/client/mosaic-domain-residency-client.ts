@@ -4,6 +4,7 @@ import {
 	assertMosaicDomainBatchEnvelope,
 	assertMosaicDomainResidencyAcceptedSlice,
 	hydrateMosaicDomainBatches,
+	matchesRealtimeHydration,
 	MOSAIC_DOMAIN_BATCH_PROTOCOL_VERSION,
 	type MosaicAcceptedDomainBatchEnvelope,
 	type MosaicDomainBatchEnvelope,
@@ -23,6 +24,8 @@ import {
 	type MosaicDomainResidencyTransport,
 	preflightMosaicDomainBatch,
 	type PreparedMosaicDomainBatch,
+	type RealtimeRequestIdentity,
+	type RealtimeSubmission,
 	reprojectMosaicDomainBatches,
 	sliceMosaicDomainAcceptedBatch,
 } from "@atom.io/realtime"
@@ -33,6 +36,19 @@ import {
 	getFromStore,
 	getJsonTokenFromStore,
 } from "atom.io/internal"
+
+import { assertBatchRejection } from "./mosaic-domain-batch-rejection.ts"
+import {
+	createRealtimeSubmission,
+	type RealtimeSubmissionController,
+} from "./realtime-submission.ts"
+
+export type MosaicDomainResidencyReceipt<Identity extends MosaicDomainIdentity> =
+	RealtimeSubmission<
+		RealtimeRequestIdentity<Identity>,
+		number,
+		MosaicDomainBatchRejection
+	>
 
 export type MosaicDomainResidencyIdContext = {
 	readonly actor: string
@@ -99,6 +115,8 @@ export type MosaicDomainResidencyClientOptions<
 	readonly estimateBytes?: (snapshot: Json.Serializable) => number
 	readonly idSource?: (context: MosaicDomainResidencyIdContext) => string
 	readonly maxBufferedAcceptances?: number
+	/** Require identity even for custom or older transports. */
+	readonly requireHydrationIdentity?: boolean
 	readonly maxResidentBytes?: number
 	readonly maxResidentMembers?: number
 	readonly session: string
@@ -132,6 +150,12 @@ export type MosaicDomainResidencyClient<
 			| readonly MosaicDomainResidencyClientOperation<Identity>[],
 		group?: string | null,
 	): Promise<void>
+	submitWithReceipt(
+		operation:
+			| MosaicDomainResidencyClientOperation<Identity>
+			| readonly MosaicDomainResidencyClientOperation<Identity>[],
+		group?: string | null,
+	): Promise<MosaicDomainResidencyReceipt<Identity>>
 	subscribe(
 		selection: MosaicDomainResidencySelection<Identity, Range>,
 		listener?: (accepted: MosaicDomainResidencyAcceptedSlice<Identity>) => void,
@@ -160,7 +184,12 @@ type Request<
 }
 
 type Pending<Identity extends MosaicDomainIdentity> = {
-	confirmed: boolean
+	beforeReply: PromiseWithResolvers<null>
+	receipt: RealtimeSubmissionController<
+		RealtimeRequestIdentity<Identity>,
+		number,
+		MosaicDomainBatchRejection
+	>
 	prepared: PreparedMosaicDomainBatch<Identity> | null
 	proposal: MosaicDomainBatchProposal<Identity>
 }
@@ -187,46 +216,6 @@ const validIdentifier = (value: unknown): value is string =>
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
 	typeof value === `object` && value !== null && !Array.isArray(value)
-
-const rejectionCodes = new Set<string>([
-	`backpressure`,
-	`batch-id-collision`,
-	`capacity-exceeded`,
-	`gap`,
-	`incompatible-version`,
-	`invalid-model-operation`,
-	`invalid-payload`,
-	`missing-dependency`,
-	`operation-id-collision`,
-	`unauthorized`,
-])
-const recoveryActions = new Set<string>([
-	`discard-batch`,
-	`resnapshot`,
-	`retry`,
-	`upgrade`,
-])
-
-function assertRejection(
-	value: unknown,
-): asserts value is MosaicDomainBatchRejection {
-	if (
-		typeof value !== `object` ||
-		value === null ||
-		!(`batchId` in value) ||
-		(value.batchId !== null && typeof value.batchId !== `string`) ||
-		!(`code` in value) ||
-		typeof value.code !== `string` ||
-		!rejectionCodes.has(value.code) ||
-		!(`reason` in value) ||
-		typeof value.reason !== `string` ||
-		!(`recovery` in value) ||
-		typeof value.recovery !== `string` ||
-		!recoveryActions.has(value.recovery)
-	) {
-		throw new Error(`The Mosaic Domain residency rejection is invalid.`)
-	}
-}
 
 /**
  * Maintain a bounded, explicitly requested projection of one Mosaic Domain.
@@ -260,6 +249,9 @@ export function createMosaicDomainResidencyClient<
 	let problem: MosaicDomainBatchRejection | null = null
 	let sequence = 0
 	let batchSequence = 0
+	let durableBatchSequence = 0
+	let sendQueue = Promise.resolve()
+	const scheduledSends = new Map<Pending<Identity>, Promise<void>>()
 	let queue = Promise.resolve()
 	let stopTransport: (() => void) | null = null
 	const resourceKey = `@atom.io/realtime/mosaic-domain-residency:${options.domain.identity.definition.key}@${options.domain.identity.definition.version}#${options.domain.identity.instance}:${options.actor}:${options.session}`
@@ -397,7 +389,6 @@ export function createMosaicDomainResidencyClient<
 		const indexes: number[] = []
 		const projection: MosaicDomainBatchProjection<Identity>[] = []
 		for (let index = 0; index < pending.length; index++) {
-			if (pending[index].confirmed) continue
 			const envelope: MosaicDomainBatchEnvelope<Identity> = {
 				...pending[index].proposal,
 				actor: options.actor,
@@ -485,6 +476,22 @@ export function createMosaicDomainResidencyClient<
 			checkpoint.headRevision < 0
 		) {
 			throw new Error(`A Mosaic Domain residency revision is invalid.`)
+		}
+		if (
+			(options.requireHydrationIdentity || checkpoint.identity !== undefined) &&
+			!matchesRealtimeHydration(
+				checkpoint.identity,
+				JSON.stringify([
+					options.domain.identity.definition.key,
+					options.domain.identity.instance,
+				]),
+				options.domain.identity.definition.version,
+				checkpoint.headRevision,
+			)
+		) {
+			throw new Error(
+				`Mosaic Domain checkpoint identity does not match this resource.`,
+			)
 		}
 		const expectedIds = new Set(wire.map(({ id }) => id))
 		const resolutions = new Map<
@@ -676,9 +683,7 @@ export function createMosaicDomainResidencyClient<
 				resyncAgain = true
 			} else {
 				for (const accepted of buffered) {
-					if (accepted.metadata.revision > headRevision) {
-						await handleAcceptedSlice(accepted)
-					}
+					await handleAcceptedSlice(accepted)
 				}
 				connectivity = `live`
 				notify()
@@ -711,36 +716,53 @@ export function createMosaicDomainResidencyClient<
 			notify()
 			throw error
 		}
-		if (disposed || accepted.metadata.revision <= headRevision) return
-		const ownIndex = pending.findIndex(
-			({ proposal }) => proposal.id === accepted.metadata.batchId,
-		)
-		const own =
-			ownIndex < 0 || accepted.batch === undefined
-				? undefined
-				: pending[ownIndex]
-		const extraRemove =
-			own?.prepared === null || own === undefined ? [] : [own.prepared]
+		if (disposed) return
+		const { actor, batchId, revision, session } = accepted.metadata
+		const ownIndex =
+			actor === options.actor && session === options.session
+				? pending.findIndex(({ proposal }) => proposal.id === batchId)
+				: -1
+		const own = ownIndex < 0 ? undefined : pending[ownIndex]
+		const alreadyProjected = revision <= headRevision
+		if (alreadyProjected && own === undefined) return
+		const extraRemove = own?.prepared == null ? [] : [own.prepared]
 		if (own !== undefined) {
-			own.confirmed = true
-			own.prepared = null
-		}
-		if (
-			accepted.metadata.revision > headRevision + 1 ||
-			accepted.invalidations.some(({ refresh }) => refresh)
-		) {
-			await resync(extraRemove)
-		} else {
-			await replaceProjection(
-				accepted.batch === undefined ? [] : [accepted.batch],
-				undefined,
-				extraRemove,
+			pending.splice(ownIndex, 1)
+			durableBatchSequence = Math.max(
+				durableBatchSequence,
+				own.proposal.sequence,
 			)
-			headRevision = accepted.metadata.revision
-			connectivity = `live`
-			problem = null
-			notify()
 		}
+		try {
+			if (
+				alreadyProjected ||
+				revision > headRevision + 1 ||
+				accepted.invalidations.some(({ refresh }) => refresh)
+			) {
+				await resync(extraRemove)
+			} else {
+				await replaceProjection(
+					accepted.batch === undefined ? [] : [accepted.batch],
+					undefined,
+					extraRemove,
+				)
+				headRevision = revision
+				connectivity = `live`
+				problem = null
+				notify()
+			}
+		} finally {
+			if (own !== undefined) {
+				own.beforeReply.resolve(null)
+				own.receipt.update({ status: `accepted`, value: revision })
+				if (pending[0] !== undefined)
+					background(
+						send(pending[0]),
+						`A Mosaic Domain residency submission failed.`,
+					)
+			}
+		}
+		if (alreadyProjected) return
 		// Selection listeners observe the already-settled Store projection. An
 		// application callback cannot interrupt protocol settlement for its peers.
 		for (const invalidation of accepted.invalidations) {
@@ -824,18 +846,152 @@ export function createMosaicDomainResidencyClient<
 		return true
 	}
 
-	const send = async (item: Pending<Identity>): Promise<void> => {
+	const prepareSubmission = async (
+		input:
+			| MosaicDomainResidencyClientOperation<Identity>
+			| readonly MosaicDomainResidencyClientOperation<Identity>[],
+		group: string | null,
+	): Promise<Pending<Identity>> => {
+		const received = structuredClone(input)
+		return enqueue(async () => {
+			if (disposed) {
+				throw new Error(`This Mosaic Domain residency client is disposed.`)
+			}
+			const inputs = Array.isArray(received) ? received : [received]
+			if (inputs.length === 0) {
+				throw new Error(`A Mosaic Domain batch requires an operation.`)
+			}
+			const operations: MosaicDomainBatchMemberOperation<Identity>[] = []
+			for (const operation of inputs) {
+				const parsed = await options.domain.parseAddress(operation.address)
+				const key = mosaicDomainMemberAddressKey(parsed.address)
+				const resident = residents.get(key)
+				if (
+					resident === undefined ||
+					!resident.hydrated ||
+					resident.owners.size === 0
+				) {
+					throw new Error(
+						`A Mosaic Domain operation requires an acquired, hydrated member.`,
+					)
+				}
+				if (
+					parsed.member.role !== `durable` ||
+					parsed.member.model === undefined
+				) {
+					throw new Error(`A Mosaic Domain resident member has no batch model.`)
+				}
+				operations.push({
+					address: parsed.address,
+					id:
+						operation.id ??
+						idSource({
+							actor: options.actor,
+							kind: `operation`,
+							sequence: sequence++,
+							session: options.session,
+						}),
+					model: mosaicDomainMemberModelIdentity(parsed.member.model),
+					operation: structuredClone(operation.operation),
+				})
+			}
+			const affected = new Map<string, MosaicDomainMemberAddress<Identity>>()
+			for (const operation of operations) {
+				affected.set(
+					mosaicDomainMemberAddressKey(operation.address),
+					operation.address,
+				)
+			}
+			const nextBatchSequence = batchSequence + 1
+			const proposal: MosaicDomainBatchProposal<Identity> = {
+				affectedMembers: [...affected.values()],
+				dependencies: pending.map((pendingItem) => pendingItem.proposal.id),
+				domain: options.domain.identity,
+				group,
+				id: idSource({
+					actor: options.actor,
+					kind: `batch`,
+					sequence: sequence++,
+					session: options.session,
+				}),
+				operations,
+				protocolVersion: MOSAIC_DOMAIN_BATCH_PROTOCOL_VERSION,
+				sequence: nextBatchSequence,
+				session: options.session,
+			}
+			const prepared = await preflightMosaicDomainBatch(options.domain, {
+				...proposal,
+				actor: options.actor,
+			})
+			if (disposed)
+				throw new Error(`This Mosaic Domain residency client is disposed.`)
+			batchSequence = nextBatchSequence
+			applyMosaicDomainBatch(prepared)
+			if (disposed)
+				throw new Error(`This Mosaic Domain residency client is disposed.`)
+			const receipt = createRealtimeSubmission<
+				RealtimeRequestIdentity<Identity>,
+				number,
+				MosaicDomainBatchRejection
+			>(
+				{
+					requestId: proposal.id,
+					session: options.session,
+					resource: proposal.domain,
+				},
+				(error) => {
+					options.domain.store.logger.error(
+						`🐞`,
+						`transaction`,
+						options.session,
+						`A residency receipt listener threw.`,
+						error,
+					)
+				},
+			)
+			const next = {
+				beforeReply: Promise.withResolvers<null>(),
+				prepared,
+				proposal,
+				receipt,
+			}
+			pending.push(next)
+			refreshResidentBytes(
+				new Set(
+					operations.map(({ address }) => mosaicDomainMemberAddressKey(address)),
+				),
+			)
+			problem = null
+			notify()
+			return next
+		})
+	}
+
+	const dispatch = async (item: Pending<Identity>): Promise<void> => {
+		if (disposed || !pending.includes(item)) return
+		if (pending[0] !== item) {
+			item.receipt.update({ status: `offline` })
+			return
+		}
+		item.receipt.update({ status: `sending` })
+		if (disposed || pending[0] !== item) return
 		let result: Awaited<ReturnType<typeof options.transport.propose>>
 		try {
-			result = structuredClone(
-				await options.transport.propose(structuredClone(item.proposal)),
-			)
+			const reply = await Promise.race([
+				options.transport.propose(structuredClone(item.proposal)),
+				item.beforeReply.promise,
+			])
+			if (reply === null) return
+			result = structuredClone(reply)
 		} catch {
+			if (disposed || pending[0] !== item) return
+			item.receipt.update({ status: `offline` })
 			connectivity = `offline`
 			notify()
 			return
 		}
 		await enqueue(async () => {
+			if (disposed || pending[0] !== item) return
 			try {
 				if (result.status !== `accepted` && result.status !== `rejected`) {
 					throw new Error(
@@ -856,7 +1012,10 @@ export function createMosaicDomainResidencyClient<
 						)
 					}
 				} else {
-					assertRejection(result.rejection)
+					assertBatchRejection(
+						result.rejection,
+						`The Mosaic Domain residency rejection is invalid.`,
+					)
 					if (
 						result.rejection.batchId !== null &&
 						result.rejection.batchId !== item.proposal.id
@@ -865,22 +1024,71 @@ export function createMosaicDomainResidencyClient<
 					}
 				}
 			} catch (error) {
+				item.receipt.update({
+					status: `interrupted`,
+					reason: `invalid-response`,
+					recovery: `resnapshot`,
+				})
 				connectivity = `offline`
 				notify()
 				throw error
 			}
-			const index = pending.indexOf(item)
-			if (index < 0) return
-			const [removed] = pending.splice(index, 1)
+			const [removed] = pending.splice(0, 1)
 			if (result.status === `rejected`) {
+				if (result.rejection.code === `sequence-retired`) {
+					durableBatchSequence = Math.max(
+						durableBatchSequence,
+						removed.proposal.sequence,
+					)
+				}
+				batchSequence = durableBatchSequence
+				for (const next of pending) {
+					next.proposal = {
+						...next.proposal,
+						// This dependency was added by the optimistic outbox. The authority
+						// has no matching acceptance for it.
+						dependencies: next.proposal.dependencies.filter(
+							(id) => id !== removed.proposal.id,
+						),
+						sequence: ++batchSequence,
+					}
+				}
+				removed.receipt.update({
+					status: `rejected`,
+					rejection: result.rejection,
+					retryable: result.rejection.recovery === `retry`,
+				})
 				problem = result.rejection
 			} else {
+				durableBatchSequence = Math.max(
+					durableBatchSequence,
+					removed.proposal.sequence,
+				)
+				removed.receipt.update({
+					status: `accepted`,
+					value: result.accepted.revision,
+				})
 				problem = null
 			}
 			// A response may race filtered subscription delivery. Rehydrating the
 			// requested cut is deterministic for both acceptance and rejection.
 			await resync(removed.prepared === null ? [] : [removed.prepared])
 		})
+	}
+
+	// Only the oldest unconfirmed proposal is sent. A rejection can therefore
+	// renumber later optimistic proposals before any of them reaches the server.
+	function send(item: Pending<Identity>): Promise<void> {
+		const existing = scheduledSends.get(item)
+		if (existing) return existing
+		const result = sendQueue
+			.then(() => dispatch(item))
+			.finally(() => {
+				scheduledSends.delete(item)
+			})
+		scheduledSends.set(item, result)
+		sendQueue = result.catch(() => undefined)
+		return result
 	}
 
 	const dispose = async (): Promise<void> => {
@@ -920,7 +1128,14 @@ export function createMosaicDomainResidencyClient<
 			}
 		}
 		residents.clear()
-		pending.splice(0, pending.length)
+		for (const item of pending.splice(0)) {
+			item.beforeReply.resolve(null)
+			item.receipt.update({
+				status: `interrupted`,
+				reason: `disposed`,
+				recovery: `resnapshot`,
+			})
+		}
 		stateListeners.clear()
 		for (const result of await Promise.allSettled(cleanup)) {
 			if (result.status === `rejected`) failures.push(result.reason)
@@ -1067,95 +1282,12 @@ export function createMosaicDomainResidencyClient<
 		},
 		store: options.domain.store,
 		async submit(input, group = null) {
-			const received = structuredClone(input)
-			const item = await enqueue(async () => {
-				if (disposed) {
-					throw new Error(`This Mosaic Domain residency client is disposed.`)
-				}
-				const inputs = Array.isArray(received) ? received : [received]
-				if (inputs.length === 0) {
-					throw new Error(`A Mosaic Domain batch requires an operation.`)
-				}
-				const operations: MosaicDomainBatchMemberOperation<Identity>[] = []
-				for (const operation of inputs) {
-					const parsed = await options.domain.parseAddress(operation.address)
-					const key = mosaicDomainMemberAddressKey(parsed.address)
-					const resident = residents.get(key)
-					if (
-						resident === undefined ||
-						!resident.hydrated ||
-						resident.owners.size === 0
-					) {
-						throw new Error(
-							`A Mosaic Domain operation requires an acquired, hydrated member.`,
-						)
-					}
-					if (
-						parsed.member.role !== `durable` ||
-						parsed.member.model === undefined
-					) {
-						throw new Error(
-							`A Mosaic Domain resident member has no batch model.`,
-						)
-					}
-					operations.push({
-						address: parsed.address,
-						id:
-							operation.id ??
-							idSource({
-								actor: options.actor,
-								kind: `operation`,
-								sequence: sequence++,
-								session: options.session,
-							}),
-						model: mosaicDomainMemberModelIdentity(parsed.member.model),
-						operation: structuredClone(operation.operation),
-					})
-				}
-				const affected = new Map<string, MosaicDomainMemberAddress<Identity>>()
-				for (const operation of operations) {
-					affected.set(
-						mosaicDomainMemberAddressKey(operation.address),
-						operation.address,
-					)
-				}
-				const nextBatchSequence = batchSequence + 1
-				const proposal: MosaicDomainBatchProposal<Identity> = {
-					affectedMembers: [...affected.values()],
-					dependencies: pending.map((pendingItem) => pendingItem.proposal.id),
-					domain: options.domain.identity,
-					group,
-					id: idSource({
-						actor: options.actor,
-						kind: `batch`,
-						sequence: sequence++,
-						session: options.session,
-					}),
-					operations,
-					protocolVersion: MOSAIC_DOMAIN_BATCH_PROTOCOL_VERSION,
-					sequence: nextBatchSequence,
-					session: options.session,
-				}
-				const prepared = await preflightMosaicDomainBatch(options.domain, {
-					...proposal,
-					actor: options.actor,
-				})
-				batchSequence = nextBatchSequence
-				applyMosaicDomainBatch(prepared)
-				const next = { confirmed: false, prepared, proposal }
-				pending.push(next)
-				refreshResidentBytes(
-					new Set(
-						operations.map(({ address }) =>
-							mosaicDomainMemberAddressKey(address),
-						),
-					),
-				)
-				problem = null
-				notify()
-				return next
-			})
-			await send(item)
+			await send(await prepareSubmission(input, group))
+		},
+		async submitWithReceipt(input, group = null) {
+			const item = await prepareSubmission(input, group)
+			background(send(item), `residency submission`)
+			return item.receipt.receipt
 		},
 		async subscribe(selection, listener) {
 			if (disposed)

@@ -5,6 +5,7 @@ import * as RTTest from "@atom.io/realtime/testing/react"
 import { waitFor } from "@testing-library/react"
 import * as AtomIO from "atom.io"
 import { UList } from "atom.io/transceivers/u-list"
+import { z } from "zod"
 
 /* eslint-disable no-console */
 console.log = () => undefined
@@ -73,4 +74,40 @@ describe(`running transactions`, () => {
 		})
 		await teardown()
 	})
+})
+
+test(`versioned React consumers sharing a projection each observe hydration`, async () => {
+	const snapshotSchema = z.array(z.number())
+	const signalSchema = z.string()
+	const statuses: string[][] = [[], []]
+	function Reader({ index }: { index: number }) {
+		RTR.usePullMutable(numbersCollectionAtom, {
+			snapshotSchema,
+			signalSchema,
+			onStatus: ({ status }) => {
+				statuses[index].push(status)
+			},
+		})
+		return null
+	}
+	const { client, teardown } = RTTest.singleClient({
+		server: ({ socket, userKey, silo: { store } }) =>
+			RTS.realtimeMutableProvider({ socket, consumer: userKey, store })(
+				numbersCollectionAtom,
+			),
+		client: () => (
+			<>
+				<Reader index={0} />
+				<Reader index={1} />
+			</>
+		),
+	})
+	try {
+		client.init()
+		await waitFor(() => {
+			for (const observed of statuses) expect(observed.at(-1)).toBe(`live`)
+		})
+	} finally {
+		await teardown()
+	}
 })

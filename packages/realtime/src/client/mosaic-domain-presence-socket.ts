@@ -1,20 +1,34 @@
 import {
 	MOSAIC_DOMAIN_PRESENCE_EVENTS,
 	type MosaicDomainPresenceEnvelope,
+	type MosaicDomainPresenceProposal,
 	type MosaicDomainPresenceRequest,
 	type MosaicDomainPresenceResponse,
+	type MosaicDomainPresenceResult,
 	type MosaicDomainPresenceSnapshotRequest,
 	type MosaicDomainPresenceSnapshotResponse,
 } from "@atom.io/realtime"
 import type { Json } from "atom.io/foundations/json"
 
+import { createRealtimeNonce } from "../core/realtime-nonce.ts"
+import { createSubscriber } from "./create-subscriber.ts"
 import type { MosaicDomainPresenceClientTransport } from "./mosaic-domain-presence-client.ts"
 
 export type MosaicDomainPresenceClientSocket = {
+	readonly connected?: boolean
+	readonly id?: string | undefined
+	readonly volatile?: {
+		emit(event: string, payload: Json.Serializable): void
+	}
 	emit(event: string, payload: Json.Serializable): void
 	off(event: string, listener?: (payload: any) => void): void
 	on(event: string, listener: (payload: any) => void): void
 }
+
+const presenceListeners = new WeakMap<
+	MosaicDomainPresenceClientSocket,
+	Set<(presence: MosaicDomainPresenceEnvelope) => void>
+>()
 
 /** Adapt named socket events to the transport-neutral presence controller. */
 export function createMosaicDomainPresenceSocketTransport(
@@ -25,8 +39,8 @@ export function createMosaicDomainPresenceSocketTransport(
 		readonly requestTimeoutMs?: number
 	} = {},
 ): MosaicDomainPresenceClientTransport & Disposable {
-	let sequence = 0
 	let disposed = false
+	let connection = 0
 	const maxPendingRequests = options.maxPendingRequests ?? 64
 	const requestTimeoutMs = options.requestTimeoutMs ?? 5_000
 	if (
@@ -37,8 +51,7 @@ export function createMosaicDomainPresenceSocketTransport(
 	) {
 		throw new Error(`Presence socket limits must be positive integers.`)
 	}
-	const idSource =
-		options.idSource ?? (() => `presence-request:${(sequence++).toString()}`)
+	const idSource = options.idSource ?? createRealtimeNonce
 	const proposalRequests = new Map<
 		string,
 		{
@@ -101,6 +114,7 @@ export function createMosaicDomainPresenceSocketTransport(
 		request.resolve(response.snapshot)
 	}
 	const onDisconnect = (): void => {
+		connection++
 		const error = new Error(
 			`Presence socket disconnected before acknowledgement.`,
 		)
@@ -115,31 +129,77 @@ export function createMosaicDomainPresenceSocketTransport(
 		proposalRequests.clear()
 		snapshotRequests.clear()
 	}
-	socket.on(MOSAIC_DOMAIN_PRESENCE_EVENTS.accepted, onAccepted)
+	let consumers = presenceListeners.get(socket)
+	if (!consumers) {
+		consumers = new Set()
+		presenceListeners.set(socket, consumers)
+	}
+	const group = consumers
+	group.add(onAccepted)
+	const release = createSubscriber(
+		socket,
+		`mosaic-domain-presence:accepted`,
+		(_key, report) => {
+			const dispatch = (value: MosaicDomainPresenceEnvelope) => {
+				report(`active`)
+				for (const receive of group) receive(value)
+			}
+			socket.on(MOSAIC_DOMAIN_PRESENCE_EVENTS.accepted, dispatch)
+			return () => {
+				socket.off(MOSAIC_DOMAIN_PRESENCE_EVENTS.accepted, dispatch)
+			}
+		},
+		{ coalesceMs: 0 },
+	)
 	socket.on(MOSAIC_DOMAIN_PRESENCE_EVENTS.result, onResult)
 	socket.on(MOSAIC_DOMAIN_PRESENCE_EVENTS.snapshotResult, onSnapshotResult)
 	socket.on(`disconnect`, onDisconnect)
-	return {
-		publish(proposal) {
-			if (disposed)
-				return Promise.reject(new Error(`Presence transport is disposed.`))
-			let requestId: string
+	const signalSession = (): string | number | undefined => {
+		if (disposed || socket.connected === false) return undefined
+		if (`id` in socket) return socket.id
+		if (socket.connected === true) return connection
+		return undefined
+	}
+	const publish = (
+		proposal: MosaicDomainPresenceProposal,
+		signal: boolean,
+	): Promise<MosaicDomainPresenceResult> => {
+		if (disposed)
+			return Promise.reject(new Error(`Presence transport is disposed.`))
+		if (signal && signalSession() === undefined)
+			return Promise.reject(new Error(`Presence socket is offline.`))
+		let requestId: string
+		try {
+			requestId = nextRequestId()
+		} catch (error) {
+			return Promise.reject(error)
+		}
+		return new Promise((resolve, reject) => {
+			const timer = setTimeout(() => {
+				proposalRequests.delete(requestId)
+				reject(new Error(`Presence socket proposal timed out.`))
+			}, requestTimeoutMs)
+			;(timer as { unref?: () => void }).unref?.()
+			proposalRequests.set(requestId, { reject, resolve, timer })
+			const request: MosaicDomainPresenceRequest = { proposal, requestId }
 			try {
-				requestId = nextRequestId()
+				if (signal) {
+					const sender = socket.volatile ?? socket
+					sender.emit(MOSAIC_DOMAIN_PRESENCE_EVENTS.signal, request)
+				} else {
+					socket.emit(MOSAIC_DOMAIN_PRESENCE_EVENTS.proposal, request)
+				}
 			} catch (error) {
-				return Promise.reject(error)
+				proposalRequests.delete(requestId)
+				clearTimeout(timer)
+				reject(error)
 			}
-			return new Promise((resolve, reject) => {
-				const timer = setTimeout(() => {
-					proposalRequests.delete(requestId)
-					reject(new Error(`Presence socket proposal timed out.`))
-				}, requestTimeoutMs)
-				;(timer as { unref?: () => void }).unref?.()
-				proposalRequests.set(requestId, { reject, resolve, timer })
-				const request: MosaicDomainPresenceRequest = { proposal, requestId }
-				socket.emit(MOSAIC_DOMAIN_PRESENCE_EVENTS.proposal, request)
-			})
-		},
+		})
+	}
+	return {
+		publish: (proposal) => publish(proposal, proposal.transient === true),
+		publishSignal: (proposal) => publish({ ...proposal, transient: true }, true),
+		signalSession,
 		snapshot() {
 			if (disposed)
 				return Promise.reject(new Error(`Presence transport is disposed.`))
@@ -157,7 +217,13 @@ export function createMosaicDomainPresenceSocketTransport(
 				;(timer as { unref?: () => void }).unref?.()
 				snapshotRequests.set(requestId, { reject, resolve, timer })
 				const request: MosaicDomainPresenceSnapshotRequest = { requestId }
-				socket.emit(MOSAIC_DOMAIN_PRESENCE_EVENTS.snapshot, request)
+				try {
+					socket.emit(MOSAIC_DOMAIN_PRESENCE_EVENTS.snapshot, request)
+				} catch (error) {
+					snapshotRequests.delete(requestId)
+					clearTimeout(timer)
+					reject(error)
+				}
 			})
 		},
 		subscribe(listener) {
@@ -168,7 +234,8 @@ export function createMosaicDomainPresenceSocketTransport(
 			if (disposed) return
 			disposed = true
 			onDisconnect()
-			socket.off(MOSAIC_DOMAIN_PRESENCE_EVENTS.accepted, onAccepted)
+			group.delete(onAccepted)
+			release()
 			socket.off(MOSAIC_DOMAIN_PRESENCE_EVENTS.result, onResult)
 			socket.off(MOSAIC_DOMAIN_PRESENCE_EVENTS.snapshotResult, onSnapshotResult)
 			socket.off(`disconnect`, onDisconnect)

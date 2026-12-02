@@ -18,6 +18,7 @@ import {
 	type MosaicSnapshot,
 	type MosaicSnapshotEnvelope,
 	type MosaicTransceiverConstructor,
+	type RealtimeRequestIdentity,
 } from "@atom.io/realtime"
 import type {
 	MutableAtomToken,
@@ -39,6 +40,11 @@ import {
 	withdraw,
 } from "atom.io/internal"
 
+import { createRealtimeNonce } from "../../core/realtime-nonce.ts"
+import {
+	createRealtimeSubmission,
+	type RealtimeSubmissionController,
+} from "../realtime-submission.ts"
 import type {
 	MosaicClientClock,
 	MosaicClientIdContext,
@@ -47,6 +53,7 @@ import type {
 	MosaicClientStatus,
 	MosaicClientTransport,
 	MosaicController,
+	MosaicOperationReceipt,
 	MosaicSubmitOptions,
 	MosaicSyncOptions,
 	MosaicSyncState,
@@ -82,16 +89,6 @@ type ModelProposal<T extends AnyMosaicTransceiver> = MosaicOperationProposal<
 	MosaicOperation<T>
 >
 
-function randomId(): string {
-	const randomUUID = globalThis.crypto?.randomUUID
-	if (randomUUID !== undefined) return randomUUID.call(globalThis.crypto)
-	if (globalThis.crypto?.getRandomValues !== undefined) {
-		const bytes = globalThis.crypto.getRandomValues(new Uint32Array(4))
-		return [...bytes].map((value) => value.toString(36)).join(`-`)
-	}
-	return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
-}
-
 const defaultIdSource: MosaicClientIdSource = ({
 	actor,
 	kind,
@@ -99,7 +96,7 @@ const defaultIdSource: MosaicClientIdSource = ({
 	sequence,
 	session,
 }: MosaicClientIdContext): string => {
-	if (kind === `session`) return `${actor}:session:${randomId()}`
+	if (kind === `session`) return `${actor}:session:${createRealtimeNonce()}`
 	const time = Math.max(0, Math.floor(now)).toString(36).padStart(10, `0`)
 	const counter = sequence.toString(36).padStart(8, `0`)
 	return `${session}:${kind}:${time}:${counter}`
@@ -240,6 +237,14 @@ class StoreBoundMosaicController<
 	public readonly syncState: RegularAtomToken<MosaicSyncState<T, Presence>>
 	public transport: MosaicClientTransport | undefined
 
+	readonly #receipts = new Map<
+		string,
+		RealtimeSubmissionController<
+			RealtimeRequestIdentity<string>,
+			null,
+			MosaicClientProblem<T>
+		>
+	>()
 	readonly #clock: MosaicClientClock
 	readonly #clockIdentity: MosaicSyncOptions[`clock`]
 	readonly #TransceiverClass: MosaicTransceiverConstructor<T>
@@ -375,6 +380,44 @@ class StoreBoundMosaicController<
 		return emitted
 	}
 
+	public operationReceipt(id: string): MosaicOperationReceipt<T> | null {
+		const existing = this.#receipts.get(id)
+		if (existing) return existing.receipt
+		if (!this.#issuedIds.has(id) || this.#disposed) return null
+		const receipt = createRealtimeSubmission<
+			RealtimeRequestIdentity<string>,
+			null,
+			MosaicClientProblem<T>
+		>({ requestId: id, resource: this.#key, session: this.session }, (error) => {
+			this.store.logger.error(
+				`🐞`,
+				`transaction`,
+				this.session,
+				`A Mosaic operation receipt listener threw.`,
+				error,
+			)
+		})
+		if (this.#acceptedIds.has(id))
+			receipt.update({ status: `accepted`, value: null })
+		else if (this.#problem?.discarded.some((op) => op.id === id))
+			receipt.update({
+				status: `rejected`,
+				rejection: this.#problem,
+				retryable: false,
+			})
+		else if (this.#pending.some((op) => op.id === id)) {
+			this.#receipts.set(id, receipt)
+			receipt.update({
+				status: !this.#online
+					? `offline`
+					: this.#sent.has(id)
+						? `sending`
+						: `queued`,
+			})
+		} else return null
+		return receipt.receipt
+	}
+
 	public clearProblem(): void {
 		if (this.#problem === null) return
 		this.#problem = null
@@ -453,6 +496,13 @@ class StoreBoundMosaicController<
 	public dispose(): void {
 		if (this.#disposed) return
 		this.#disposed = true
+		for (const receipt of this.#receipts.values())
+			receipt.update({
+				status: `interrupted`,
+				reason: `disposed`,
+				recovery: `resnapshot`,
+			})
+		this.#receipts.clear()
 		this.#disposeTransport?.()
 		this.#stopLocalSignals()
 		this.#stopAtomDisposal()
@@ -523,9 +573,16 @@ class StoreBoundMosaicController<
 	#flush(): void {
 		if (!this.#online || !this.#hydrated || this.transport === undefined) return
 		for (const envelope of this.#pending) {
+			if (!this.#online || this.#disposed) break
 			if (this.#sent.has(envelope.id)) continue
 			this.#sent.add(envelope.id)
-			this.transport.emit(MOSAIC_EVENTS.operation, envelope)
+			try {
+				this.transport.emit(MOSAIC_EVENTS.operation, envelope)
+			} catch (error) {
+				this.#sent.delete(envelope.id)
+				throw error
+			}
+			this.#receipts.get(envelope.id)?.update({ status: `sending` })
 		}
 	}
 
@@ -629,6 +686,28 @@ class StoreBoundMosaicController<
 
 	#publishState(): void {
 		if (this.#disposed) return
+		for (const [id, receipt] of this.#receipts) {
+			if (this.#acceptedIds.has(id)) {
+				this.#receipts.delete(id)
+				receipt.update({ status: `accepted`, value: null })
+			} else if (
+				this.#problem?.discarded.some((operation) => operation.id === id)
+			) {
+				this.#receipts.delete(id)
+				receipt.update({
+					status: `rejected`,
+					rejection: this.#problem,
+					retryable: false,
+				})
+			} else {
+				const status = !this.#online
+					? `offline`
+					: this.#sent.has(id)
+						? `sending`
+						: `queued`
+				if (receipt.receipt.state.status !== status) receipt.update({ status })
+			}
+		}
 		setIntoStore(this.store, this.syncState, {
 			pending: this.#pending.map(({ id }) => id),
 			presence: [...this.#presence.values()].sort(

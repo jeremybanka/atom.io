@@ -384,3 +384,57 @@ host should define:
 
 Continue with [operations and security](/docs/realtime/operations) for the
 release checklist.
+
+## native WebSocket and Cloudflare Workers
+
+`createWebSocketTransport` adapts browser and Workers standard WebSockets to the
+same named-event socket contract used by pull clients, React, and Domain socket
+binders. Frames carry a transport format version; application protocol and model
+negotiation remain separate. The adapter bounds message bytes, initial connection
+buffering, and native send-buffer growth. It rejects invalid frames and remote
+lifecycle events. The application owns reconnect timing and supplies a new
+connection identity on each replacement.
+
+<Exhibit src="realtime/connect-native-websocket.ts" />
+
+Use `@atom.io/realtime/server/cloudflare` inside a Durable Object. This entry
+excludes Socket.IO hosting, IPC, and process-backed rooms. Enable Workers
+`nodejs_compat` because the shared Mosaic reducers and checkpoint code use
+`node:crypto`. The `acceptCloudflareRealtimeConnection` helper authenticates the
+request before accepting the server WebSocket and disposes installed services on
+disconnect, including disconnects during asynchronous setup. Authentication must
+throw on failure; the host owns origin checks, resource routing, the
+`WebSocketPair`, and the HTTP upgrade response.
+
+<Exhibit src="realtime/accept-worker-websocket.ts" />
+
+`SqliteMosaicDomainBatchStorage` uses SQLite-backed Durable Object storage and
+synchronous transactions to atomically reserve batch/operation identities,
+advance session watermarks, and append revisions. It preserves state across
+object reconstruction and supports bounded stream recovery. The default limits
+are 16 Domains, 1,000 batches and 4 MiB of serialized batches per Domain, and
+256 KiB per batch. Capacity exhaustion rejects further growth. Plan resource
+archival or migration before reaching those limits.
+This adapter does not implement checkpoint retention or garbage collection.
+
+The standard WebSocket helper keeps the object resident while connected.
+Use the hibernating host described below to retain sockets across eviction.
+The local Wrangler test evicts an object with three authenticated sockets,
+including two tabs sharing a session. One tab publishes after eviction while the
+other two are idle. All three receive the publication, and closing one inactive
+tab removes its SQLite retention lease while the others remain subscribed.
+See [Cloudflare's WebSocket lifecycle documentation](https://developers.cloudflare.com/durable-objects/best-practices/websockets/).
+
+## logical resource membership
+
+Create one route client per socket. A resource address consists of a kind and a key. Multiple consumers can join the same resource and release their memberships independently. Reconnecting replays the active addresses to the newly authenticated host.
+
+Install a resource router for each authenticated server connection. Its authorization callback reads current resource policy before any attachment. The attachment callback installs the resource service and returns its disposer. When permissions change, update the policy and revoke the address to detach the service immediately. Disconnect releases every membership. Hosts own placement and deadlines for their backing resources. A process room can own that backing state, or a new node can restore it from durable storage after a restart. Use the same logical address across placement changes.
+
+For hibernating Durable Objects, create one hibernating realtime host in the constructor and call its resume method with the sockets from the Durable Object context inside the context's concurrency barrier. Await that work before dispatching the event that woke the object. Forward the object's WebSocket message, close and error handlers to the host. Accept each upgrade through the host after verifying its origin.
+
+Authentication returns an opaque durable session identifier. On wake the host checks each session against current credentials before reinstalling its services. The attachment preserves an independent connection ID per tab across eviction. Use the router's connection-scoped persistence option to restore memberships during setup. The router rechecks authorization before attaching restored routes. Use the host's close callback to delete durable state by connection ID, including when a socket closes before its services are installed.
+
+For bounded Domains that use checkpoint objects, the SQLite checkpoint adapter persists a versioned record per Domain. A synchronous transaction fences concurrent changes to the head, revisions, receipts, object graph, and retention leases. Each operation reads the entire Domain record, and each mutation writes it back. The default per-Domain capacity is 512 KiB with a maximum of 1 MiB. Appends reserve a quarter of the configured capacity by default for staging subsequent checkpoints. Set the checkpoint reserve to fit your graph and run checkpointing and garbage collection when appends reach that limit.
+
+The adapter bounds recent receipt history by count and bytes and retains session sequencing watermarks to fence older writes. Configure a session watermark limit appropriate for the Domain and plan archival or a new Domain generation when the limit is reached. Up to 32 concurrent read leases per Domain use a separate capacity allowance and expire after one minute. The checkpoint adapter refuses to open a database holding batch-only Domains. Migrate those records before switching.

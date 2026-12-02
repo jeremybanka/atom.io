@@ -1,6 +1,8 @@
 import {
 	assertMosaicDomainPresenceProposal,
+	type Clock,
 	DEFAULT_MOSAIC_DOMAIN_PRESENCE_LIMITS,
+	encodeRealtimePayload,
 	MOSAIC_DOMAIN_PRESENCE_PROTOCOL_VERSION,
 	type MosaicDomainInstance,
 	type MosaicDomainMemberAddress,
@@ -10,14 +12,35 @@ import {
 	type MosaicDomainPresenceRejection,
 	type MosaicDomainPresenceResult,
 	type MosaicDomainPresenceSnapshot,
+	type RealtimeRequestIdentity,
+	type RealtimeSubmission,
+	systemClock,
 } from "@atom.io/realtime"
 import { type Canonical, packCanonical } from "atom.io/foundations/canonical"
+import type { Json } from "atom.io/foundations/json"
 import { disposeFromStore, setIntoStore } from "atom.io/internal"
+
+import {
+	createRealtimeSubmission,
+	type RealtimeSubmissionController,
+} from "./realtime-submission.ts"
+
+export type RealtimeSignalReceipt = RealtimeSubmission<
+	RealtimeRequestIdentity<string>,
+	null,
+	MosaicDomainPresenceRejection
+>
 
 export type MosaicDomainPresenceClientTransport = {
 	publish(
 		proposal: MosaicDomainPresenceProposal,
 	): Promise<MosaicDomainPresenceResult>
+	/** Transmits a live-only signal without buffering it for reconnect. */
+	publishSignal?(
+		proposal: MosaicDomainPresenceProposal,
+	): Promise<MosaicDomainPresenceResult>
+	/** When available, changes when the active connection changes. */
+	signalSession?(): string | number | undefined
 	snapshot(): Promise<MosaicDomainPresenceSnapshot>
 	subscribe(
 		listener: (presence: MosaicDomainPresenceEnvelope) => void,
@@ -37,11 +60,18 @@ export type MosaicDomainPresenceClientOptions = {
 	readonly maxPendingUpdates?: number
 	/** Republish the latest local values before a server TTL can expire them. */
 	readonly renewalMs?: number
+	readonly signalIntervalMs?: number
+	readonly clock?: Clock
 	readonly session: string
 	readonly transport: MosaicDomainPresenceClientTransport
 }
 
 export type MosaicDomainPresenceClient = Disposable & {
+	/** Coalesce transient typing, activity or pointer updates for this address. */
+	signal(
+		address: MosaicDomainMemberAddress,
+		value: Json.Serializable,
+	): RealtimeSignalReceipt
 	clear(address: MosaicDomainMemberAddress): Promise<void>
 	flush(): Promise<void>
 	publish(address: MosaicDomainMemberAddress, value: unknown): Promise<void>
@@ -59,7 +89,24 @@ const scopeKey = (presence: {
 	readonly address: MosaicDomainMemberAddress
 	readonly session: string
 }): string =>
-	`${presence.actor}\u0000${presence.session}\u0000${mosaicDomainMemberAddressKey(presence.address)}`
+	JSON.stringify([
+		presence.actor,
+		presence.session,
+		mosaicDomainMemberAddressKey(presence.address),
+	])
+
+class SignalDeliveryError extends Error {}
+
+const signalRejection = (
+	code: MosaicDomainPresenceRejection[`code`],
+	reason: string,
+	recovery: MosaicDomainPresenceRejection[`recovery`] = `discard-update`,
+) =>
+	Object.assign(new Error(reason), {
+		rejection: { code, reason, recovery, sequence: null },
+	})
+
+type SignalDispatch = { isCurrent(): boolean; dispatched(): void }
 
 /**
  * Project authenticated ephemeral envelopes into ordinary Domain members.
@@ -72,7 +119,11 @@ export function createMosaicDomainPresenceClient(
 	const maxBytes =
 		options.maxBytes ?? DEFAULT_MOSAIC_DOMAIN_PRESENCE_LIMITS.maxBytes
 	const renewalMs = options.renewalMs
+	const interval = options.signalIntervalMs ?? 50
+	const clock = options.clock ?? systemClock
 	if (
+		!Number.isSafeInteger(interval) ||
+		interval < 1 ||
 		!Number.isSafeInteger(maxPending) ||
 		maxPending < 1 ||
 		!Number.isSafeInteger(maxBytes) ||
@@ -100,6 +151,7 @@ export function createMosaicDomainPresenceClient(
 	const listeners = new Set<(state: MosaicDomainPresenceClientState) => void>()
 	let sequence = 0
 	let pending = 0
+	let pendingPresence = 0
 	let problem: MosaicDomainPresenceClientState[`problem`] = null
 	let status: MosaicDomainPresenceClientState[`status`] = `connecting`
 	let disposed = false
@@ -236,7 +288,7 @@ export function createMosaicDomainPresenceClient(
 		}
 		for (const key of [...entries.keys()]) {
 			if (disposed) return
-			if (received.has(key)) continue
+			if (received.has(key) || entries.get(key)?.transient) continue
 			const token = projections.get(key)?.token
 			if (token !== undefined) {
 				disposeFromStore(options.domain.store, token as never)
@@ -302,49 +354,93 @@ export function createMosaicDomainPresenceClient(
 		address: MosaicDomainMemberAddress,
 		kind: MosaicDomainPresenceProposal[`kind`],
 		value?: unknown,
+		signal?: SignalDispatch,
 	): Promise<void> => {
+		const transient = signal !== undefined
 		if (disposed)
 			throw new Error(`This Mosaic Domain presence client is disposed.`)
 		if (!started) await controller.start()
-		if (pending >= maxPending) {
+		if (disposed) return
+		if (!transient && pendingPresence >= maxPending) {
 			throw new Error(`Mosaic Domain presence client queue is full.`)
 		}
+		if (!transient) pendingPresence++
 		pending++
 		notify()
 		try {
-			const parsed = await options.domain.parseAddress(address)
-			if (disposed) return
-			if (parsed.member.role !== `ephemeral`) {
-				throw new Error(
-					`Mosaic Domain member "${parsed.address.member}" is not ephemeral.`,
+			let parsed: Awaited<ReturnType<typeof options.domain.parseAddress>>
+			let validatedValue: Awaited<
+				ReturnType<typeof options.domain.validateValue>
+			>
+			try {
+				parsed = await options.domain.parseAddress(address)
+				if (disposed) return
+				if (parsed.member.role !== `ephemeral`) {
+					throw new Error(
+						`Mosaic Domain member "${parsed.address.member}" is not ephemeral.`,
+					)
+				}
+				validatedValue =
+					kind === `update`
+						? structuredClone(
+								await options.domain.validateValue(parsed.address.member, value),
+							)
+						: undefined
+			} catch (error) {
+				if (!transient) throw error
+				throw signalRejection(
+					`invalid-payload`,
+					error instanceof Error ? error.message : `Invalid signal payload.`,
 				)
 			}
-			const validatedValue =
-				kind === `update`
-					? structuredClone(
-							await options.domain.validateValue(parsed.address.member, value),
-						)
-					: undefined
 			if (disposed) return
 			const addressKey = mosaicDomainMemberAddressKey(parsed.address)
 			let proposal: MosaicDomainPresenceProposal = {
 				address: structuredClone(parsed.address),
 				domain: structuredClone(options.domain.identity),
 				kind,
+				...(transient && { transient: true }),
 				protocolVersion: MOSAIC_DOMAIN_PRESENCE_PROTOCOL_VERSION,
 				sequence: ++sequence,
 				session: options.session,
 				...(kind === `update` ? { value: validatedValue! } : {}),
 			}
-			latestLocal.set(addressKey, {
-				address: structuredClone(parsed.address),
-				kind,
-				sequence: proposal.sequence,
-				...(kind === `update` ? { value: structuredClone(validatedValue) } : {}),
-			})
-			let result = await publish(proposal)
+			if (!transient)
+				latestLocal.set(addressKey, {
+					address: structuredClone(parsed.address),
+					kind,
+					sequence: proposal.sequence,
+					...(kind === `update`
+						? { value: structuredClone(validatedValue) }
+						: {}),
+				})
+			let result: MosaicDomainPresenceResult
+			if (signal) {
+				try {
+					assertMosaicDomainPresenceProposal(proposal, { maxBytes })
+				} catch (error) {
+					throw signalRejection(
+						`invalid-payload`,
+						error instanceof Error ? error.message : `Invalid signal payload.`,
+					)
+				}
+				if (!signal.isCurrent())
+					throw new SignalDeliveryError(`Signal connection changed.`)
+				signal.dispatched()
+				try {
+					result = await options.transport.publishSignal!(proposal)
+				} catch (error) {
+					throw new SignalDeliveryError(`Signal did not reach the authority.`, {
+						cause: error,
+					})
+				}
+			} else result = await publish(proposal)
 			if (disposed) return
-			if (result.status === `rejected` && result.rejection.code === `stale`) {
+			if (
+				!transient &&
+				result.status === `rejected` &&
+				result.rejection.code === `stale`
+			) {
 				sequence = Math.max(sequence, result.rejection.sequence ?? 0)
 				await refresh()
 				if (disposed) return
@@ -364,11 +460,17 @@ export function createMosaicDomainPresenceClient(
 				if (disposed) return
 			}
 			if (result.status === `rejected`) {
+				if (result.rejection.code === `stale`)
+					sequence = Math.max(sequence, result.rejection.sequence ?? 0)
 				problem = result.rejection
 				status = `rejected`
 				notify()
-				throw new Error(result.rejection.reason)
+				throw Object.assign(new Error(result.rejection.reason), {
+					rejection: result.rejection,
+				})
 			}
+			if (transient && result.accepted.transient !== true)
+				throw new Error(`The authority did not acknowledge a live-only signal.`)
 			await enqueue(() => apply(result.accepted))
 			if (disposed) return
 			if (
@@ -380,6 +482,7 @@ export function createMosaicDomainPresenceClient(
 			problem = null
 			status = `live`
 		} finally {
+			if (!transient) pendingPresence--
 			pending--
 			notify()
 		}
@@ -399,7 +502,7 @@ export function createMosaicDomainPresenceClient(
 					if (
 						disposed ||
 						!started ||
-						pending > 0 ||
+						pendingPresence > 0 ||
 						renewalInFlight ||
 						latestLocal.size === 0
 					) {
@@ -414,8 +517,175 @@ export function createMosaicDomainPresenceClient(
 				}, renewalMs)
 	;(renewalTimer as { unref?: () => void } | null)?.unref?.()
 
+	type SignalController = RealtimeSubmissionController<
+		RealtimeRequestIdentity<string>,
+		null,
+		MosaicDomainPresenceRejection
+	>
+	type PendingSignal = {
+		receipt: SignalController
+		address: MosaicDomainMemberAddress
+		value: Json.Serializable
+		session: string | number | undefined
+		cancelled: boolean
+		dispatched: boolean
+	}
+	const waiting = new Map<string, PendingSignal>()
+	const sending = new Map<string, PendingSignal>()
+	let signalId = 0
+	let timer: number | undefined
+	const discard = (receipt: SignalController) => {
+		receipt.update({
+			status: `interrupted`,
+			reason: `disposed`,
+			recovery: `resnapshot`,
+		})
+	}
+	const drain = (): void => {
+		timer = undefined
+		for (const [resource, signal] of [...waiting]) {
+			if (sending.has(resource) || waiting.get(resource) !== signal) continue
+			waiting.delete(resource)
+			const { receipt, address, value, session } = signal
+			if (disposed) {
+				discard(receipt)
+				continue
+			}
+			sending.set(resource, signal)
+			receipt.update({ status: `sending` })
+			const finished = (): void => {
+				sending.delete(resource)
+				if (!disposed && waiting.has(resource))
+					timer ??= clock.schedule(drain, interval, `mosaic-domain-signals`)
+			}
+			void send(address, `update`, value, {
+				isCurrent: () =>
+					!signal.cancelled && session === options.transport.signalSession?.(),
+				dispatched() {
+					signal.dispatched = true
+				},
+			}).then(
+				() => {
+					finished()
+					receipt.update({ status: `accepted`, value: null })
+				},
+				(error: unknown) => {
+					finished()
+					if (error instanceof Error && `rejection` in error) {
+						const rejection = error.rejection as MosaicDomainPresenceRejection
+						receipt.update({
+							status: `rejected`,
+							rejection,
+							retryable: rejection.recovery === `retry`,
+						})
+					} else
+						receipt.update({
+							status: `interrupted`,
+							reason:
+								error instanceof SignalDeliveryError
+									? `transport-failed`
+									: `invalid-response`,
+							recovery: `resnapshot`,
+						})
+				},
+			)
+		}
+	}
+	const cancelQueuedSignal = (
+		signal: PendingSignal,
+		supersededBy: string,
+	): void => {
+		signal.cancelled = true
+		signal.receipt.update({ status: `superseded`, supersededBy })
+	}
 	const controller: MosaicDomainPresenceClient = {
-		clear: (address) => send(address, `clear`),
+		signal(address, value) {
+			const resource = mosaicDomainMemberAddressKey(address)
+			const requestId = `signal:${++signalId}`
+			const receipt = createRealtimeSubmission<
+				RealtimeRequestIdentity<string>,
+				null,
+				MosaicDomainPresenceRejection
+			>({ requestId, resource, session: options.session }, (error) => {
+				options.domain.store.logger.error(
+					`🐞`,
+					`unknown`,
+					options.session,
+					`A signal receipt listener threw.`,
+					error,
+				)
+			})
+			const old = waiting.get(resource)
+			const session = options.transport.signalSession?.()
+			if (disposed) discard(receipt)
+			else if (options.transport.publishSignal === undefined)
+				receipt.update({
+					status: `rejected`,
+					retryable: false,
+					rejection: signalRejection(
+						`incompatible-version`,
+						`This presence transport does not support live-only signals.`,
+						`upgrade`,
+					).rejection,
+				})
+			else if (options.transport.signalSession && session === undefined)
+				receipt.update({
+					status: `interrupted`,
+					reason: `transport-failed`,
+					recovery: `resnapshot`,
+				})
+			else if (!old && waiting.size + sending.size >= maxPending) {
+				receipt.update({
+					status: `rejected`,
+					retryable: false,
+					rejection: {
+						code: `backpressure`,
+						reason: `Signal queue is full.`,
+						sequence: null,
+						recovery: `discard-update`,
+					},
+				})
+			} else {
+				const encoded = encodeRealtimePayload({ address, value }, maxBytes)
+				if (encoded === null) {
+					receipt.update({
+						status: `rejected`,
+						retryable: false,
+						rejection: {
+							code: `invalid-payload`,
+							reason: `Invalid signal payload.`,
+							sequence: null,
+							recovery: `discard-update`,
+						},
+					})
+				} else {
+					const captured = JSON.parse(encoded) as {
+						address: MosaicDomainMemberAddress
+						value: Json.Serializable
+					}
+					waiting.set(resource, {
+						receipt,
+						...captured,
+						cancelled: false,
+						dispatched: false,
+						session,
+					})
+					timer ??= clock.schedule(drain, interval, `mosaic-domain-signals`)
+					if (old) cancelQueuedSignal(old, requestId)
+				}
+			}
+			return receipt.receipt
+		},
+		clear(address) {
+			const resource = mosaicDomainMemberAddressKey(address)
+			const replacement = `clear:${++signalId}`
+			const queued = waiting.get(resource)
+			waiting.delete(resource)
+			const active = sending.get(resource)
+			if (queued) cancelQueuedSignal(queued, replacement)
+			if (active && !active.dispatched) cancelQueuedSignal(active, replacement)
+			return send(address, `clear`)
+		},
 		async flush() {
 			await queue
 		},
@@ -455,6 +725,11 @@ export function createMosaicDomainPresenceClient(
 		[Symbol.dispose]() {
 			if (disposed) return
 			disposed = true
+			if (timer !== undefined) clock.cancel(timer)
+			for (const { receipt } of waiting.values()) discard(receipt)
+			for (const { receipt } of sending.values()) discard(receipt)
+			waiting.clear()
+			sending.clear()
 			status = `disposed`
 			if (renewalTimer !== null) clearInterval(renewalTimer)
 			unsubscribe()

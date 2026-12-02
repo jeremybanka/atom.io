@@ -25,6 +25,7 @@ import type { MutableAtomFamilyToken, MutableAtomToken } from "atom.io"
 import type { Canonical } from "atom.io/foundations/canonical"
 import { type Json, stringifyJson } from "atom.io/foundations/json"
 
+import { isCanonical } from "../canonical-family-key.ts"
 import {
 	InMemoryMosaicStorage,
 	type MosaicStorageAdapter,
@@ -185,13 +186,6 @@ type ResolvedRegistration = {
 	readonly address: MosaicAtomAddress
 	readonly registration: ErasedRegistration
 }
-
-const isCanonical = (value: unknown): value is Canonical =>
-	value === null ||
-	typeof value === `boolean` ||
-	typeof value === `number` ||
-	typeof value === `string` ||
-	(Array.isArray(value) && value.every(isCanonical))
 
 const parseAtomAddress = (value: unknown): ParsedAtomAddress | null => {
 	if (

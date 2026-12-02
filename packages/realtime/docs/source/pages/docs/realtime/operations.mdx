@@ -28,12 +28,37 @@ models and framework-neutral client need only `atom.io`; React, Lexical,
 Socket.IO, and test-environment peers belong to their respective integrations.
 React's socket surface now uses the shared transport contract. Code needing
 Socket.IO-specific facilities should retain its concrete socket separately.
-The server entry point targets Node; a Cloudflare adapter remains follow-up work.
+The default server entry point targets Node. The separate
+`@atom.io/realtime/server/cloudflare` entry supports standard Workers WebSockets
+with `nodejs_compat`. It also exports a hibernating Durable Object host and
+bounded SQLite storage for batch streams and checkpoint graphs.
 
 The core `TransactionSubEvent` union also gains `mutable_atom_snapshot`. Update
 exhaustive subevent switches to handle it: mutable-atom snapshot writes inside
 transactions now participate in replay and timelines. The outermost transaction
 commit record exposed through `Store.on.transactionCommit` is additive.
+
+## adopting the newer contracts
+
+Versioned Rigid controllers, schema-validated mutable streams, validated commands,
+protocol admission, and native WebSocket hosting are explicit integration choices.
+Installing a newer package does not automatically negotiate protocol versions or
+upgrade legacy pull/push subscriptions. Roll out matching server and client
+configuration together, and test mixed-version clients before enforcing admission.
+
+Choose the SQLite batch adapter for bounded log recovery or the checkpoint
+adapter for checkpoint promotion, retention leases, and garbage collection.
+They have separate storage tables. Migrate existing Domain data before switching
+adapters. Local Wrangler evicts a Durable Object and verifies that a write
+from one tab reaches idle peers without a reconnect. It also verifies that
+closing a tab during hibernation removes its SQLite retention lease.
+
+Shared result types do not make every resource controller expose identical
+semantics. Domain history, residency, presence, legacy Rigid helpers, and custom
+services still need deliberate adoption of negotiation, session retirement,
+correlated results, traffic budgets, and application observability. Preserve these
+boundaries in rollout plans rather than assuming the new helpers change existing
+wire protocols.
 
 ## identity and authorization
 
@@ -66,6 +91,16 @@ Version model behavior when any of these change:
 Deploy servers that can reject or migrate old versions before deploying clients
 that emit a new version. Never let two model versions share an identity and hope
 their results happen to match.
+
+## authenticated service connections
+
+An authenticated session belongs to one actor and may outlive an individual socket. The session registry can keep a disconnected session for a configured reconnect interval. Its defaults allow 10,000 registered sessions in total and 256 per actor, including retained sessions. Opening another connection with the same authenticated actor and session aborts the old handle. Retirement ends the current connection and clears its registry entry. To prevent a later connection from using the same session identifier, revoke the session in your authentication system. Independent tabs can use different session identifiers.
+
+The Socket.IO host accepts a verified user and session from its authentication callback. Returning a user alone creates a connection-scoped handle. These handles use registry capacity only if the host supplies a registry, and they expire immediately on disconnect. The session event and realtime session atom expose the current identity to the client. Use a public session identifier separate from any cookie, bearer token, or other credential. Authentication failures expose a generic message to the peer and retain the original diagnostic on the host.
+
+Configure a protocol offer on the host to require admission for every service installed by its connection callback. Socket.IO clients supply their offer in the handshake auth field named `atomIoProtocol`. Incompatible connections receive a terminal result in the connection error data. The session event reports the selected version, capabilities and models. The non-hibernating Workers connection helper accepts a remote offer and a registry. Negotiation completes before accepting the WebSocket, and a retired or replaced socket closes with code 4009. The hibernating host restores each accepted socket independently and supports multiple sockets for one durable session.
+
+A service socket policy bounds incoming event frequency per connection and payload size in both directions. Its synchronous authorization callback runs before each delivery. Retiring the connection also fences outbound delivery and aborts pending command authorization when the authenticated handle is passed to the command server. Configure schema-guard limits explicitly to bound pending validations and payload size. An outbound size check follows JSON serialization, so ordinary Socket.IO values such as dates keep their usual wire representation. Policy rejection diagnostics include the bounded event name and direction. A thrown authorization error is available to the host as the cause and stays off the wire.
 
 ## limits and backpressure
 
@@ -252,3 +287,53 @@ Before production, require:
 
 The [`@atom.io/realtime/testing/headless` guide](/docs/realtime-testing) provides the fixtures and
 assertion strategy for these gates.
+
+## snapshot transfers
+
+Rigid full-state snapshots and Mosaic Domain residency checkpoints identify the
+published resource, application model version, snapshot and authoritative
+revision. Rigid derives snapshot identity from its authority epoch and revision.
+Mosaic uses the activated Domain definition and instance as the resource and
+its definition version as the model version. Each authorized selection receives
+a distinct checkpoint identity, including when two scopes share a revision.
+
+Set the same model version on each end of a Rigid controller. A residency
+client validates checkpoint identity before applying member values. Enable
+`requireHydrationIdentity` to require metadata from custom transports as well.
+Existing residency transports can migrate by adding the identity field first.
+
+The server can enable `chunkBytes` on a Rigid authority or a Mosaic residency
+socket binding. New clients advertise fragment support in their authorized
+subscribe or hydrate request. Older clients receive an unfragmented reply.
+Model version 1 Rigid clients can also read the original unfragmented
+snapshot format without explicit identity metadata. The default unfragmented
+Mosaic residency path preserves the socket's existing serialization behavior.
+Set `maxHydrationBytes` to explicitly bound those replies on either end.
+
+A fragment carries up to `chunkBytes` of raw snapshot data. Allow room for Base64
+expansion, the request identity, and the native event envelope in the underlying
+transport's frame limit. The full transfer must also fit the native WebSocket's
+available buffer as a batch. An authority rejects the request before writing any
+fragments when there is insufficient native buffer capacity. Rigid uses its
+existing message budget for a complete transfer. Mosaic residency bounds complete
+fragmented replies at 16 MiB by default, and both protocols cap each transfer at
+4,096 fragments. Configure a fragment size that can represent the largest
+expected snapshot within that count. Rigid write requests retain their original
+single-frame budget.
+
+Ordered fragments share a transfer ID, request identity, count and total byte
+length. A malformed or over-budget transfer reports a failure to the affected
+subscriber or request. A complete reply reaches schema, identity and revision
+validation before any projection updates. Reconnecting or explicitly
+resynchronizing requests a fresh authorized snapshot.
+
+Mosaic checkpoint storage continues to page immutable objects by content
+address. Residency transfer applies after the server reads the selected
+objects and replays the compacted tail. Fragment sizes affect transport
+delivery and leave storage paging and retention independent.
+
+## Traffic limits and tracing
+
+The authenticated service socket applies a separate token bucket to persistent and ephemeral incoming events. Budgets specify an integer burst capacity and a sustained refill rate in events per second, including fractional rates. The event table matches exact server-owned names. Unclassified events use the persistent budget. An entry selects one of the two shared budgets and can lower the host-wide byte ceiling for that event in either direction. Mosaic operation validation still applies each resource's model limits. The Socket.IO host validates its policy before accepting connections.
+
+The optional observer receives a stage, a duration in milliseconds, and a bounded correlation ID. Count samples per stage for metrics. A Mosaic residency proposal uses its batch ID across admitted transport frames and the batch queue, durable append, store convergence, and broadcast. The optional transport request ID distinguishes retries. The append sample counts successful durable writes. Rigid reports emitted snapshots and completed leases. Reconnect samples report the session transition, with a duration of zero. Rejection samples include the rejection code. IDs come from protocol metadata on admitted frames and can be client-chosen. Keep correlation IDs out of metric labels and use public session identifiers.

@@ -1,6 +1,11 @@
 import * as http from "node:http"
 
-import { type RoomKey, type UserKey, usersInRooms } from "@atom.io/realtime"
+import {
+	createRealtimeSessionRegistry,
+	type RoomKey,
+	type UserKey,
+	usersInRooms,
+} from "@atom.io/realtime"
 import {
 	onlineUsersAtom,
 	realtime,
@@ -8,11 +13,13 @@ import {
 	usersOfSockets,
 } from "@atom.io/realtime/server"
 import { Silo } from "atom.io"
+import type { Json } from "atom.io/foundations/json"
 import {
 	editRelationsInStore,
 	findRelationsInStore,
 	getFromStore,
 	IMPLICIT,
+	subscribeToState,
 } from "atom.io/internal"
 import { Server } from "socket.io"
 import { io, type Socket } from "socket.io-client"
@@ -20,10 +27,13 @@ import { io, type Socket } from "socket.io-client"
 const userKey = `user::same-identity` as UserKey
 const roomKey = `room::persistent-membership` as RoomKey
 
-const connect = (port: number): Promise<Socket> =>
+const connect = (
+	port: number,
+	auth: Record<string, unknown> = { username: userKey },
+): Promise<Socket> =>
 	new Promise((resolve, reject) => {
 		const socket = io(`http://localhost:${port}`, {
-			auth: { username: userKey },
+			auth,
 			forceNew: true,
 		})
 		socket.once(`connect`, () => {
@@ -47,6 +57,7 @@ const setup = (
 	onConnect: Parameters<typeof realtime>[2] = () => () => {},
 	auth: Parameters<typeof realtime>[1] = (handshake) =>
 		handshake.auth[`username`] as UserKey,
+	options?: Parameters<typeof realtime>[4],
 ) => {
 	const silo = new Silo(
 		{
@@ -58,7 +69,7 @@ const setup = (
 	)
 	const httpServer = http.createServer()
 	const ioServer = new Server(httpServer)
-	const dispose = realtime(ioServer, auth, onConnect, silo.store)
+	const dispose = realtime(ioServer, auth, onConnect, silo.store, options)
 	httpServer.listen()
 	const address = httpServer.address()
 	if (address === null || typeof address === `string`) throw new Error(`No port`)
@@ -66,6 +77,23 @@ const setup = (
 }
 
 describe(`realtime server lifecycle`, () => {
+	test(`rejects invalid service policy before installing connection listeners`, () => {
+		const socketServer = new Server()
+		expect(() =>
+			realtime(
+				socketServer,
+				() => userKey,
+				() => () => {},
+				IMPLICIT.STORE,
+				{
+					policy: {
+						events: { invalid: { traffic: `persistent`, maxPayloadBytes: 0 } },
+					},
+				},
+			),
+		).toThrow(/event limits/)
+		expect(socketServer.listeners(`connection`)).toEqual([])
+	})
 	test(`keeps an identity online until its final socket disconnects`, async () => {
 		const { silo, port, dispose } = setup()
 		const tab0 = await connect(port)
@@ -164,7 +192,9 @@ describe(`realtime server lifecycle`, () => {
 			() => () => {},
 			() => Promise.reject(new Error(`auth rejected`)),
 		)
-		await expect(connect(authentication.port)).rejects.toThrow(`auth rejected`)
+		await expect(connect(authentication.port)).rejects.toThrow(
+			`Authentication failed.`,
+		)
 		expect(getFromStore(authentication.silo.store, onlineUsersAtom).size).toBe(0)
 		expect(getFromStore(authentication.silo.store, socketKeysAtom).size).toBe(0)
 		await authentication.dispose()
@@ -172,14 +202,14 @@ describe(`realtime server lifecycle`, () => {
 			() => () => {},
 			() => new Error(`auth denied`),
 		)
-		await expect(connect(denied.port)).rejects.toThrow(`auth denied`)
+		await expect(connect(denied.port)).rejects.toThrow(`Authentication failed.`)
 		await denied.dispose()
 		const nonError = setup(
 			() => () => {},
 			() => Promise.reject(`auth string rejection`),
 		)
 		await expect(connect(nonError.port)).rejects.toThrow(
-			`Authentication failed: auth string rejection`,
+			`Authentication failed.`,
 		)
 		await nonError.dispose()
 
@@ -195,3 +225,133 @@ describe(`realtime server lifecycle`, () => {
 		await cleanup.dispose()
 	})
 })
+
+test(`admits authenticated services only after negotiation and fences replaced sockets`, async () => {
+	const offer = { versions: [1, 2], capabilities: [`mosaic`, `rigid`] }
+	const handlers = vi.fn()
+	const denied = vi.fn()
+	const serverDisconnect = vi.fn()
+	const sessions = createRealtimeSessionRegistry()
+	let granted = true
+	const { port, dispose } = setup(
+		(config) => {
+			handlers(config.session, config.protocol)
+			config.socket.on(`echo`, (value) => {
+				config.socket.emit(`reply`, value)
+			})
+			config.socket.on(`special`, () => {
+				const date = new Date(0) as unknown as Json.Serializable
+				const custom = {
+					toJSON: () => `encoded`,
+				} as unknown as Json.Serializable
+				config.socket.emit(
+					`special`,
+					{ subtitle: undefined } as unknown as Json.Serializable,
+					date,
+					custom,
+				)
+			})
+			config.socket.on(`disconnect`, serverDisconnect)
+			return () => {}
+		},
+		() => ({ user: userKey, session: `verified-tab` }),
+		{
+			protocol: offer,
+			sessions,
+			policy: {
+				authorize: (_session, _direction, event) => granted || event !== `echo`,
+				onReject: denied,
+			},
+		},
+	)
+	try {
+		await expect(connect(port)).rejects.toMatchObject({
+			data: { code: `invalid-offer` },
+		})
+		expect(handlers).not.toHaveBeenCalled()
+		const auth = { atomIoProtocol: { ...offer, versions: [1] } }
+		const first = await connect(port, auth)
+		const old = handlers.mock.calls[0][0]
+		expect(handlers.mock.calls[0][1].version).toBe(1)
+		const received = new Promise((resolve) => first.once(`reply`, resolve))
+		first.emit(`echo`, 5)
+		expect(await received).toBe(5)
+		const special = new Promise<unknown[]>((resolve) => {
+			first.once(`special`, (...values: unknown[]) => {
+				resolve(values)
+			})
+		})
+		first.emit(`special`)
+		expect(await special).toEqual([{}, new Date(0).toISOString(), `encoded`])
+		granted = false
+		first.emit(`echo`, 7)
+		await vi.waitFor(() => {
+			expect(denied).toHaveBeenCalledWith(old, `unauthorized`, {
+				direction: `receive`,
+				event: `echo`,
+			})
+		})
+		const firstClosed = new Promise((resolve) =>
+			first.once(`disconnect`, resolve),
+		)
+		const second = await connect(port, auth)
+		expect(await firstClosed).toBe(`io server disconnect`)
+		expect(first.active).toBe(false)
+		expect(old.signal.aborted).toBe(true)
+		expect(serverDisconnect).toHaveBeenNthCalledWith(1, `replaced`)
+		const secondClosed = new Promise((resolve) =>
+			second.once(`disconnect`, resolve),
+		)
+		expect(sessions.retire(userKey, `verified-tab`)).toBe(true)
+		expect(await secondClosed).toBe(`io server disconnect`)
+		expect(second.active).toBe(false)
+		expect(serverDisconnect).toHaveBeenNthCalledWith(2, `retired`)
+	} finally {
+		await dispose()
+		sessions.dispose()
+	}
+})
+
+test.each([`open`, `publish`])(
+	`retirement during %s disconnects before installing Node services`,
+	async (phase) => {
+		const sessions = createRealtimeSessionRegistry({
+			onChange: ({ kind, actor, session }) => {
+				if (phase === `open` && kind === `created`)
+					sessions.retire(actor, session)
+			},
+		})
+		const services = vi.fn(() => () => {})
+		const { silo, port, dispose } = setup(
+			services,
+			() => ({ user: userKey, session: `tab` }),
+			{ sessions },
+		)
+		const unsubscribe = subscribeToState(
+			silo.store,
+			socketKeysAtom,
+			`retire`,
+			() => {
+				if (phase === `publish`) sessions.retire(userKey, `tab`)
+			},
+		)
+		const client = io(`http://localhost:${port}`, {
+			autoConnect: false,
+			reconnection: false,
+		})
+		try {
+			const closed = new Promise((resolve) => client.once(`disconnect`, resolve))
+			client.connect()
+			await closed
+			expect(services).not.toHaveBeenCalled()
+			expect(sessions.online(userKey)).toBe(false)
+			expect(getFromStore(silo.store, onlineUsersAtom).size).toBe(0)
+			expect(getFromStore(silo.store, socketKeysAtom).size).toBe(0)
+		} finally {
+			client.close()
+			unsubscribe()
+			await dispose()
+			sessions.dispose()
+		}
+	},
+)

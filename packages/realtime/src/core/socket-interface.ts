@@ -53,7 +53,22 @@ export interface GuardedSocket<ListenEvents extends EventsMap> extends Socket {
 }
 
 export type Socket = {
+	/** Lifetime of an authenticated service connection, when available. */
+	readonly signal?: AbortSignal
+	/** Admit all same-event frames inside the current transport buffer, or send none. */
+	emitBatch?: (
+		event: string,
+		payloads: Iterable<Json.Serializable>,
+		isCurrent?: () => boolean,
+	) => boolean
 	id: string | undefined
+	/** False when this adapter cannot buffer emissions through every disconnected state. */
+	readonly buffersDisconnectedEmits?: boolean
+	/** Checks static event encoding and message size. Transport readiness may still change. */
+	readonly canEncodeEvent?: (
+		event: string,
+		...args: Json.Serializable[]
+	) => boolean
 	on: (event: string, listener: (...args: Json.Serializable[]) => void) => void
 	onAny: (
 		listener: (event: string, ...args: Json.Serializable[]) => void,

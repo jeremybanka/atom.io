@@ -92,6 +92,16 @@ Deploy servers that can reject or migrate old versions before deploying clients
 that emit a new version. Never let two model versions share an identity and hope
 their results happen to match.
 
+## authenticated service connections
+
+An authenticated session belongs to one actor and may outlive an individual socket. The session registry can keep a disconnected session for a configured reconnect interval. Its defaults allow 10,000 registered sessions in total and 256 per actor, including retained sessions. Opening another connection with the same authenticated actor and session aborts the old handle. Retirement ends the current connection and clears its registry entry. To prevent a later connection from using the same session identifier, revoke the session in your authentication system. Independent tabs can use different session identifiers.
+
+The Socket.IO host accepts a verified user and session from its authentication callback. Returning a user alone creates a connection-scoped handle. These handles use registry capacity only if the host supplies a registry, and they expire immediately on disconnect. The session event and realtime session atom expose the current identity to the client. Use a public session identifier separate from any cookie, bearer token, or other credential. Authentication failures expose a generic message to the peer and retain the original diagnostic on the host.
+
+Configure a protocol offer on the host to require admission for every service installed by its connection callback. Socket.IO clients supply their offer in the handshake auth field named `atomIoProtocol`. Incompatible connections receive a terminal result in the connection error data. The session event reports the selected version, capabilities and models. The non-hibernating Workers connection helper accepts a remote offer and a registry. Negotiation completes before accepting the WebSocket, and a retired or replaced socket closes with code 4009. The hibernating host restores each accepted socket independently and supports multiple sockets for one durable session.
+
+A service socket policy bounds incoming event frequency per connection and payload size in both directions. Its synchronous authorization callback runs before each delivery. Retiring the connection also fences outbound delivery and aborts pending command authorization when the authenticated handle is passed to the command server. Configure schema-guard limits explicitly to bound pending validations and payload size. An outbound size check follows JSON serialization, so ordinary Socket.IO values such as dates keep their usual wire representation. Policy rejection diagnostics include the bounded event name and direction. A thrown authorization error is available to the host as the cause and stays off the wire.
+
 ## limits and backpressure
 
 Set and observe limits at each layer:

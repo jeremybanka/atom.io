@@ -477,6 +477,61 @@ test.each([
 	).toMatchObject({ status: `interrupted`, reason: `invalid-response` })
 })
 
+test(`retiring an authenticated session fences pending authorization and replies`, async () => {
+	const auth = Promise.withResolvers<boolean>()
+	const retired = new AbortController()
+	const execute = vi.fn(() => 5)
+	const server = createRealtimeCommandServer({
+		handlers: [
+			realtimeCommandHandler(command, {
+				authorize: () => auth.promise,
+				execute,
+			}),
+		],
+	})
+	const result = server.handle({ ...context, signal: retired.signal }, request)
+	retired.abort()
+	auth.resolve(true)
+	expect(await result).toMatchObject({ rejection: { code: `unauthorized` } })
+	expect(execute).not.toHaveBeenCalled()
+})
+
+test(`a retired command cannot disclose a pending effect result or deduplicated response`, async () => {
+	const completed = Promise.withResolvers<number>()
+	const executing = Promise.withResolvers<void>()
+	const execute = vi.fn(() => {
+		executing.resolve()
+		return completed.promise
+	})
+	const server = createRealtimeCommandServer({
+		handlers: [
+			realtimeCommandHandler(command, { authorize: () => true, execute }),
+		],
+	})
+	const lease = new AbortController()
+	const auth = { ...context, signal: lease.signal }
+	const original = server.handle(auth, request)
+	await executing.promise
+	const replay = server.handle(auth, request)
+	await Promise.resolve()
+	await Promise.resolve()
+	lease.abort()
+	completed.resolve(42)
+	for (const result of await Promise.all([
+		original,
+		replay,
+		server.handle(auth, request),
+	])) {
+		expect(result).toMatchObject({
+			status: `rejected`,
+			rejection: { code: `unauthorized` },
+		})
+		expect(result).not.toHaveProperty(`value`)
+	}
+	expect(execute).toHaveBeenCalledOnce()
+	server.dispose()
+})
+
 test(`compares validated command parameters and protects remaining capacity for other actors`, async () => {
 	const definition = realtimeCommand({
 		name: `pair`,

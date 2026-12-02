@@ -53,6 +53,8 @@ export interface GuardedSocket<ListenEvents extends EventsMap> extends Socket {
 }
 
 export type Socket = {
+	/** Lifetime of an authenticated service connection, when available. */
+	readonly signal?: AbortSignal
 	id: string | undefined
 	/** False when this adapter cannot buffer emissions through every disconnected state. */
 	readonly buffersDisconnectedEmits?: boolean

@@ -1,8 +1,20 @@
-import type { RealtimeWebSocket, WebSocketTransport } from "@atom.io/realtime"
-import { createWebSocketTransport } from "@atom.io/realtime"
+import type {
+	RealtimeProtocolOffer,
+	RealtimeProtocolSelection,
+	RealtimeSessionHandle,
+	RealtimeSessionRegistry,
+	RealtimeWebSocket,
+	WebSocketTransport,
+} from "@atom.io/realtime"
+import {
+	createWebSocketTransport,
+	negotiateRealtimeProtocol,
+} from "@atom.io/realtime"
 
 export type AcceptedRealtimeWebSocket = RealtimeWebSocket & { accept(): void }
 export type CloudflareRealtimeConnection<Identity> = {
+	readonly session?: RealtimeSessionHandle
+	readonly protocol?: RealtimeProtocolSelection
 	readonly identity: Identity
 	readonly socket: WebSocketTransport
 	dispose(): Promise<void>
@@ -17,14 +29,29 @@ export async function acceptCloudflareRealtimeConnection<Identity>(options: {
 	readonly request: Request
 	readonly authenticate: (request: Request) => Promise<Identity>
 	readonly sessionId: string
+	readonly sessions?: {
+		readonly registry: RealtimeSessionRegistry
+		identify(identity: Identity): { actor: string; session: string }
+	}
+	readonly protocol?: {
+		readonly local: RealtimeProtocolOffer
+		readonly remote: unknown
+	}
 	readonly setup: (
 		socket: WebSocketTransport,
 		identity: Identity,
+		session?: RealtimeSessionHandle,
+		protocol?: RealtimeProtocolSelection,
 	) => (() => void | Promise<void>) | Promise<() => void | Promise<void>>
 	readonly maxMessageBytes?: number
 	readonly onError?: (error: Error) => void
 }): Promise<CloudflareRealtimeConnection<Identity>> {
 	const identity = await options.authenticate(options.request)
+	const protocol =
+		options.protocol &&
+		negotiateRealtimeProtocol(options.protocol.local, options.protocol.remote)
+	if (protocol?.status === `rejected`)
+		throw Object.assign(new Error(protocol.reason), { data: protocol })
 	const report = (error: unknown): void => {
 		try {
 			options.onError?.(
@@ -35,7 +62,15 @@ export async function acceptCloudflareRealtimeConnection<Identity>(options: {
 		}
 	}
 	let socket: WebSocketTransport
+	let session: RealtimeSessionHandle | undefined
 	try {
+		const sessions = options.sessions
+		if (sessions)
+			session = sessions.registry.open({
+				...sessions.identify(identity),
+				connection: options.sessionId,
+			})
+		if (session?.signal.aborted) throw new Error(`Realtime session has ended.`)
 		options.webSocket.accept()
 		socket = createWebSocketTransport(options.webSocket, {
 			sessionId: options.sessionId,
@@ -45,6 +80,7 @@ export async function acceptCloudflareRealtimeConnection<Identity>(options: {
 			onError: report,
 		})
 	} catch (error) {
+		session?.disconnect()
 		try {
 			options.webSocket.close(4011, `Realtime setup failed`)
 		} catch (closeError) {
@@ -65,15 +101,31 @@ export async function acceptCloudflareRealtimeConnection<Identity>(options: {
 				await cleanup?.()
 			} finally {
 				socket.dispose()
+				session?.disconnect()
 			}
 		})()
 		return disposed
 	}
-	socket.on(`disconnect`, () => {
+	session?.signal.addEventListener(
+		`abort`,
+		() => {
+			try {
+				socket.dispose(4009, `Realtime session ended`)
+			} catch (error) {
+				report(error)
+			}
+		},
+		{
+			once: true,
+		},
+	)
+	socket.on(`disconnect`, (reason) => {
+		session?.disconnect(typeof reason === `string` ? reason : undefined)
 		void dispose().catch(report)
 	})
 	try {
-		cleanup = await options.setup(socket, identity)
+		if (session?.signal.aborted) throw new Error(`Realtime session has ended.`)
+		cleanup = await options.setup(socket, identity, session, protocol)
 	} catch (error) {
 		finishSetup()
 		await dispose()
@@ -81,5 +133,11 @@ export async function acceptCloudflareRealtimeConnection<Identity>(options: {
 	} finally {
 		finishSetup()
 	}
-	return { identity, socket, dispose }
+	return {
+		identity,
+		socket,
+		dispose,
+		...(session && { session }),
+		...(protocol && { protocol }),
+	}
 }

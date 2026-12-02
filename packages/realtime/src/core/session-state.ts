@@ -19,3 +19,16 @@ export const myUserKeyAtom: RegularAtomToken<UserKey | null> = atom({
 		},
 	],
 })
+
+/**
+ * Authenticated connection identity served to its Socket.IO consumer.
+ * Use a public session identifier. Credentials never belong in this atom.
+ */
+export const myRealtimeSessionAtom: RegularAtomToken<{
+	actor: string
+	session: string
+	connection: string
+} | null> = atom({
+	key: `myRealtimeSession`,
+	default: null,
+})

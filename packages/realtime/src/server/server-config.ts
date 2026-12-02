@@ -1,8 +1,22 @@
 import type { IncomingHttpHeaders } from "node:http"
 import type { ParsedUrlQuery } from "node:querystring"
 
-import type { SocketKey, UserKey } from "@atom.io/realtime"
-import { myUserKeyAtom } from "@atom.io/realtime"
+import type {
+	RealtimeProtocolOffer,
+	RealtimeProtocolSelection,
+	RealtimeServicePolicy,
+	RealtimeSessionHandle,
+	RealtimeSessionRegistry,
+	SocketKey,
+	UserKey,
+} from "@atom.io/realtime"
+import {
+	createRealtimeServiceSocket,
+	createRealtimeSessionRegistry,
+	myRealtimeSessionAtom,
+	myUserKeyAtom,
+	negotiateRealtimeProtocol,
+} from "@atom.io/realtime"
 import type { Loadable } from "atom.io"
 import { Realm } from "atom.io/experiments/realms"
 import type { RootStore } from "atom.io/internal"
@@ -55,12 +69,24 @@ export type Handshake = {
 
 export function realtime(
 	server: Server,
-	auth: (handshake: Handshake) => Loadable<Error | UserKey>,
+	auth: (
+		handshake: Handshake,
+	) => Loadable<Error | UserKey | { user: UserKey; session: string }>,
 	onConnect: (config: UserServerConfig) => Loadable<() => Loadable<void>>,
 	store: RootStore = IMPLICIT.STORE,
+	options: {
+		readonly sessions?: RealtimeSessionRegistry
+		readonly protocol?: RealtimeProtocolOffer
+		readonly policy?: RealtimeServicePolicy
+	} = {},
 ): () => Promise<void> {
 	const socketRealm = new Realm<SocketSystemHierarchy>(store)
-	const authenticatedUsers = new WeakMap<IOSocket, UserKey>()
+	const sessions = options.sessions ?? createRealtimeSessionRegistry()
+	const protocol = options.protocol && structuredClone(options.protocol)
+	const authenticatedUsers = new WeakMap<
+		IOSocket,
+		{ user: UserKey; session?: string; protocol?: RealtimeProtocolSelection }
+	>()
 	const identities = new Map<
 		UserKey,
 		{
@@ -93,26 +119,35 @@ export function realtime(
 			.then((result) => {
 				if (result instanceof Error) {
 					reportFailure(`authenticate`, socket.id, result)
-					next(result)
+					next(new Error(`Authentication failed.`))
 					return
 				}
-				authenticatedUsers.set(socket, result)
+				const selected =
+					protocol &&
+					negotiateRealtimeProtocol(
+						protocol,
+						socket.handshake.auth[`atomIoProtocol`],
+					)
+				if (selected?.status === `rejected`) {
+					next(Object.assign(new Error(selected.reason), { data: selected }))
+					return
+				}
+				authenticatedUsers.set(socket, {
+					...(typeof result === `string` ? { user: result } : result),
+					...(selected && { protocol: selected }),
+				})
 				next()
 			})
 			.catch((error: unknown) => {
 				reportFailure(`authenticate`, socket.id, error)
-				next(
-					error instanceof Error
-						? error
-						: new Error(`Authentication failed: ${String(error)}`),
-				)
+				next(new Error(`Authentication failed.`))
 			})
 	})
 
 	server.on(`connection`, (socket) => {
-		const userKey = authenticatedUsers.get(socket)
+		const authenticated = authenticatedUsers.get(socket)
 		authenticatedUsers.delete(socket)
-		if (userKey === undefined) {
+		if (authenticated === undefined) {
 			reportFailure(
 				`connect`,
 				socket.id,
@@ -122,11 +157,40 @@ export function realtime(
 			return
 		}
 
+		const userKey = authenticated.user
+		let session: RealtimeSessionHandle
+		try {
+			const identity = {
+				actor: userKey,
+				session: authenticated.session ?? socket.id,
+				connection: socket.id,
+			}
+			if (options.sessions || authenticated.session !== undefined) {
+				session = sessions.open(identity, {
+					retainOnDisconnect: authenticated.session !== undefined,
+				})
+			} else {
+				const controller = new AbortController()
+				session = Object.freeze({
+					...identity,
+					signal: controller.signal,
+					disconnect(reason?: string) {
+						controller.abort(reason ?? `disconnected`)
+					},
+				})
+			}
+			if (session.signal.aborted) throw new Error(`Realtime session has ended.`)
+		} catch (error) {
+			reportFailure(`connect`, socket.id, error)
+			socket.disconnect()
+			return
+		}
 		const socketKey = `socket::${socket.id}` satisfies SocketKey
 		let socketClaimAllocated = false
 		let relationCreated = false
 		let socketIndexed = false
 		let unsubFromMyUserKey: (() => void) | undefined
+		let unsubFromSession: (() => void) | undefined
 		let disposeServices: (() => Loadable<void>) | undefined
 		let cleanupPromise: Promise<void> | undefined
 		let resolveSetup: () => void = () => {}
@@ -152,6 +216,7 @@ export function realtime(
 				store.logger.info(`📡`, `socket`, socketKey, `👤 ${userKey} disconnects`)
 				await safely(`disconnect`, disposeServices)
 				await safely(`disconnect`, unsubFromMyUserKey)
+				await safely(`disconnect`, unsubFromSession)
 
 				if (relationCreated) {
 					editRelationsInStore(store, usersOfSockets, (relations) => {
@@ -191,9 +256,17 @@ export function realtime(
 		}
 
 		cleanupBySocket.set(socketKey, cleanup)
-		socket.once(`disconnect`, () => {
+		socket.once(`disconnect`, (reason) => {
+			session.disconnect(reason)
 			void cleanup()
 		})
+		session.signal.addEventListener(
+			`abort`,
+			() => {
+				if (socket.connected) socket.disconnect()
+			},
+			{ once: true },
+		)
 
 		void (async () => {
 			try {
@@ -226,12 +299,28 @@ export function realtime(
 
 				const serverConfig: UserServerConfig = {
 					store,
-					socket,
+					socket: options.policy
+						? createRealtimeServiceSocket(socket, session, options.policy)
+						: socket,
+					session,
+					...(authenticated.protocol && { protocol: authenticated.protocol }),
 					consumer: userKey,
 				}
+				socket.emit(`atom.io:session`, {
+					actor: userKey,
+					session: session.session,
+					connection: socket.id,
+					...(authenticated.protocol && { protocol: authenticated.protocol }),
+				})
 				const provideState = realtimeStateProvider(serverConfig)
+				unsubFromSession = provideState(myRealtimeSessionAtom, {
+					actor: userKey,
+					session: session.session,
+					connection: socket.id,
+				})
 				unsubFromMyUserKey = provideState(myUserKeyAtom, userKey)
-				disposeServices = await onConnect(serverConfig)
+				if (!session.signal.aborted)
+					disposeServices = await onConnect(serverConfig)
 			} catch (error) {
 				reportFailure(`connect`, socket.id, error)
 				socket.disconnect(true)
@@ -247,6 +336,7 @@ export function realtime(
 			try {
 				await server.close()
 			} finally {
+				if (!options.sessions) sessions.dispose()
 				await Promise.all(
 					[...cleanupBySocket.values()].map((cleanup) => cleanup()),
 				)

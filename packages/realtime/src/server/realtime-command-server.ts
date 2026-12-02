@@ -12,6 +12,7 @@ import type { Json } from "atom.io/foundations/json"
 export type RealtimeCommandContext = {
 	readonly actor: string
 	readonly session: string
+	readonly signal?: AbortSignal
 }
 export type RealtimeCommandHandler = {
 	readonly definition: RealtimeCommand<any, any>
@@ -130,6 +131,7 @@ export function createRealtimeCommandServer(
 			const context = Object.freeze({
 				actor: authenticated.actor,
 				session: authenticated.session,
+				...(authenticated.signal && { signal: authenticated.signal }),
 			})
 			const encodedRequest = encodeRealtimePayload(input, maxBytes)
 			const candidate = (
@@ -156,7 +158,14 @@ export function createRealtimeCommandServer(
 				rejection: { code, reason },
 				retryable,
 			})
-			if (disposed) return reject(`disposed`, `Command server is disposed.`)
+			const inactive = (): RealtimeCommandResult | undefined =>
+				disposed
+					? reject(`disposed`, `Command server is disposed.`)
+					: context.signal?.aborted
+						? reject(`unauthorized`, `Command session has ended.`)
+						: undefined
+			const initial = inactive()
+			if (initial) return initial
 			if (
 				!encodedRequest ||
 				!identity.requestId ||
@@ -182,6 +191,8 @@ export function createRealtimeCommandServer(
 					return reject(`invalid`, `Invalid command parameters.`)
 				if (!(await handler.authorize(context, parameters.value)))
 					return reject(`unauthorized`, `Command is not authorized.`)
+				const denied = inactive()
+				if (denied) return denied
 				const safeParameters = encodeRealtimePayload(parameters.value, maxBytes)
 				if (safeParameters === null)
 					return reject(`invalid`, `Invalid command parameters.`)
@@ -201,7 +212,8 @@ export function createRealtimeCommandServer(
 					),
 					(byte) => byte.toString(16).padStart(2, `0`),
 				).join(``)
-				if (disposed) return reject(`disposed`, `Command server is disposed.`)
+				const ended = inactive()
+				if (ended) return ended
 				prune(clock.now())
 				const key = JSON.stringify([
 					context.actor,
@@ -217,7 +229,8 @@ export function createRealtimeCommandServer(
 						)
 					if (options.duplicate === `reject`)
 						return reject(`duplicate`, `Request ID was already used.`)
-					return structuredClone(await previous.result)
+					const result = await previous.result
+					return inactive() ?? structuredClone(result)
 				}
 				const actorCount = actorCounts.get(context.actor) ?? 0
 				if (receipts.size >= maxRequests || actorCount >= maxPerActor)
@@ -226,8 +239,8 @@ export function createRealtimeCommandServer(
 				const result: Promise<RealtimeCommandResult> = Promise.resolve().then(
 					async () => {
 						try {
-							if (disposed)
-								return reject(`disposed`, `Command server is disposed.`)
+							const denial = inactive()
+							if (denial) return denial
 							const output = await handler.execute(context, parameters.value)
 							const value =
 								await handler.definition.result[`~standard`].validate(output)
@@ -262,7 +275,7 @@ export function createRealtimeCommandServer(
 				actorCounts.set(context.actor, actorCount + 1)
 				const settled = await result
 				if (!disposed) expiration.set(key, clock.now() + retention)
-				return structuredClone(settled)
+				return inactive() ?? structuredClone(settled)
 			} catch (error) {
 				report(error)
 				return reject(

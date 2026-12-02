@@ -15,18 +15,19 @@ export function useMutablePullService<Snapshot, Signal>(
 ): void {
 	const { socket } = React.useContext(RealtimeContext)
 	const {
-		snapshotSchema,
-		signalSchema,
 		clock,
+		timeoutMs,
 		hydrationTimeoutMs,
 		maxPendingMessages,
 		maxMessageBytes,
 	} = options ?? {}
+	const versioned = options !== undefined
 	const latest = React.useRef({ open, options })
 	React.useEffect(() => {
 		latest.current = { open, options }
 	})
-	// Each observer registers here. The headless pull shares wire subscriptions.
+	// Schemas belong to the stream opened for this token. Inline validators may
+	// have fresh identities on every render, including a status notification.
 	React.useEffect(() => {
 		if (!socket) return
 		const { open: openCurrent, options: currentOptions } = latest.current
@@ -41,9 +42,9 @@ export function useMutablePullService<Snapshot, Signal>(
 		socket,
 		store,
 		key,
-		snapshotSchema,
-		signalSchema,
+		versioned,
 		clock,
+		timeoutMs,
 		hydrationTimeoutMs,
 		maxPendingMessages,
 		maxMessageBytes,

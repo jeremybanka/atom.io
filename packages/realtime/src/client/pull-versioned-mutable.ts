@@ -1,4 +1,5 @@
 import {
+	type Clock,
 	employSocket,
 	encodeRealtimePayload,
 	isRigidRecord,
@@ -31,7 +32,7 @@ type StreamRegistration = {
 	store: Store
 	snapshotSchema: object
 	signalSchema: object
-	clock: unknown
+	clock: Clock
 	hydrationTimeout: number
 	maxPending: number
 	maxBytes: number
@@ -51,6 +52,7 @@ export function retainVersionedMutable(
 	if (registration?.store !== store || !subscriber) return
 	return createSubscriber(socket, key, () => () => {}, {
 		clock: subscriber.clock,
+		store,
 	})
 }
 
@@ -67,7 +69,8 @@ export function pullVersionedMutable<T extends Transceiver<any, any, any>>(
 ): () => void {
 	const maxPending = options.maxPendingMessages ?? 64
 	const maxBytes = options.maxMessageBytes ?? 1_048_576
-	const hydrationTimeout = options.hydrationTimeoutMs ?? 10_000
+	const hydrationTimeout =
+		options.hydrationTimeoutMs ?? options.timeoutMs ?? 10_000
 	const clock = options.clock ?? systemClock
 	if (
 		!Number.isSafeInteger(hydrationTimeout) ||
@@ -88,26 +91,31 @@ export function pullVersionedMutable<T extends Transceiver<any, any, any>>(
 		registrations = new Map()
 		streams.set(socket, registrations)
 	}
+	const key = `versioned-mutable:${token.key}`
 	let registration = registrations.get(token.key)
 	if (
 		registration &&
 		(registration.store !== store ||
 			registration.snapshotSchema !== options.snapshotSchema ||
 			registration.signalSchema !== options.signalSchema ||
-			registration.clock !== options.clock ||
+			registration.clock !== clock ||
 			registration.hydrationTimeout !== hydrationTimeout ||
 			registration.maxPending !== maxPending ||
 			registration.maxBytes !== maxBytes)
-	)
-		throw new Error(
-			`Shared mutable consumers must use the same Store, schemas, clock and limits`,
-		)
+	) {
+		flushIdleSubscriber(socket, key)
+		registration = registrations.get(token.key)
+		if (registration)
+			throw new Error(
+				`Shared mutable consumers must use the same Store, schemas, clock and limits`,
+			)
+	}
 	if (!registration) {
 		registration = {
 			store,
 			snapshotSchema: options.snapshotSchema,
 			signalSchema: options.signalSchema,
-			clock: options.clock,
+			clock,
 			hydrationTimeout,
 			maxPending,
 			maxBytes,
@@ -126,7 +134,7 @@ export function pullVersionedMutable<T extends Transceiver<any, any, any>>(
 	if (shared.status) listener(shared.status)
 	const release = createSubscriber(
 		socket,
-		`versioned-mutable:${token.key}`,
+		key,
 		() => {
 			registrations.set(token.key, shared)
 			const jsonToken = getJsonTokenFromStore(store, token)
@@ -143,9 +151,7 @@ export function pullVersionedMutable<T extends Transceiver<any, any, any>>(
 				if (hydrationTimer !== null) clock.cancel(hydrationTimer)
 				hydrationTimer = null
 			}
-			const report = (
-				status: `hydrating` | `live` | `revoked` | `failed`,
-			): void => {
+			const report = (status: RigidMutableStatus[`status`]): void => {
 				shared.status = {
 					status,
 					epoch,
@@ -180,7 +186,10 @@ export function pullVersionedMutable<T extends Transceiver<any, any, any>>(
 				resetSubscription()
 				if (!revoked)
 					hydrationTimer = clock.schedule(
-						fail,
+						() => {
+							hydrationTimer = null
+							report(`unavailable`)
+						},
 						hydrationTimeout,
 						`rigid:mutable-hydrate`,
 					)
@@ -194,7 +203,7 @@ export function pullVersionedMutable<T extends Transceiver<any, any, any>>(
 				}
 			}
 			const receive = (kind: `init` | `next`, input: unknown): void => {
-				if (disposed || failed) return
+				if (disposed || failed || !queue.subscription) return
 				const current = queue
 				const encoded = encodeRealtimePayload(input, maxBytes)
 				if (encoded === null) {
@@ -277,8 +286,14 @@ export function pullVersionedMutable<T extends Transceiver<any, any, any>>(
 				receive(`next`, value)
 			})
 			const stopUnavailable = unavailable
-				? employSocket(socket, unavailable.event, (key) => {
-						if (!unavailable.matches(key)) return
+				? employSocket(socket, unavailable.event, (deniedKey) => {
+						if (
+							disposed ||
+							failed ||
+							!queue.subscription ||
+							!unavailable.matches(deniedKey)
+						)
+							return
 						// A new nonce excludes snapshots/deltas already in flight at revocation.
 						if (!awaitingAvailability) {
 							awaitingAvailability = true
@@ -297,12 +312,21 @@ export function pullVersionedMutable<T extends Transceiver<any, any, any>>(
 					if (!disposed && !failed && subscription === queue.subscription) fail()
 				},
 			)
-			const stopDisconnect = employSocket(
-				socket,
-				`disconnect`,
-				resetSubscription,
-			)
-			hydrate()
+			const stopDisconnect = employSocket(socket, `disconnect`, () => {
+				stopHydrationTimer()
+				queue = { subscription: ``, pending: 0, tail: Promise.resolve() }
+				epoch = null
+				revision = -1
+				failed = false
+				revoked = false
+				awaitingAvailability = false
+				report(`disconnected`)
+			})
+			const stopConnect = employSocket(socket, `connect`, () => {
+				if (!disposed && !queue.subscription) hydrate()
+			})
+			if (socket.id !== undefined) hydrate()
+			else report(`connecting`)
 			return () => {
 				registrations.delete(token.key)
 				disposed = true
@@ -311,11 +335,18 @@ export function pullVersionedMutable<T extends Transceiver<any, any, any>>(
 				stopNext()
 				stopUnavailable()
 				stopDisconnect()
+				stopConnect()
 				stopFailure()
-				socket.emit(`unsub:${token.key}`)
+				if (socket.id !== undefined) {
+					try {
+						socket.emit(`unsub:${token.key}`)
+					} catch {
+						/* The transport may already be closed. */
+					}
+				}
 			}
 		},
-		options.clock ? { clock: options.clock } : {},
+		{ store, clock },
 	)
 	return () => {
 		shared.listeners.delete(listener)

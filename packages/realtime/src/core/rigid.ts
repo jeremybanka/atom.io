@@ -26,8 +26,10 @@ export type RigidWriteResult<Value extends Json.Serializable> =
 	| { readonly status: `interrupted`; readonly outcome: `unknown` }
 export type RigidState<Value extends Json.Serializable> = {
 	readonly status:
+		| `connecting`
 		| `disconnected`
 		| `hydrating`
+		| `unavailable`
 		| `readonly`
 		| `waiting`
 		| `writable`

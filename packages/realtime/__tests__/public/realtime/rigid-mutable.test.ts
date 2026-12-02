@@ -5,6 +5,7 @@ import {
 	pullSelector,
 } from "@atom.io/realtime/client"
 import {
+	realtimeAtomFamilyProvider,
 	realtimeMutableFamilyProvider,
 	realtimeMutableProvider,
 } from "@atom.io/realtime/server"
@@ -403,7 +404,7 @@ test(`disconnect invalidates pending mutable deliveries and reconnect installs a
 	expect(f.value()).toEqual([1])
 	f.pair.left.receive(`disconnect`, [])
 	expect(f.statuses.at(-1)).toEqual({
-		status: `hydrating`,
+		status: `disconnected`,
 		revision: null,
 		epoch: null,
 	})
@@ -415,6 +416,66 @@ test(`disconnect invalidates pending mutable deliveries and reconnect installs a
 	await tick()
 	expect(f.value()).toEqual([1, 2])
 	expect(f.statuses.at(-1)?.status).toBe(`live`)
+	f.dispose()
+})
+
+test(`a resumed connection with the same transport identity hydrates before applying deltas`, async () => {
+	const f = fixture()
+	await tick()
+	const epoch = f.statuses.at(-1)?.epoch
+	f.pair.left.receive(`disconnect`, [])
+	f.server.setState(f.sourceAtom, (v) => v.add(3))
+	await tick()
+	expect(f.statuses.at(-1)?.status).toBe(`disconnected`)
+	expect(f.value()).toEqual([])
+	const stopDelay = f.network.use({
+		effect: { type: `delay`, by: 10_001 },
+		filter: { event: `init:numbers` },
+	})
+	f.pair.left.receive(`connect`, [])
+	stopDelay()
+	expect(f.statuses.at(-1)?.status).toBe(`hydrating`)
+	f.clock.advance(10_000)
+	expect(f.statuses.at(-1)?.status).toBe(`unavailable`)
+	f.clock.advance(1)
+	await tick()
+	expect(f.statuses.at(-1)?.status).toBe(`live`)
+	expect(f.statuses.at(-1)?.epoch).not.toBe(epoch)
+	expect(f.value()).toEqual([3])
+	f.dispose()
+})
+
+test(`family providers validate canonical keys before installing subscriptions`, () => {
+	const f = fixture()
+	const mutableAtoms = f.server.mutableAtomFamily<UList<number>, string>({
+		key: `mutable`,
+		class: UList,
+	})
+	const regularAtoms = f.server.atomFamily<number, string>({
+		key: `regular`,
+		default: 0,
+	})
+	const config = {
+		socket: f.pair.right,
+		store: f.server.store,
+		consumer: `user::a` as const,
+	}
+	const stopMutable = realtimeMutableFamilyProvider(config)(mutableAtoms, [`ok`])
+	const stopRegular = realtimeAtomFamilyProvider(config)(regularAtoms, [`ok`])
+	const received: string[] = []
+	f.pair.left.onAny((event) => {
+		received.push(event)
+	})
+	for (const family of [regularAtoms, mutableAtoms]) {
+		f.pair.left.emit(`sub:${family.key}`, { arbitrary: true })
+		f.pair.left.emit(`sub:${family.key}`, ` `.repeat(65_537))
+	}
+	expect(received).toEqual([])
+	f.pair.left.emit(`sub:${regularAtoms.key}`, `ok`)
+	f.pair.left.emit(`sub:${mutableAtoms.key}`, `ok`)
+	expect(received).toEqual([`serve:regular("ok")`, `init:mutable("ok")`])
+	stopMutable()
+	stopRegular()
 	f.dispose()
 })
 
@@ -462,6 +523,45 @@ test(`an undeliverable delta leaves the store and other streams usable`, async (
 	f.dispose()
 })
 
+test(`pending family requests share a byte budget and leave room when unsubscribed`, () => {
+	const f = fixture()
+	const regularAtoms = f.server.atomFamily<number, string>({
+		key: `regular`,
+		default: 0,
+	})
+	const mutableAtoms = f.server.mutableAtomFamily<UList<number>, string>({
+		key: `mutable`,
+		class: UList,
+	})
+	const config = {
+		socket: f.pair.right,
+		store: f.server.store,
+		consumer: `user::a` as const,
+	}
+	const expensive = Array.from({ length: 16 }, (_, index) =>
+		String(index).padEnd(65_530, `x`),
+	)
+	const last = `last`.padEnd(65_530, `x`)
+	const closeRegular = realtimeAtomFamilyProvider(config)(regularAtoms, [])
+	const closeMutable = realtimeMutableFamilyProvider(config)(mutableAtoms, [
+		last,
+	])
+	const rejected = vi.fn()
+	const hydrated = vi.fn()
+	f.pair.left.on(`unavailable:mutable`, rejected)
+	f.pair.left.on(`init:mutable(${JSON.stringify(last)})`, hydrated)
+	for (const key of expensive) f.pair.left.emit(`sub:regular`, key)
+	f.pair.left.emit(`sub:mutable`, last)
+	expect(rejected).toHaveBeenCalledWith(last)
+	expect(hydrated).not.toHaveBeenCalled()
+	f.pair.left.emit(`unsub:regular(${JSON.stringify(expensive[0])})`)
+	f.pair.left.emit(`sub:mutable`, last)
+	expect(hydrated).toHaveBeenCalledOnce()
+	closeRegular()
+	closeMutable()
+	f.dispose()
+})
+
 test(`a selector retains the same versioned stream as its mutable root`, async () => {
 	const f = fixture()
 	await tick()
@@ -502,7 +602,7 @@ test(`a versioned pull times out when its provider cannot speak the protocol`, (
 	})
 	f.clock.advance(10)
 	expect(status).toHaveBeenLastCalledWith(
-		expect.objectContaining({ status: `failed` }),
+		expect.objectContaining({ status: `unavailable` }),
 	)
 	stop()
 	f.dispose()

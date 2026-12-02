@@ -1,8 +1,13 @@
 import type { Socket } from "@atom.io/realtime"
-import type { AtomToken, SelectorToken } from "atom.io"
+import { type AtomToken, NotFoundError, type SelectorToken } from "atom.io"
 import { parseJson } from "atom.io/foundations/json"
-import type { Store } from "atom.io/internal"
-import { getFamilyOfToken, subscribeToState } from "atom.io/internal"
+import type { Selector, Store } from "atom.io/internal"
+import {
+	getFamilyOfToken,
+	getFromStore,
+	subscribeToState,
+	withdraw,
+} from "atom.io/internal"
 
 import { pullAtom } from "./pull-atom.ts"
 import { pullAtomFamilyMember } from "./pull-atom-family-member.ts"
@@ -16,7 +21,7 @@ type SharedSelectorWatcher = {
 
 const selectorWatchers = new WeakMap<
 	Store,
-	WeakMap<Socket, Map<string, SharedSelectorWatcher>>
+	WeakMap<Socket, WeakMap<Selector<any, any>[`subject`], SharedSelectorWatcher>>
 >()
 let nextWatcherId = 0
 
@@ -25,27 +30,36 @@ export function pullSelectorRoots(
 	socket: Socket,
 	selectorToken: SelectorToken<any>,
 ): () => void {
+	let selector: Selector<any, any>
+	try {
+		selector = withdraw(store, selectorToken)
+	} catch (error) {
+		if (!(error instanceof NotFoundError) || !selectorToken.family) throw error
+		getFromStore(store, selectorToken)
+		selector = withdraw(store, selectorToken)
+	}
+	// Recreating a family member reuses its key and creates a new subject.
+	const { subject } = selector
 	let bySocket = selectorWatchers.get(store)
 	if (!bySocket) {
 		bySocket = new WeakMap()
 		selectorWatchers.set(store, bySocket)
 	}
-	let bySelector = bySocket.get(socket)
-	if (!bySelector) {
-		bySelector = new Map()
-		bySocket.set(socket, bySelector)
+	let bySubject = bySocket.get(socket)
+	if (!bySubject) {
+		bySubject = new WeakMap()
+		bySocket.set(socket, bySubject)
 	}
 
-	const key = selectorToken.key
-	const existing = bySelector.get(key)
+	const existing = bySubject.get(subject)
 	const watcher = existing ?? { consumers: 0, stop: () => {} }
 	watcher.consumers++
 	if (!existing) {
-		bySelector.set(key, watcher)
+		bySubject.set(subject, watcher)
 		try {
 			watcher.stop = watchSelectorRoots(store, socket, selectorToken)
 		} catch (error) {
-			bySelector.delete(key)
+			bySubject.delete(subject)
 			throw error
 		}
 	}
@@ -55,7 +69,7 @@ export function pullSelectorRoots(
 		if (released) return
 		released = true
 		if (--watcher.consumers === 0) {
-			bySelector.delete(key)
+			bySubject.delete(subject)
 			watcher.stop()
 		}
 	}

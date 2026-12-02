@@ -9,14 +9,66 @@ import { pullAtomFamilyMember } from "./pull-atom-family-member.ts"
 import { pullMutableAtom } from "./pull-mutable-atom.ts"
 import { pullMutableAtomFamilyMember } from "./pull-mutable-atom-family-member.ts"
 
+type SharedSelectorWatcher = {
+	consumers: number
+	stop: () => void
+}
+
+const selectorWatchers = new WeakMap<
+	Store,
+	WeakMap<Socket, Map<string, SharedSelectorWatcher>>
+>()
+let nextWatcherId = 0
+
 export function pullSelectorRoots(
+	store: Store,
+	socket: Socket,
+	selectorToken: SelectorToken<any>,
+): () => void {
+	let bySocket = selectorWatchers.get(store)
+	if (!bySocket) {
+		bySocket = new WeakMap()
+		selectorWatchers.set(store, bySocket)
+	}
+	let bySelector = bySocket.get(socket)
+	if (!bySelector) {
+		bySelector = new Map()
+		bySocket.set(socket, bySelector)
+	}
+
+	const key = selectorToken.key
+	const existing = bySelector.get(key)
+	const watcher = existing ?? { consumers: 0, stop: () => {} }
+	watcher.consumers++
+	if (!existing) {
+		bySelector.set(key, watcher)
+		try {
+			watcher.stop = watchSelectorRoots(store, socket, selectorToken)
+		} catch (error) {
+			bySelector.delete(key)
+			throw error
+		}
+	}
+
+	let released = false
+	return () => {
+		if (released) return
+		released = true
+		if (--watcher.consumers === 0) {
+			bySelector.delete(key)
+			watcher.stop()
+		}
+	}
+}
+
+function watchSelectorRoots(
 	store: Store,
 	socket: Socket,
 	selectorToken: SelectorToken<any>,
 ): () => void {
 	const atomSubscriptions = new Map<string, () => void>()
 
-	const start = () => {
+	const syncAtomSubscriptions = () => {
 		const atomKeys = store.selectorAtoms.getRelatedKeys(selectorToken.key)
 		if (atomKeys) {
 			for (const [atomKey, unsub] of atomSubscriptions) {
@@ -71,17 +123,22 @@ export function pullSelectorRoots(
 	const unsubFromSelector = subscribeToState(
 		store,
 		selectorToken,
-		`pull-watches-dependencies`,
-		() => {
-			start()
-		},
+		// Each socket watching this selector needs its own store subscription.
+		`pull-watches-dependencies:${++nextWatcherId}`,
+		syncAtomSubscriptions,
 	)
 
-	start()
-
-	return () => {
+	const stop = () => {
+		unsubFromSelector()
 		for (const [, unsub] of atomSubscriptions) unsub()
 		atomSubscriptions.clear()
-		unsubFromSelector()
 	}
+
+	try {
+		syncAtomSubscriptions()
+	} catch (error) {
+		stop()
+		throw error
+	}
+	return stop
 }

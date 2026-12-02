@@ -36,21 +36,20 @@ try {
 	}
 	const receive = <T>(socket: typeof alice, name: string): Promise<T> =>
 		new Promise((resolve, reject) => {
-			socket.addEventListener(
-				`message`,
-				(event) => {
-					try {
-						assert.equal(typeof event.data, `string`)
-						if (typeof event.data !== `string`) return
-						const frame = JSON.parse(event.data)
-						assert.equal(frame.event, name)
-						resolve(frame.args[0])
-					} catch (error) {
-						reject(error)
-					}
-				},
-				{ once: true },
-			)
+			const onMessage = (event: MessageEvent): void => {
+				try {
+					assert.equal(typeof event.data, `string`)
+					if (typeof event.data !== `string`) return
+					const frame = JSON.parse(event.data)
+					if (frame.event !== name) return
+					socket.removeEventListener(`message`, onMessage)
+					resolve(frame.args[0])
+				} catch (error) {
+					socket.removeEventListener(`message`, onMessage)
+					reject(error)
+				}
+			}
+			socket.addEventListener(`message`, onMessage)
 		})
 	const ping = (socket: typeof alice) => {
 		const result = receive<{
@@ -62,8 +61,26 @@ try {
 		send(socket, `ping`)
 		return result
 	}
-	for (const socket of [alice, secondTab, bob])
-		send(socket, `rt:route:join`, [{ kind: `room`, key: `cart` }])
+	const route = { kind: `room`, key: `cart` }
+	const clients = [alice, secondTab, bob]
+	const status = (socket: typeof alice) =>
+		receive<{ status: string; address: typeof route; requestId: string }>(
+			socket,
+			`rt:route:status`,
+		)
+	const joins = clients.map((socket, index) => {
+		const reply = status(socket)
+		send(socket, `rt:route:join`, [{ ...route, requestId: `join-${index}` }])
+		return reply
+	})
+	assert.deepEqual(
+		await Promise.all(joins),
+		clients.map((_, index) => ({
+			address: route,
+			requestId: `join-${index}`,
+			status: `active`,
+		})),
+	)
 	const first = await ping(alice)
 	const second = await ping(secondTab)
 	const third = await ping(bob)
@@ -82,12 +99,14 @@ try {
 		name: `test`,
 		webSockets: `hibernate`,
 	})
-	const published = [alice, secondTab, bob].map((socket) =>
+	const restoredRoutes = clients.map(status)
+	const published = clients.map((socket) =>
 		receive<{ boot: string; connection: string }>(socket, `published`),
 	)
 	send(alice, `publish`)
 	const [pendingAlice, pendingSecondTab, pendingBob] =
 		await Promise.all(published)
+	assert.deepEqual(await Promise.all(restoredRoutes), await Promise.all(joins))
 	assert.notEqual(pendingAlice.boot, first.boot)
 	assert.deepEqual(pendingSecondTab, pendingAlice)
 	assert.deepEqual(pendingBob, pendingAlice)

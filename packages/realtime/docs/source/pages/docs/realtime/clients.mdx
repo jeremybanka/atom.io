@@ -337,3 +337,9 @@ Design the interface for these states:
 
 Optimistic UI is not permission to conceal uncertainty. A user should be able to
 tell whether their intent is local, pending, accepted, rejected, or unrecoverable.
+
+Regular atom and family pulls return a callable subscription handle. Read its `status` for the current state and call `observe` to receive subsequent changes while the handle is attached. A released handle reports `released` through `status`. A pull becomes active on delivery and a family denial reports rejection. Calling the handle releases that consumer and detaches its observers immediately. Consumers of the same atom share a wire subscription through the coalescing window. A replacement connection restores subscriptions that still have consumers.
+
+Mosaic residency shares identically serialized selections within a socket transport. Each attached consumer counts toward the configured subscription limit. A subscription acquired while offline waits for a live server acknowledgement before hydration can proceed. A new acquire can retry a rejected subscription. Each consumer receives its own copy of an accepted slice. Releasing the last consumer detaches the wire subscription. Presence transports on the same socket share delivery of accepted presence events.
+
+Logical room memberships share the same subscription handle. The server acknowledges the current join attempt and reports a rejected membership on denial, revocation, or live router disposal. The client restores desired memberships on reconnect.

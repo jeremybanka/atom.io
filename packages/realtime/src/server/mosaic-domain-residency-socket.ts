@@ -36,7 +36,7 @@ export function bindMosaicDomainResidencyServerSocket(
 	}
 	let disposed = false
 	const subscriptions = new Map<string, () => void>()
-	const pendingSubscriptions = new Set<string>()
+	const pendingSubscriptions = new Map<string, { cancelled: boolean }>()
 	const track = <Value>(
 		promise: Promise<Value>,
 		label: string,
@@ -138,8 +138,8 @@ export function bindMosaicDomainResidencyServerSocket(
 			return
 		}
 		if (
-			!subscriptions.has(request.subscriptionId) &&
-			(pendingSubscriptions.has(request.subscriptionId) ||
+			pendingSubscriptions.has(request.subscriptionId) ||
+			(!subscriptions.has(request.subscriptionId) &&
 				subscriptions.size + pendingSubscriptions.size >= maxSubscriptions)
 		) {
 			response(
@@ -151,14 +151,20 @@ export function bindMosaicDomainResidencyServerSocket(
 			)
 			return
 		}
-		pendingSubscriptions.add(request.subscriptionId)
+		const pending = { cancelled: false }
+		pendingSubscriptions.set(request.subscriptionId, pending)
 		response(
 			MOSAIC_DOMAIN_RESIDENCY_EVENTS.subscribeResult,
 			request.requestId,
 			Promise.resolve()
 				.then(() =>
 					connection.subscribe(request.requests, (accepted) => {
-						if (disposed || !subscriptions.has(request.subscriptionId)) return
+						if (
+							disposed ||
+							pending.cancelled ||
+							!subscriptions.has(request.subscriptionId)
+						)
+							return
 						const event: MosaicDomainResidencyAcceptedSocketEvent = {
 							accepted,
 							subscriptionId: request.subscriptionId,
@@ -167,7 +173,7 @@ export function bindMosaicDomainResidencyServerSocket(
 					}),
 				)
 				.then((stop) => {
-					if (disposed) {
+					if (disposed || pending.cancelled) {
 						stop()
 						return
 					}
@@ -180,6 +186,8 @@ export function bindMosaicDomainResidencyServerSocket(
 	const onUnsubscribe = (input: unknown): void => {
 		const request = clone<MosaicDomainResidencyUnsubscribeSocketRequest>(input)
 		if (request === null || !identifier(request.subscriptionId)) return
+		const pending = pendingSubscriptions.get(request.subscriptionId)
+		if (pending) pending.cancelled = true
 		subscriptions.get(request.subscriptionId)?.()
 		subscriptions.delete(request.subscriptionId)
 	}

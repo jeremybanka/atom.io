@@ -8,7 +8,7 @@ import { vi } from "vitest"
 
 type Listener = (payload: any) => void
 
-function socketPair() {
+function socketPair(session?: string) {
 	const clientListeners = new Map<string, Set<Listener>>()
 	const serverListeners = new Map<string, Set<Listener>>()
 	const endpoint = (
@@ -28,9 +28,21 @@ function socketPair() {
 			own.set(event, listeners)
 		},
 	})
+	const client = endpoint(clientListeners, serverListeners)
+	if (session !== undefined)
+		Object.defineProperty(client, `id`, { get: () => session })
 	return {
-		client: endpoint(clientListeners, serverListeners),
+		client,
+		clientListenerCount(event: string) {
+			return clientListeners.get(event)?.size ?? 0
+		},
+		connect(id: string) {
+			session = id
+			for (const listener of clientListeners.get(`connect`) ?? [])
+				listener(undefined)
+		},
 		disconnect() {
+			session = undefined
 			for (const listener of clientListeners.get(`disconnect`) ?? [])
 				listener(undefined)
 			for (const listener of serverListeners.get(`disconnect`) ?? [])
@@ -246,9 +258,12 @@ describe(`Mosaic Domain residency socket transport`, () => {
 			requestTimeoutMs: 5,
 		})
 		const subscribing = transport.subscribe([], vi.fn())
-		await expect(transport.subscribe([], vi.fn())).rejects.toThrow(
-			`subscription limit`,
-		)
+		await expect(
+			transport.subscribe(
+				[{ id: `different`, selection: { kind: `members`, addresses: [] } }],
+				vi.fn(),
+			),
+		).rejects.toThrow(`subscription limit`)
 		cleanup()
 		resolve(released)
 		await expect(subscribing).rejects.toThrow(`timed out`)
@@ -332,4 +347,268 @@ describe(`Mosaic Domain residency socket transport`, () => {
 		expect(connection.dispose).toHaveBeenCalledOnce()
 		cleanup()
 	})
+})
+
+test(`identical residency consumers share a wire subscription and receive isolated slices`, async () => {
+	const pair = socketPair()
+	const stop = vi.fn()
+	let broadcast!: (slice: MosaicDomainResidencyAcceptedSlice) => void
+	const subscribe = vi.fn((_requests, publish) => {
+		broadcast = publish
+		return stop
+	})
+	const close = bindMosaicDomainResidencyServerSocket(
+		{ dispose: vi.fn(), hydrate: vi.fn(), propose: vi.fn(), subscribe },
+		pair.server,
+	)
+	const transport = createMosaicDomainResidencySocketTransport(pair.client)
+	const a = vi.fn()
+	const b = vi.fn()
+	const [first, second] = await Promise.all([
+		transport.subscribe([], a),
+		transport.subscribe([], b),
+	])
+	expect(subscribe).toHaveBeenCalledTimes(1)
+	broadcast(accepted(1))
+	expect(a).toHaveBeenCalledTimes(1)
+	expect(b).toHaveBeenCalledTimes(1)
+	expect(a.mock.calls[0][0]).not.toBe(b.mock.calls[0][0])
+	first()
+	expect(stop).not.toHaveBeenCalled()
+	second()
+	expect(stop).toHaveBeenCalledTimes(1)
+	transport[Symbol.dispose]()
+	close()
+})
+
+test(`disposing a residency client releases server subscriptions still opening`, async () => {
+	const pair = socketPair()
+	const pending = Promise.withResolvers<() => void>()
+	const stop = vi.fn()
+	const close = bindMosaicDomainResidencyServerSocket(
+		{
+			hydrate: vi.fn(),
+			propose: vi.fn(),
+			subscribe: () => pending.promise,
+		},
+		pair.server,
+	)
+	const client = createMosaicDomainResidencySocketTransport(pair.client)
+	const waiting = client.subscribe([], vi.fn())
+	client[Symbol.dispose]()
+	await expect(waiting).rejects.toThrow(`disposed`)
+	pending.resolve(stop)
+	await vi.waitFor(() => {
+		expect(stop).toHaveBeenCalledOnce()
+	})
+	close()
+	expect(stop).toHaveBeenCalledOnce()
+})
+
+test(`residency retries rejected reconnects and subscribes before hydrating while offline`, async () => {
+	const pair = socketPair(`initial`)
+	const requests: string[] = []
+	const stop = vi.fn()
+	let allow = true
+	const connectServer = () =>
+		bindMosaicDomainResidencyServerSocket(
+			{
+				hydrate: vi.fn(() => {
+					requests.push(`hydrate`)
+					return Promise.resolve({
+						headRevision: 0,
+						members: [],
+						resolutions: [],
+					})
+				}),
+				propose: vi.fn(),
+				subscribe: () => {
+					requests.push(`subscribe`)
+					if (!allow) throw new Error(`try again`)
+					return stop
+				},
+			},
+			pair.server,
+		)
+	connectServer()
+	const transport = createMosaicDomainResidencySocketTransport(pair.client)
+	const first = await transport.subscribe([], vi.fn())
+	pair.disconnect()
+	const resync = async () => {
+		const release = await transport.subscribe([], vi.fn())
+		await transport.hydrate([])
+		return release
+	}
+	const waiting = resync()
+	expect(requests).toEqual([`subscribe`])
+	allow = false
+	const expectRejected = expect(waiting).rejects.toThrow(`try again`)
+	connectServer()
+	pair.connect(`replacement`)
+	await expectRejected
+	allow = true
+	const recovered = await resync()
+	expect(requests).toEqual([`subscribe`, `subscribe`, `subscribe`, `hydrate`])
+	first()
+	recovered()
+	transport[Symbol.dispose]()
+})
+
+test(`an exhausted request queue during reconnect cannot reuse old residency readiness`, async () => {
+	const pair = socketPair(`before`)
+	let hydrationId: string | undefined
+	const subscribe = vi.fn((request: { requestId: string }) => {
+		pair.server.emit(MOSAIC_DOMAIN_RESIDENCY_EVENTS.subscribeResult, {
+			requestId: request.requestId,
+			ok: true,
+		})
+	})
+	pair.server.on(MOSAIC_DOMAIN_RESIDENCY_EVENTS.subscribe, subscribe)
+	pair.server.on(MOSAIC_DOMAIN_RESIDENCY_EVENTS.hydrate, (request) => {
+		hydrationId = request.requestId
+	})
+	const transport = createMosaicDomainResidencySocketTransport(pair.client, {
+		maxPendingRequests: 1,
+	})
+	const first = await transport.subscribe([], vi.fn())
+	pair.disconnect()
+	const hydration = transport.hydrate([])
+	pair.connect(`after`)
+	await expect(transport.subscribe([], vi.fn())).rejects.toThrow(`queue is full`)
+	expect(subscribe).toHaveBeenCalledOnce()
+	pair.server.emit(MOSAIC_DOMAIN_RESIDENCY_EVENTS.hydrateResult, {
+		requestId: hydrationId,
+		ok: true,
+		value: { headRevision: 0, members: [], resolutions: [] },
+	})
+	await hydration
+	const second = await transport.subscribe([], vi.fn())
+	expect(subscribe).toHaveBeenCalledTimes(2)
+	first()
+	second()
+	transport[Symbol.dispose]()
+})
+
+test(`residency skips released listeners and finishes disposal under backpressure`, async () => {
+	const pair = socketPair()
+	let subscriptionId: string | undefined
+	pair.server.on(MOSAIC_DOMAIN_RESIDENCY_EVENTS.subscribe, (request) => {
+		subscriptionId = request.subscriptionId
+		pair.server.emit(MOSAIC_DOMAIN_RESIDENCY_EVENTS.subscribeResult, {
+			requestId: request.requestId,
+			ok: true,
+		})
+	})
+	const report = vi.fn()
+	const transport = createMosaicDomainResidencySocketTransport(pair.client)
+	let releaseLater!: () => void
+	await transport.subscribe([], () => {
+		releaseLater()
+	})
+	releaseLater = await transport.subscribe([], report)
+	pair.server.emit(MOSAIC_DOMAIN_RESIDENCY_EVENTS.accepted, {
+		subscriptionId,
+		accepted: accepted(1),
+	})
+	expect(report).not.toHaveBeenCalled()
+	await transport.subscribe(
+		[{ id: `different`, selection: { kind: `members`, addresses: [] } }],
+		vi.fn(),
+	)
+	const hydration = transport.hydrate([])
+	const rejected = expect(hydration).rejects.toThrow(`disposed`)
+	const emit = vi.spyOn(pair.client, `emit`).mockImplementation(() => {
+		throw new Error(`send queue is full`)
+	})
+	expect(() => {
+		transport[Symbol.dispose]()
+	}).toThrow(`cleanup failed`)
+	expect(emit).toHaveBeenCalledTimes(2)
+	await rejected
+	expect(pair.clientListenerCount(MOSAIC_DOMAIN_RESIDENCY_EVENTS.accepted)).toBe(
+		0,
+	)
+	expect(pair.clientListenerCount(`connect`)).toBe(0)
+	expect(pair.clientListenerCount(`disconnect`)).toBe(0)
+})
+
+test(`residency request IDs also work on origins without crypto.randomUUID`, async () => {
+	vi.stubGlobal(`crypto`, {
+		getRandomValues: crypto.getRandomValues.bind(crypto),
+	})
+	try {
+		const pair = socketPair()
+		const hydrate = vi.fn((request: { requestId: string }) => {
+			pair.server.emit(MOSAIC_DOMAIN_RESIDENCY_EVENTS.hydrateResult, {
+				requestId: request.requestId,
+				ok: true,
+				value: { headRevision: 0 },
+			})
+		})
+		pair.server.on(MOSAIC_DOMAIN_RESIDENCY_EVENTS.hydrate, hydrate)
+		using first = createMosaicDomainResidencySocketTransport(pair.client)
+		using second = createMosaicDomainResidencySocketTransport(pair.client, {
+			idSource: () => `configured-id`,
+		})
+		await expect(first.hydrate([])).resolves.toEqual({ headRevision: 0 })
+		await expect(second.hydrate([])).resolves.toEqual({ headRevision: 0 })
+		expect(hydrate.mock.calls[0][0].requestId).not.toBe(`configured-id`)
+		expect(hydrate.mock.calls[1][0].requestId).toBe(`configured-id`)
+	} finally {
+		vi.unstubAllGlobals()
+	}
+})
+
+test(`pending residency subscriptions reject on disconnect and recover without leaking consumers`, async () => {
+	const pair = socketPair(`first`)
+	const transport = createMosaicDomainResidencySocketTransport(pair.client, {
+		maxPendingRequests: 1,
+	})
+	const opening = transport.subscribe([], vi.fn())
+	const distinct = [
+		{ id: `distinct`, selection: { kind: `members` as const, addresses: [] } },
+	]
+	await expect(transport.subscribe(distinct, vi.fn())).rejects.toThrow(
+		`queue is full`,
+	)
+	const disconnected = expect(opening).rejects.toThrow(
+		`disconnected before acknowledgement`,
+	)
+	pair.disconnect()
+	await disconnected
+	pair.server.on(MOSAIC_DOMAIN_RESIDENCY_EVENTS.subscribe, (request) => {
+		pair.server.emit(MOSAIC_DOMAIN_RESIDENCY_EVENTS.subscribeResult, {
+			requestId: request.requestId,
+			ok: true,
+			value: null,
+		})
+	})
+	pair.connect(`next`)
+	const release = await transport.subscribe(distinct, vi.fn())
+	release()
+	transport[Symbol.dispose]()
+	expect(pair.clientListenerCount(`connect`)).toBe(0)
+})
+
+test(`reports both subscription rejection and a failed unsubscribe`, async () => {
+	const pair = socketPair()
+	const send = pair.client.emit
+	vi.spyOn(pair.client, `emit`).mockImplementation((event, input) => {
+		if (event === MOSAIC_DOMAIN_RESIDENCY_EVENTS.unsubscribe)
+			throw new Error(`full`)
+		send(event, input)
+	})
+	pair.server.on(MOSAIC_DOMAIN_RESIDENCY_EVENTS.subscribe, (request) => {
+		pair.server.emit(MOSAIC_DOMAIN_RESIDENCY_EVENTS.subscribeResult, {
+			requestId: request.requestId,
+			ok: false,
+			reason: `denied`,
+		})
+	})
+	const transport = createMosaicDomainResidencySocketTransport(pair.client)
+	await expect(transport.subscribe([], vi.fn())).rejects.toMatchObject({
+		errors: [expect.any(Error), expect.objectContaining({ message: `full` })],
+	})
+	transport[Symbol.dispose]()
+	expect(pair.clientListenerCount(`connect`)).toBe(0)
 })

@@ -680,6 +680,79 @@ test(`route joins retry a failed send and isolate cleanup errors`, () => {
 	socket.dispose()
 })
 
+test(`a room reports active only after attachment, and client disposal during join releases it`, () => {
+	const wire = new Wire()
+	wire.accept()
+	const socket = createWebSocketTransport(wire, { sessionId: `a` })
+	const routes = createRealtimeRouteClient(socket)
+	const address = { kind: `room`, key: `one` }
+	const event = (name: string) =>
+		JSON.stringify({ v: 1, event: name, args: [address] })
+	const emit = vi.spyOn(socket, `emit`)
+	const release = vi.fn()
+	const router = serveRealtimeRoutes({
+		socket,
+		authorize: () => true,
+		attach() {
+			wire.receive(event(`rt:route:join`))
+			expect(emit).not.toHaveBeenCalledWith(`rt:route:status`, expect.anything())
+			return release
+		},
+	})
+	wire.receive(event(`rt:route:join`))
+	expect(emit).toHaveBeenCalledWith(`rt:route:status`, {
+		address,
+		status: `active`,
+	})
+	wire.receive(event(`rt:route:join`))
+	expect(emit).toHaveBeenCalledTimes(2)
+	emit.mockImplementationOnce(() => {
+		routes.dispose()
+	})
+	expect(routes.join(address).status).toBe(`released`)
+	expect(emit).toHaveBeenCalledWith(`rt:route:leave`, {
+		...address,
+		requestId: expect.any(String),
+	})
+	router.dispose()
+	expect(release).toHaveBeenCalledOnce()
+	socket.dispose()
+})
+
+test(`room acknowledgements follow the current join attempt and host disposal rejects it`, () => {
+	const clientWire = new Wire()
+	const serverWire = new Wire()
+	clientWire.accept()
+	serverWire.accept()
+	clientWire.send = (frame) => {
+		serverWire.receive(frame)
+	}
+	const client = createWebSocketTransport(clientWire, { sessionId: `client` })
+	const server = createWebSocketTransport(serverWire, { sessionId: `server` })
+	const router = serveRealtimeRoutes({
+		socket: server,
+		authorize: () => true,
+		attach: () => () => {},
+	})
+	const routes = createRealtimeRouteClient(client)
+	const address = { kind: `room`, key: `current` }
+	const first = routes.join(address)
+	const previous = serverWire.sent[0]
+	first()
+	const current = routes.join(address)
+	expect(current.status).toBe(`subscribing`)
+	clientWire.receive(previous)
+	expect(current.status).toBe(`subscribing`)
+	clientWire.receive(serverWire.sent[1])
+	expect(current.status).toBe(`active`)
+	router.dispose()
+	clientWire.receive(serverWire.sent[2])
+	expect(current.status).toBe(`rejected`)
+	routes.dispose()
+	client.dispose()
+	server.dispose()
+})
+
 test(`stored permissions are checked again and accidental asynchronous policies fail closed`, async () => {
 	const wire = new Wire()
 	wire.accept()
@@ -710,6 +783,60 @@ test(`stored permissions are checked again and accidental asynchronous policies 
 	expect(error).toHaveBeenCalledWith(policyError)
 	router.dispose()
 	socket.dispose()
+})
+
+test(`a resumed room can acknowledge and release the outstanding join attempt`, () => {
+	const clientWire = new Wire()
+	const firstWire = new Wire()
+	const resumedWire = new Wire()
+	for (const wire of [clientWire, firstWire, resumedWire]) wire.accept()
+	let hostWire = firstWire
+	clientWire.send = (frame) => {
+		hostWire.receive(frame)
+	}
+	for (const wire of [firstWire, resumedWire]) {
+		wire.send = (frame) => {
+			clientWire.receive(frame)
+		}
+	}
+	const client = createWebSocketTransport(clientWire, { sessionId: `client` })
+	const first = createWebSocketTransport(firstWire, { sessionId: `room-host` })
+	const resumed = createWebSocketTransport(resumedWire, {
+		sessionId: `room-host`,
+	})
+	const routes = createRealtimeRouteClient(client)
+	const address = { kind: `room`, key: `cart` }
+	let saved: (typeof address & { readonly requestId?: string })[] = []
+	const released = vi.fn()
+	const policy = {
+		authorize: () => true,
+		attach: () => released,
+		persistence: {
+			load: () => saved,
+			save: (
+				addresses: readonly (typeof address & {
+					readonly requestId?: string
+				})[],
+			) => {
+				saved = [...addresses]
+			},
+		},
+	}
+	const original = serveRealtimeRoutes({ socket: first, ...policy })
+	const membership = routes.join(address)
+	expect(membership.status).toBe(`active`)
+	expect(saved).toEqual([{ ...address, requestId: expect.any(String) }])
+	hostWire = resumedWire
+	const restored = serveRealtimeRoutes({ socket: resumed, ...policy })
+	membership()
+	expect(released).toHaveBeenCalledOnce()
+	expect(saved).toEqual([])
+	restored.dispose()
+	original.dispose()
+	routes.dispose()
+	client.dispose()
+	first.dispose()
+	resumed.dispose()
 })
 
 test(`resource route setup unwinds if durable restore fails and isolates later failed writes`, () => {
@@ -884,6 +1011,68 @@ test(`keeps disconnect handlers on the old connection when a listener replaces i
 		socket.emit(`data`)
 	}).toThrow(`send failed`)
 	expect(next.closed).toBe(4011)
+	socket.dispose()
+})
+
+test(`route disposal releases every handle even when a leave cannot be sent`, () => {
+	const wire = new Wire()
+	wire.accept()
+	const socket = createWebSocketTransport(wire, { sessionId: `client` })
+	const routes = createRealtimeRouteClient(socket)
+	const one = routes.join({ kind: `room`, key: `one` })
+	const two = routes.join({ kind: `room`, key: `two` })
+	const leave = vi.spyOn(socket, `emit`).mockImplementationOnce(() => {
+		throw new Error(`full`)
+	})
+	expect(() => {
+		routes.dispose()
+	}).toThrow(`Room membership cleanup failed`)
+	expect(leave).toHaveBeenCalledTimes(2)
+	expect(one.status).toBe(`released`)
+	expect(two.status).toBe(`released`)
+	socket.dispose()
+})
+
+test(`a failed persistent join update leaves the original request ID valid`, () => {
+	const wire = new Wire()
+	wire.accept()
+	const socket = createWebSocketTransport(wire, { sessionId: `host` })
+	const address = { kind: `room`, key: `cart` }
+	const error = new Error(`storage full`)
+	const report = vi.fn()
+	const release = vi.fn()
+	const save = vi.fn()
+	const router = serveRealtimeRoutes({
+		socket,
+		authorize: () => true,
+		attach: () => release,
+		persistence: { load: () => [], save },
+		onError: report,
+	})
+	const send = (operation: string, requestId: string) => {
+		wire.receive(
+			JSON.stringify({
+				v: 1,
+				event: `rt:route:${operation}`,
+				args: [{ ...address, requestId }],
+			}),
+		)
+	}
+	send(`join`, `first`)
+	save.mockImplementationOnce(() => {
+		throw error
+	})
+	send(`join`, `rejected`)
+	expect(JSON.parse(wire.sent.at(-1)!)).toMatchObject({
+		event: `rt:route:status`,
+		args: [{ address, requestId: `rejected`, status: `rejected` }],
+	})
+	expect(report).toHaveBeenCalledWith(error)
+	send(`leave`, `rejected`)
+	expect(release).not.toHaveBeenCalled()
+	send(`leave`, `first`)
+	expect(release).toHaveBeenCalledOnce()
+	router.dispose()
 	socket.dispose()
 })
 

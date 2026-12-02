@@ -8,13 +8,21 @@ import {
 } from "@atom.io/realtime"
 import type { Json } from "atom.io/foundations/json"
 
+import { createRealtimeNonce } from "../core/realtime-nonce.ts"
+import { createSubscriber } from "./create-subscriber.ts"
 import type { MosaicDomainPresenceClientTransport } from "./mosaic-domain-presence-client.ts"
 
 export type MosaicDomainPresenceClientSocket = {
+	readonly id?: string | undefined
 	emit(event: string, payload: Json.Serializable): void
 	off(event: string, listener?: (payload: any) => void): void
 	on(event: string, listener: (payload: any) => void): void
 }
+
+const presenceListeners = new WeakMap<
+	MosaicDomainPresenceClientSocket,
+	Set<(presence: MosaicDomainPresenceEnvelope) => void>
+>()
 
 /** Adapt named socket events to the transport-neutral presence controller. */
 export function createMosaicDomainPresenceSocketTransport(
@@ -25,7 +33,6 @@ export function createMosaicDomainPresenceSocketTransport(
 		readonly requestTimeoutMs?: number
 	} = {},
 ): MosaicDomainPresenceClientTransport & Disposable {
-	let sequence = 0
 	let disposed = false
 	const maxPendingRequests = options.maxPendingRequests ?? 64
 	const requestTimeoutMs = options.requestTimeoutMs ?? 5_000
@@ -37,8 +44,7 @@ export function createMosaicDomainPresenceSocketTransport(
 	) {
 		throw new Error(`Presence socket limits must be positive integers.`)
 	}
-	const idSource =
-		options.idSource ?? (() => `presence-request:${(sequence++).toString()}`)
+	const idSource = options.idSource ?? createRealtimeNonce
 	const proposalRequests = new Map<
 		string,
 		{
@@ -115,7 +121,28 @@ export function createMosaicDomainPresenceSocketTransport(
 		proposalRequests.clear()
 		snapshotRequests.clear()
 	}
-	socket.on(MOSAIC_DOMAIN_PRESENCE_EVENTS.accepted, onAccepted)
+	let consumers = presenceListeners.get(socket)
+	if (!consumers) {
+		consumers = new Set()
+		presenceListeners.set(socket, consumers)
+	}
+	const group = consumers
+	group.add(onAccepted)
+	const release = createSubscriber(
+		socket,
+		`mosaic-domain-presence:accepted`,
+		(_key, report) => {
+			const dispatch = (value: MosaicDomainPresenceEnvelope) => {
+				report(`active`)
+				for (const receive of group) receive(value)
+			}
+			socket.on(MOSAIC_DOMAIN_PRESENCE_EVENTS.accepted, dispatch)
+			return () => {
+				socket.off(MOSAIC_DOMAIN_PRESENCE_EVENTS.accepted, dispatch)
+			}
+		},
+		{ coalesceMs: 0 },
+	)
 	socket.on(MOSAIC_DOMAIN_PRESENCE_EVENTS.result, onResult)
 	socket.on(MOSAIC_DOMAIN_PRESENCE_EVENTS.snapshotResult, onSnapshotResult)
 	socket.on(`disconnect`, onDisconnect)
@@ -168,7 +195,8 @@ export function createMosaicDomainPresenceSocketTransport(
 			if (disposed) return
 			disposed = true
 			onDisconnect()
-			socket.off(MOSAIC_DOMAIN_PRESENCE_EVENTS.accepted, onAccepted)
+			group.delete(onAccepted)
+			release()
 			socket.off(MOSAIC_DOMAIN_PRESENCE_EVENTS.result, onResult)
 			socket.off(MOSAIC_DOMAIN_PRESENCE_EVENTS.snapshotResult, onSnapshotResult)
 			socket.off(`disconnect`, onDisconnect)

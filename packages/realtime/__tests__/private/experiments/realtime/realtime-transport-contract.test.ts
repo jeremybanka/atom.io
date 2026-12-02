@@ -64,14 +64,21 @@ describe.each([
 		}
 		const cart = { kind: `document`, key: `cart` }
 		try {
-			client.join({ kind: `document`, key: `restricted` })
+			const denied = client.join({ kind: `document`, key: `restricted` })
 			const release = client.join(cart)
-			client.join(cart)
+			const retained = client.join(cart)
 			release()
+			await vi.waitFor(() => {
+				expect(denied.status).toBe(`rejected`)
+				expect(retained.status).toBe(`active`)
+			})
 			await barrier()
 			expect(active).toEqual([`cart`])
 			expect(releases).toBe(0)
 			router.revoke(cart)
+			await vi.waitFor(() => {
+				expect(retained.status).toBe(`rejected`)
+			})
 			expect(releases).toBe(1)
 			client.dispose()
 			await barrier()

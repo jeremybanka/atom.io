@@ -1,3 +1,8 @@
+import {
+	createSubscriber,
+	type SubscriptionHandle,
+} from "./create-subscriber.ts"
+import { createRealtimeNonce } from "./realtime-nonce.ts"
 import type { Socket } from "./socket-interface.ts"
 
 /** Logical placement survives a change of socket, process, or Durable Object. */
@@ -23,56 +28,82 @@ export function isRealtimeResourceAddress(
 
 /** Keep the desired memberships for one client and replay them after reconnect. */
 export function createRealtimeRouteClient(socket: Socket): {
-	join(address: RealtimeResourceAddress): () => void
+	join(address: RealtimeResourceAddress): SubscriptionHandle
 	dispose(): void
 } {
-	const routes = new Map<
-		string,
-		{ address: RealtimeResourceAddress; owners: number }
-	>()
+	const memberships = new Set<SubscriptionHandle>()
 	let disposed = false
-	const connect = (): void => {
-		for (const { address } of routes.values())
-			socket.emit(`rt:route:join`, address)
-	}
-	socket.on(`connect`, connect)
 	return {
 		join(input) {
 			if (disposed || !isRealtimeResourceAddress(input))
 				throw new Error(`Invalid resource membership.`)
 			const address = { kind: input.kind, key: input.key }
 			const key = JSON.stringify([address.kind, address.key])
-			const previous = routes.get(key)
-			if (previous) previous.owners++
-			else {
-				routes.set(key, { address, owners: 1 })
-				try {
-					if (socket.id !== undefined) socket.emit(`rt:route:join`, address)
-				} catch (error) {
-					routes.delete(key)
-					throw error
-				}
-			}
-			let active = true
-			return () => {
-				const member = routes.get(key)
-				if (!active || !member) return
-				active = false
-				if (--member.owners === 0) {
-					routes.delete(key)
-					if (socket.id !== undefined) socket.emit(`rt:route:leave`, address)
-				}
-			}
+			const statusEvent = `rt:route:status`
+			const release = createSubscriber(
+				socket,
+				`rt:route:${key}`,
+				(_key, report) => {
+					const session = socket.id
+					const requestId = createRealtimeNonce()
+					const request = { ...address, requestId }
+					const status = (value: unknown) => {
+						if (
+							!value ||
+							typeof value !== `object` ||
+							!(`address` in value) ||
+							!(`status` in value) ||
+							!(`requestId` in value) ||
+							value.requestId !== requestId
+						)
+							return
+						const reply = value.address
+						if (
+							isRealtimeResourceAddress(reply) &&
+							address.kind === reply.kind &&
+							address.key === reply.key &&
+							(value.status === `active` || value.status === `rejected`)
+						)
+							report(value.status)
+					}
+					socket.on(statusEvent, status)
+					try {
+						socket.emit(`rt:route:join`, request)
+					} catch (error) {
+						socket.off(statusEvent, status)
+						throw error
+					}
+					return () => {
+						socket.off(statusEvent, status)
+						if (socket.id !== undefined && session === socket.id)
+							socket.emit(`rt:route:leave`, request)
+					}
+				},
+				{
+					coalesceMs: 0,
+					waitForConnection: true,
+					onRelease: () => {
+						memberships.delete(release)
+					},
+				},
+			)
+			if (disposed) release()
+			else memberships.add(release)
+			return release
 		},
 		dispose() {
 			if (disposed) return
 			disposed = true
-			socket.off(`connect`, connect)
-			const members = [...routes.values()]
-			routes.clear()
-			if (socket.id !== undefined) {
-				for (const { address } of members) socket.emit(`rt:route:leave`, address)
+			const errors: unknown[] = []
+			for (const release of memberships) {
+				try {
+					release()
+				} catch (error) {
+					errors.push(error)
+				}
 			}
+			if (errors.length)
+				throw new AggregateError(errors, `Room membership cleanup failed.`)
 		},
 	}
 }

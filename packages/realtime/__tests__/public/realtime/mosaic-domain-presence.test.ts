@@ -1263,3 +1263,23 @@ describe(`Mosaic Domain presence`, () => {
 		fixture.domain[Symbol.dispose]()
 	})
 })
+
+test(`presence snapshot requests work on origins without crypto.randomUUID`, async () => {
+	vi.stubGlobal(`crypto`, {
+		getRandomValues: crypto.getRandomValues.bind(crypto),
+	})
+	try {
+		const fake = fakeSocket()
+		using transport = createMosaicDomainPresenceSocketTransport(fake.socket)
+		const pending = transport.snapshot()
+		const request = fake.emitted.at(-1)
+		expect(request?.payload.requestId).toEqual(expect.any(String))
+		fake.dispatch(MOSAIC_DOMAIN_PRESENCE_EVENTS.snapshotResult, {
+			requestId: request?.payload.requestId,
+			snapshot: { presence: [], sequence: 0 },
+		})
+		await expect(pending).resolves.toEqual({ presence: [], sequence: 0 })
+	} finally {
+		vi.unstubAllGlobals()
+	}
+})

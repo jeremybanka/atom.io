@@ -44,6 +44,19 @@ export function createWebSocketTransport(
 			throw new Error(`WebSocket byte limits must be positive safe integers.`)
 	}
 	const encoder = new TextEncoder()
+	const encodeEvent = (
+		event: string,
+		args: Json.Serializable[],
+	): string | null => {
+		if (
+			!event ||
+			event.length > 512 ||
+			lifecycle.has(event) ||
+			args.length > MAX_EVENT_ARGUMENTS
+		)
+			return null
+		return encodeRealtimePayload({ v: 1, event, args }, maxBytes)
+	}
 	const listeners = new Map<string, Set<EventListener>>()
 	const incoming = new Set<AllEventsListener>()
 	const outgoing = new Set<AllEventsListener>()
@@ -212,6 +225,9 @@ export function createWebSocketTransport(
 		},
 		onAnyOutgoing(listener) {
 			outgoing.add(listener)
+		},
+		canEncodeEvent(event, ...args) {
+			return encodeEvent(event, args) !== null
 		},
 		emit(event, ...args) {
 			// Frames queued before an open attempt belong to the next connection.

@@ -11,6 +11,7 @@ import {
 	subscribeToState,
 } from "atom.io/internal"
 
+import { readFamilyKey, reserveFamilyRequest } from "./canonical-family-key.ts"
 import { provideMutableStream } from "./provide-mutable-stream.ts"
 import type { ServerConfig } from "./server-connection-types.ts"
 
@@ -132,13 +133,20 @@ export function realtimeMutableFamilyProvider({
 				`can subscribe to family "${family.key}"`,
 			)
 			coreSubscriptions.add(
-				employSocket(socket, `sub:${family.key}`, (subKey: K, metadata) => {
+				employSocket(socket, `sub:${family.key}`, (input, metadata) => {
+					const subKey = readFamilyKey(input) as K | undefined
+					if (subKey === undefined) return
 					const serializedKey = stringifyJson(subKey)
 					if (!requestedFamilyMembers.has(serializedKey)) {
-						const token = findInStore(store, family, subKey)
-						const stopWatchingForUnsubscribe = employSocket(
+						const releaseCapacity = reserveFamilyRequest(socket, serializedKey)
+						if (!releaseCapacity) {
+							socket.emit(`unavailable:${family.key}`, subKey)
+							return
+						}
+						const memberKey = `${family.key}(${serializedKey})`
+						const stopUnsubscribe = employSocket(
 							socket,
-							`unsub:${token.key}`,
+							`unsub:${memberKey}`,
 							() => {
 								fillUnsubRequest(serializedKey)
 							},
@@ -146,7 +154,10 @@ export function realtimeMutableFamilyProvider({
 						requestedFamilyMembers.set(serializedKey, {
 							key: subKey,
 							metadata,
-							stopWatchingForUnsubscribe,
+							stopWatchingForUnsubscribe() {
+								releaseCapacity()
+								stopUnsubscribe()
+							},
 						})
 					}
 					const request = requestedFamilyMembers.get(serializedKey)!

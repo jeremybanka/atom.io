@@ -61,6 +61,7 @@ export function createRigidStateServer<
 	if (duration > 2_147_483_647)
 		throw new Error(`Rigid lease duration is out of range`)
 	const maxBytes = options.maxMessageBytes ?? 1_048_576
+	const wireBytes = new TextEncoder()
 	const maxPending = options.maxPendingWrites ?? 64
 	for (const value of [duration, maxBytes, maxPending]) {
 		if (!Number.isSafeInteger(value) || value < 1)
@@ -111,47 +112,81 @@ export function createRigidStateServer<
 			return false
 		}
 	}
+	const encodeFrame = (
+		connection: Connection,
+		message: Record<string, Json.Serializable>,
+		delivery = connection.delivery + 1,
+	): { frame: Json.Serializable } | { reason: string } => {
+		try {
+			// Match the JSON serializer used by Socket.IO, including toJSON and
+			// optional properties. The native transport can impose further limits.
+			const encoded = JSON.stringify({
+				protocol: 1,
+				subscription: connection.subscription,
+				delivery,
+				...message,
+			})
+			if (wireBytes.encode(encoded).length > maxBytes)
+				return { reason: `The resource exceeds the Rigid delivery budget.` }
+			const frame = JSON.parse(encoded) as Json.Serializable
+			if (connection.socket.canEncodeEvent?.(events.response, frame) === false)
+				return {
+					reason: `The resource exceeds the transport delivery budget or encoding limits.`,
+				}
+			return { frame }
+		} catch {
+			return { reason: `The resource cannot be serialized as JSON.` }
+		}
+	}
 	const send = (
 		connection: Connection,
 		message: Record<string, Json.Serializable>,
 	): boolean => {
 		if (!connection.active || connection.subscription === null) return false
-		const encoded = encodeRealtimePayload(
-			{
-				protocol: 1,
-				subscription: connection.subscription,
-				delivery: connection.delivery + 1,
-				...message,
-			},
-			maxBytes,
+		const currentSubscription = connection.subscription
+		const currentDelivery = connection.delivery
+		const encoded = encodeFrame(connection, message)
+		if (
+			!connection.active ||
+			connection.subscription !== currentSubscription ||
+			connection.delivery !== currentDelivery ||
+			(connection.revoked && message[`snapshot`] !== undefined)
 		)
-		if (encoded === null) return false
+			return false
+		if (`reason` in encoded) {
+			if (
+				message[`kind`] === `state` &&
+				!send(connection, { kind: `unavailable`, reason: encoded.reason })
+			)
+				send(connection, { kind: `unavailable` })
+			return false
+		}
 		try {
 			connection.delivery++
-			connection.socket.emit(
-				events.response,
-				JSON.parse(encoded) as Json.Serializable,
-			)
+			connection.socket.emit(events.response, encoded.frame)
 			return true
 		} catch {
-			// A live connection under backpressure can resume receiving full snapshots.
+			// Keep the subscription through transient backpressure.
+			if (message[`kind`] === `state`) send(connection, { kind: `unavailable` })
 			return false
 		}
 	}
-
+	const stateMessage = (
+		connection: Connection,
+		projection: RigidSnapshot<Value>,
+	): Record<string, Json.Serializable> => ({
+		kind: `state`,
+		status:
+			owner === connection
+				? `writable`
+				: waiting.includes(connection)
+					? `waiting`
+					: `readonly`,
+		lease: connection.lease,
+		snapshot: projection,
+	})
 	const state = (connection: Connection): void => {
-		const sent = send(connection, {
-			kind: `state`,
-			status:
-				owner === connection
-					? `writable`
-					: waiting.includes(connection)
-						? `waiting`
-						: `readonly`,
-			lease: connection.lease,
-			snapshot: snapshot(),
-		})
-		if (!sent) send(connection, { kind: `unavailable` })
+		send(connection, stateMessage(connection, snapshot()))
 	}
 	const removeWaiting = (connection: Connection): void => {
 		const index = waiting.indexOf(connection)
@@ -356,11 +391,11 @@ export function createRigidStateServer<
 						return
 					}
 					if (input[`kind`] === `renew`) {
+						if (input[`generation`] !== connection.generation) return
 						if (
 							owner === connection &&
 							connection.lease &&
 							connection.lease.expiresAt > clock.now() &&
-							input[`generation`] === connection.generation &&
 							permitted(connection, `write`)
 						) {
 							connection.lease = {
@@ -405,6 +440,8 @@ export function createRigidStateServer<
 							`invalid`,
 							`Publication sequence is not the next sequence.`,
 						)
+						if (isRigidRevision(sequence) && sequence > connection.sequence + 1)
+							release(connection)
 						return
 					}
 					connection.sequence = sequence
@@ -465,6 +502,46 @@ export function createRigidStateServer<
 									requestId,
 									`conflict`,
 									`The authoritative version changed. Read the current value before retrying.`,
+								)
+								return
+							}
+							const proposed = {
+								epoch,
+								revision: revision + 1,
+								value: parsed.value,
+							}
+							const frame = encodeFrame(
+								connection,
+								stateMessage(connection, proposed),
+							)
+							const accepted = encodeFrame(
+								connection,
+								{
+									kind: `result`,
+									requestId,
+									status: `accepted`,
+									snapshot: proposed,
+								},
+								connection.delivery + 2,
+							)
+							const problem = `reason` in frame ? frame : accepted
+							if (`reason` in problem) {
+								reject(requestId, `invalid`, problem.reason)
+								return
+							}
+							if (!current() || connection.revoked) {
+								reject(
+									requestId,
+									`lease-lost`,
+									`Write lease was lost before acceptance.`,
+								)
+								return
+							}
+							if (input[`revision`] !== revision) {
+								reject(
+									requestId,
+									`conflict`,
+									`The authoritative version changed before acceptance.`,
 								)
 								return
 							}

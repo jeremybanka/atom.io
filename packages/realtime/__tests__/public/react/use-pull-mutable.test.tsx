@@ -49,9 +49,11 @@ test.each([`atom`, `family`])(
 				class: UList,
 			})
 		const allowedAtom = server.atom<string[]>({ key: `allowed`, default: [`a`] })
+		const source =
+			kind === `atom` ? list(server) : server.findState(family(server), `a`)
 		const stop =
 			kind === `atom`
-				? realtimeMutableProvider(config)(list(server))
+				? realtimeMutableProvider(config)(source)
 				: realtimeMutableFamilyProvider(config)(family(server), allowedAtom)
 		const schemas = {
 			snapshotSchema: z.array(z.number()),
@@ -92,12 +94,13 @@ test.each([`atom`, `family`])(
 		pair.right.on(`sub:list`, subscribe)
 		const first = vi.fn()
 		const second = vi.fn()
+		const updated = vi.fn()
 		const renderObservers = (snapshotSchema?: typeof schemas.snapshotSchema) => (
 			<StoreProvider store={client.store}>
 				<RealtimeProvider socket={pair.left}>
 					<Observer onStatus={first} />
 					<Observer
-						onStatus={second}
+						onStatus={snapshotSchema ? updated : second}
 						{...(snapshotSchema ? { snapshotSchema } : {})}
 					/>
 				</RealtimeProvider>
@@ -116,9 +119,16 @@ test.each([`atom`, `family`])(
 					expect.objectContaining({ status: `live` }),
 				)
 			}
-			expect(() => {
-				view.rerender(renderObservers(z.array(z.number())))
-			}).toThrow(/same Store, schemas/)
+			view.rerender(renderObservers(z.array(z.number())))
+			view.rerender(renderObservers(z.array(z.number())))
+			await act(() => {
+				server.setState(source, (value) => value.add(5))
+				return Promise.resolve()
+			})
+			expect(updated).toHaveBeenLastCalledWith(
+				expect.objectContaining({ status: `live`, revision: 1 }),
+			)
+			expect(subscribe).toHaveBeenCalledTimes(1)
 		} finally {
 			view.unmount()
 			clock.advance(50)

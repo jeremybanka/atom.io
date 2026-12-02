@@ -9,7 +9,10 @@ import {
 	createRigidStateClient,
 	pullAtom,
 } from "@atom.io/realtime/client"
-import { bindMosaicDomainResidencyServerSocket } from "@atom.io/realtime/server"
+import {
+	bindMosaicDomainResidencyServerSocket,
+	createRigidStateServer,
+} from "@atom.io/realtime/server"
 import {
 	acceptCloudflareRealtimeConnection,
 	createHibernatingRealtimeHost,
@@ -1265,4 +1268,85 @@ test(`an oversized outbound argument list leaves the socket usable, and close er
 	expect(onDisconnect).toHaveBeenCalledOnce()
 	expect(report.mock.calls.flat()).toEqual([closeError, sendError])
 	socket.dispose()
+})
+
+test(`Rigid recovers through native encoding limits and temporary send backpressure`, async () => {
+	const clientWire = new Wire()
+	const serverWire = new Wire()
+	clientWire.accept()
+	serverWire.accept()
+	clientWire.send = (frame) => {
+		serverWire.receive(frame)
+	}
+	serverWire.send = (frame) => {
+		clientWire.receive(frame)
+	}
+	const clientSocket = createWebSocketTransport(clientWire, {
+		sessionId: `client`,
+		maxMessageBytes: 420,
+	})
+	const serverSocket = createWebSocketTransport(serverWire, {
+		sessionId: `server`,
+		maxMessageBytes: 420,
+		maxBufferedBytes: 530,
+	})
+	const f = new Silo({
+		name: `authority`,
+		lifespan: `ephemeral`,
+		isProduction: false,
+	})
+	const g = new Silo({
+		name: `projection`,
+		lifespan: `ephemeral`,
+		isProduction: false,
+	})
+	const valueAtom = f.atom<string>({ key: `value`, default: `first` })
+	const projectionAtom = g.atom<string>({
+		key: `projection`,
+		default: `pending`,
+	})
+	const schema = z.string()
+	const server = createRigidStateServer({
+		store: f.store,
+		token: valueAtom,
+		schema,
+		authorize: () => true,
+	})
+	server.connect(serverSocket, `client`)
+	const client = createRigidStateClient({
+		store: g.store,
+		token: projectionAtom,
+		socket: clientSocket,
+		resource: valueAtom.key,
+		schema,
+		writable: true,
+	})
+	try {
+		await vi.waitFor(() => {
+			expect(client.state.status).toBe(`writable`)
+		})
+		await expect(client.write(`x`.repeat(500))).resolves.toMatchObject({
+			status: `rejected`,
+			problem: { code: `invalid` },
+		})
+		await expect(client.write(`second`)).resolves.toMatchObject({
+			status: `accepted`,
+		})
+		serverWire.bufferedAmount = 370
+		f.setState(valueAtom, `x`.repeat(35))
+		expect(client.state.status).toBe(`unavailable`)
+		serverWire.bufferedAmount = 0
+		f.setState(valueAtom, `x`.repeat(500))
+		expect(client.state.problem?.reason).toContain(`transport delivery budget`)
+		f.setState(valueAtom, `repaired`)
+		await vi.waitFor(() => {
+			expect(g.getState(projectionAtom)).toBe(`repaired`)
+		})
+		expect(clientSocket.id).toBe(`client`)
+	} finally {
+		client.dispose()
+		server.dispose()
+		clientSocket.dispose()
+		serverSocket.dispose()
+	}
 })

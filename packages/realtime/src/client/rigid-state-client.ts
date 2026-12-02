@@ -58,7 +58,7 @@ export function createRigidStateClient<Value extends Json.Serializable>(
 			throw new Error(`Rigid limits must be positive safe integers`)
 	const events = rigidEvents(options.resource ?? options.token.key)
 	let state: RigidState<Value> = {
-		status: `disconnected`,
+		status: `connecting`,
 		snapshot: null,
 		lease: null,
 		problem: null,
@@ -232,7 +232,8 @@ export function createRigidStateClient<Value extends Json.Serializable>(
 		options.socket,
 		events.response,
 		(rawInput: unknown) => {
-			const encoded = encodeRealtimePayload(rawInput, maxBytes)
+			if (disposed || !connected) return
+			const encoded = encodeRealtimePayload(rawInput, maxBytes, 256)
 			if (encoded === null) {
 				fail()
 				return
@@ -272,12 +273,15 @@ export function createRigidStateClient<Value extends Json.Serializable>(
 				cancelRenew()
 				interrupt()
 				update({
-					status: `failed`,
+					status: `unavailable`,
 					lease: null,
 					snapshot: null,
 					problem: {
 						code: `unavailable`,
-						reason: `The authoritative state could not be delivered.`,
+						reason:
+							typeof input[`reason`] === `string`
+								? input[`reason`]
+								: `The authoritative state could not be delivered.`,
 					},
 				})
 				return
@@ -304,6 +308,7 @@ export function createRigidStateClient<Value extends Json.Serializable>(
 				if (!previous || previous.delivery < frame.delivery) queuedState = frame
 				if (previous) return
 			}
+			let validatingDelivery = 0
 			tail = tail
 				.then(async () => {
 					const selected =
@@ -311,6 +316,7 @@ export function createRigidStateClient<Value extends Json.Serializable>(
 					if (isState && subscription === currentSubscription) queuedState = null
 					if (!selected) return
 					const { frame: response, delivery: receivedDelivery } = selected
+					validatingDelivery = receivedDelivery
 					if (
 						disposed ||
 						!connected ||
@@ -397,6 +403,7 @@ export function createRigidStateClient<Value extends Json.Serializable>(
 						fail()
 						return
 					}
+					let nextStatus: RigidState<Value>[`status`] = status
 					let lease: RigidLease | null = null
 					if (status === `writable`) {
 						const candidate = response[`lease`]
@@ -411,14 +418,20 @@ export function createRigidStateClient<Value extends Json.Serializable>(
 							fail()
 							return
 						}
-						lease = candidate as RigidLease
-						if (lease.generation !== sequenceGeneration) {
+						if (!wantsWrite) {
+							cancelRenew()
+							nextStatus = `readonly`
+						} else {
+							lease = candidate as RigidLease
+						}
+						if (lease && lease.generation !== sequenceGeneration) {
 							sequence = 0
 							sequenceGeneration = lease.generation
 						}
 						if (
-							lease.generation !== state.lease?.generation ||
-							lease.expiresAt !== state.lease.expiresAt
+							lease &&
+							(lease.generation !== state.lease?.generation ||
+								lease.expiresAt !== state.lease.expiresAt)
 						)
 							scheduleRenew(lease)
 					} else cancelRenew()
@@ -426,15 +439,23 @@ export function createRigidStateClient<Value extends Json.Serializable>(
 						setIntoStore(options.store, options.token, next.value)
 					const firstSnapshot = state.snapshot === null
 					update({
-						status,
+						status: nextStatus,
 						snapshot: next,
 						lease,
 						problem: firstSnapshot ? null : state.problem,
 					})
-					if (firstSnapshot && wantsWrite) send({ kind: `claim` })
+					if (!wantsWrite && response[`status`] === `writable`)
+						send({ kind: `release` })
+					else if (firstSnapshot && wantsWrite && !lease) send({ kind: `claim` })
 				})
 				.catch(() => {
-					if (subscription === currentSubscription && !disposed) fail()
+					if (
+						!disposed &&
+						connected &&
+						subscription === currentSubscription &&
+						validatingDelivery > revocationDelivery
+					)
+						fail()
 				})
 				.finally(() => {
 					if (typeof requestId === `string`) settling.delete(requestId)
@@ -459,12 +480,13 @@ export function createRigidStateClient<Value extends Json.Serializable>(
 			() => {
 				hydrateTimer = null
 				update({
-					status: `failed`,
+					status: `unavailable`,
 					problem: {
 						code: `unavailable`,
 						reason: `The resource did not respond.`,
 					},
 				})
+				if (state.status === `unavailable`) send({ kind: `subscribe` })
 			},
 			timeout,
 			`rigid:hydrate-timeout`,
@@ -536,7 +558,13 @@ export function createRigidStateClient<Value extends Json.Serializable>(
 				{ protocol: 1, subscription, ...message },
 				maxBytes,
 			)
-			if (encoded === null)
+			if (
+				encoded === null ||
+				options.socket.canEncodeEvent?.(
+					events.request,
+					JSON.parse(encoded) as Json.Serializable,
+				) === false
+			)
 				return Promise.resolve({
 					status: `rejected`,
 					problem: {

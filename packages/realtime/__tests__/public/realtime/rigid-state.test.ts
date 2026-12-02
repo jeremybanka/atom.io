@@ -1,4 +1,4 @@
-import type { StandardSchemaV1 } from "@atom.io/realtime"
+import type { EventListener, StandardSchemaV1 } from "@atom.io/realtime"
 import {
 	createRigidStateClient,
 	type RigidStateClientOptions,
@@ -12,7 +12,12 @@ import {
 	VirtualClock,
 } from "@atom.io/realtime/testing/headless"
 import { Silo } from "atom.io"
-import { getFromStore, setIntoStore } from "atom.io/internal"
+import {
+	getFromStore,
+	getJsonTokenFromStore,
+	setIntoStore,
+} from "atom.io/internal"
+import { UList } from "atom.io/transceivers/u-list"
 import { z } from "zod"
 
 const tick = async () => {
@@ -755,6 +760,256 @@ test(`the server enforces outstanding write and sequence limits across lease han
 	f.dispose()
 })
 
+test(`a client timeline records only explicitly scoped projections and local undo stays local`, async () => {
+	const f = fixture()
+	const followed = f.addClient(`followed`, false)
+	const other = f.addClient(`other`, false)
+	await tick()
+	const trackedTimeline = followed.silo.timeline({
+		key: `tracked`,
+		scope: [followed.value],
+	})
+	const draftAtom = other.silo.atom<number>({ key: `draft`, default: 0 })
+	const untrackedTimeline = other.silo.timeline({
+		key: `untracked`,
+		scope: [draftAtom],
+	})
+	f.authority.setState(f.token, 1)
+	await tick()
+	expect(followed.silo.inspectTimeline(trackedTimeline).length).toBe(1)
+	expect(other.silo.inspectTimeline(untrackedTimeline).length).toBe(0)
+	followed.silo.undo(trackedTimeline)
+	expect(followed.silo.getState(followed.value)).toBe(0)
+	expect(f.authority.getState(f.token)).toBe(1)
+	expect(followed.client.state.snapshot?.value).toBe(1)
+	f.authority.setState(f.token, 2)
+	await tick()
+	expect(followed.silo.getState(followed.value)).toBe(2)
+	f.dispose()
+})
+
+test(`a new session hydrates even when the previous session's validation never completes`, async () => {
+	const f = fixture()
+	let first = true
+	const a = f.addClient(`a`, false, {
+		schema: {
+			"~standard": {
+				version: 1,
+				vendor: `test`,
+				validate(input) {
+					if (first) {
+						first = false
+						return new Promise(() => {})
+					}
+					return { value: Number(input) }
+				},
+			},
+		},
+	})
+	await tick()
+	expect(a.client.state.status).toBe(`hydrating`)
+	a.sockets.left.receive(`disconnect`, [])
+	f.authority.setState(f.token, 3)
+	a.sockets.left.receive(`connect`, [])
+	await tick()
+	expect(a.client.state.snapshot?.value).toBe(3)
+	f.dispose()
+})
+
+test(`late hydration recovers an unavailable resource and never grants an expired write generation`, async () => {
+	const f = fixture()
+	f.transport.use({
+		effect: { type: `delay`, by: 6 },
+		filter: { direction: `server-to-client` },
+	})
+	const a = f.addClient(`a`, false, { timeoutMs: 5 })
+	f.clock.advance(5)
+	expect(a.client.state.status).toBe(`unavailable`)
+	f.clock.advance(1)
+	await tick()
+	expect(a.client.state.status).toBe(`readonly`)
+	const observed: string[] = []
+	const unobserve = a.client.subscribe((state) => {
+		observed.push(state.status)
+	})
+	const response = a.sockets.right.emit.bind(a.sockets.right)
+	let delayed: Parameters<EventListener> | undefined
+	a.sockets.right.emit = (name, ...args) => {
+		if (
+			name === `rigid:response:token` &&
+			(args[0] as { status?: string }).status === `writable`
+		)
+			delayed = args
+	}
+	a.client.claim()
+	f.authority.setState(f.token, 1)
+	a.client.release()
+	a.sockets.right.emit = response
+	expect(delayed).toBeDefined()
+	a.sockets.left.receive(`rigid:response:token`, delayed!)
+	await tick()
+	expect(a.client.state.lease).toBeNull()
+	expect(a.client.state.snapshot?.value).toBe(1)
+	expect(observed).not.toContain(`writable`)
+	unobserve()
+	f.dispose()
+})
+
+test(`server delivery bounds report unavailable without applying an oversized snapshot`, async () => {
+	const f = fixture(z.number(), { maxMessageBytes: 135 })
+	const a = f.addClient(`a`, false)
+	await tick()
+	expect(a.client.state).toMatchObject({
+		status: `unavailable`,
+		problem: { code: `unavailable` },
+		snapshot: null,
+	})
+	f.dispose()
+})
+
+test.each([`regular`, `regular-family`, `mutable`, `mutable-family`] as const)(
+	`version and lease lifecycle on %s projections`,
+	async (kind) => {
+		const clock = new VirtualClock()
+		const transport = createDeterministicTransport({ clock })
+		const sockets = transport.createDuplex(
+			{ id: `client`, role: `client` },
+			{ id: `server`, role: `server` },
+		)
+		const makeStore = (name: string) =>
+			new Silo({ name, lifespan: `ephemeral`, isProduction: false })
+		const pick = (silo: Silo) => {
+			switch (kind) {
+				case `regular`:
+					return silo.atom<number[]>({ key: `v`, default: [] })
+				case `regular-family`:
+					return silo.findState(
+						silo.atomFamily<number[], string>({ key: `v`, default: [] }),
+						`member`,
+					)
+				case `mutable`:
+					return getJsonTokenFromStore(
+						silo.store,
+						silo.mutableAtom<UList<number>>({ key: `v`, class: UList }),
+					)
+				case `mutable-family`:
+					return getJsonTokenFromStore(
+						silo.store,
+						silo.findState(
+							silo.mutableAtomFamily<UList<number>, string>({
+								key: `v`,
+								class: UList,
+							}),
+							`member`,
+						),
+					)
+			}
+		}
+		let allowed = true
+		const schema = z.array(z.number())
+		const authority = makeStore(`authority`)
+		const projection = makeStore(`projection`)
+		const token = pick(authority)
+		const server = createRigidStateServer({
+			store: authority.store,
+			token,
+			schema,
+			clock,
+			authorize: () => allowed,
+		})
+		server.connect(sockets.right, `user`)
+		const client = createRigidStateClient({
+			store: projection.store,
+			token: pick(projection),
+			socket: sockets.left,
+			schema,
+			clock,
+			writable: true,
+		})
+		let publication: NonNullable<Parameters<EventListener>[0]> | undefined
+		sockets.left.onAnyOutgoing((name, frame) => {
+			if (name === `rigid:request:${token.key}`) {
+				if (
+					frame &&
+					typeof frame === `object` &&
+					`kind` in frame &&
+					frame[`kind`] === `write`
+				)
+					publication = frame
+			}
+		})
+		await tick()
+		const firstGeneration = client.state.lease!.generation
+		const initialRevision = client.state.snapshot!.revision
+		await expect(client.write([2])).resolves.toMatchObject({
+			status: `accepted`,
+			snapshot: { value: [2] },
+		})
+		const acceptedRevision = client.state.snapshot!.revision
+		expect(acceptedRevision).toBeGreaterThan(initialRevision)
+		expect(authority.getState(token)).toEqual([2])
+		allowed = false
+		server.revalidate()
+		expect(client.state.status).toBe(`revoked`)
+		await expect(client.write([3])).resolves.toMatchObject({
+			status: `rejected`,
+		})
+		if (!publication) throw new Error(`Expected a captured publication`)
+		sockets.left.emit(`rigid:request:${token.key}`, publication)
+		expect(authority.getState(token)).toEqual([2])
+		allowed = true
+		server.revalidate()
+		await tick()
+		expect(client.state.lease!.generation).toBeGreaterThan(firstGeneration)
+		sockets.left.receive(`disconnect`, [])
+		sockets.right.receive(`disconnect`, [])
+		expect(client.state.status).toBe(`disconnected`)
+		authority.setState(token, [5])
+		server.connect(sockets.right, `user`)
+		sockets.left.receive(`connect`, [])
+		await tick()
+		expect(client.state).toMatchObject({
+			status: `writable`,
+			snapshot: { value: [5] },
+		})
+		expect(client.state.snapshot!.revision).toBeGreaterThan(acceptedRevision)
+		sockets.left.emit(`rigid:request:${token.key}`, publication)
+		await tick()
+		expect(authority.getState(token)).toEqual([5])
+		client.dispose()
+		server.dispose()
+	},
+)
+
+test(`a lost publication does not leave the writer permanently out of sequence`, async () => {
+	const f = fixture()
+	const a = f.addClient(`a`, true, { timeoutMs: 10 })
+	await tick()
+	const generation = a.client.state.lease!.generation
+	const restore = f.transport.use({
+		effect: { type: `drop` },
+		filter: { direction: `client-to-server` },
+	})
+	const lost = a.client.write(1)
+	restore()
+	f.clock.advance(10)
+	await expect(lost).resolves.toMatchObject({ status: `interrupted` })
+	await expect(a.client.write(2)).resolves.toMatchObject({
+		status: `rejected`,
+		problem: { code: `invalid` },
+	})
+	await tick()
+	expect(a.client.state.status).toBe(`readonly`)
+	a.client.claim()
+	await tick()
+	expect(a.client.state.lease!.generation).toBeGreaterThan(generation)
+	await expect(a.client.write(3)).resolves.toMatchObject({
+		status: `accepted`,
+		snapshot: { value: 3 },
+	})
+	f.dispose()
+})
+
 test(`rejects writes outside either endpoint's byte budget without breaking the next sequence`, async () => {
 	const f = fixture(z.number(), { maxMessageBytes: 300 })
 	const a = f.addClient(`a`, true, { maxMessageBytes: 600 })
@@ -781,7 +1036,7 @@ test(`keeps a reader subscribed through a temporarily unavailable snapshot`, asy
 	f.authority.setState(f.token, `x`.repeat(400) as unknown as number)
 	await tick()
 	expect(a.client.state).toMatchObject({
-		status: `failed`,
+		status: `unavailable`,
 		problem: { code: `unavailable` },
 	})
 	f.authority.setState(f.token, 7)
@@ -790,6 +1045,104 @@ test(`keeps a reader subscribed through a temporarily unavailable snapshot`, asy
 		status: `readonly`,
 		snapshot: { value: 7 },
 	})
+	f.dispose()
+})
+
+test(`a subscription send failure remains failed after the hydration deadline`, () => {
+	const f = fixture()
+	f.transport.use({
+		effect: { type: `drop` },
+		filter: { direction: `client-to-server` },
+	})
+	const sockets = f.transport.createDuplex(
+		{ id: `late`, role: `client` },
+		{ id: `late-authority`, role: `server` },
+	)
+	sockets.left.emit = () => {
+		throw new Error(`transport unavailable`)
+	}
+	const silo = new Silo({
+		name: `late`,
+		lifespan: `ephemeral`,
+		isProduction: false,
+	})
+	const tokenAtom = silo.atom<number>({ key: `token`, default: -1 })
+	const client = createRigidStateClient({
+		store: silo.store,
+		token: tokenAtom,
+		socket: sockets.left,
+		schema: z.number(),
+		clock: f.clock,
+		timeoutMs: 10,
+	})
+	f.clock.advance(10)
+	expect(client.state).toMatchObject({
+		status: `failed`,
+		problem: { reason: `The transport could not send the request.` },
+	})
+	client.dispose()
+	f.dispose()
+})
+
+test(`retries hydration once after the host installs authorization asynchronously`, async () => {
+	const f = fixture()
+	const sockets = f.transport.createDuplex(
+		{ id: `late`, role: `client` },
+		{ id: `late-authority`, role: `server` },
+	)
+	const silo = new Silo({
+		name: `late`,
+		lifespan: `ephemeral`,
+		isProduction: false,
+	})
+	const tokenAtom = silo.atom<number>({ key: `token`, default: -1 })
+	const client = createRigidStateClient({
+		store: silo.store,
+		token: tokenAtom,
+		socket: sockets.left,
+		schema: z.number(),
+		clock: f.clock,
+		timeoutMs: 10,
+	})
+	expect(client.state.status).toBe(`hydrating`)
+	const stop = f.server.connect(sockets.right, `late`)
+	f.clock.advance(10)
+	await tick()
+	expect(client.state).toMatchObject({
+		status: `readonly`,
+		snapshot: { value: 0 },
+	})
+	client.dispose()
+	stop()
+	f.dispose()
+})
+
+test(`uses normal JSON projection semantics and rejects writes that cannot be delivered`, async () => {
+	const schema = z
+		.unknown()
+		.transform((value) => (value === 99 ? `x`.repeat(450) : value) as number)
+	const f = fixture(schema, { maxMessageBytes: 360 })
+	const a = f.addClient(`a`, true, {
+		schema: z.unknown() as unknown as StandardSchemaV1<unknown, number>,
+	})
+	await tick()
+	const stored = { title: `cue`, optional: undefined, date: new Date(0) }
+	f.authority.setState(f.token, stored as unknown as number)
+	await tick()
+	expect(a.client.state).toMatchObject({
+		status: `writable`,
+		snapshot: { value: { title: `cue`, date: `1970-01-01T00:00:00.000Z` } },
+	})
+	expect(a.client.state.snapshot!.value).not.toHaveProperty(`optional`)
+	await expect(a.client.write(99)).resolves.toMatchObject({
+		status: `rejected`,
+		problem: {
+			code: `invalid`,
+			reason: expect.stringContaining(`delivery budget`),
+		},
+	})
+	expect(f.authority.getState(f.token)).toBe(stored)
+	expect(await a.client.write(7)).toMatchObject({ status: `accepted` })
 	f.dispose()
 })
 
@@ -810,7 +1163,7 @@ test(`a missed initial snapshot recovers on later delivery even if an observer t
 	const unsubscribe = reader.client.subscribe(observed)
 	f.clock.advance(10)
 	expect(reader.client.state).toMatchObject({
-		status: `failed`,
+		status: `unavailable`,
 		problem: { code: `unavailable`, reason: `The resource did not respond.` },
 	})
 	expect(report).toHaveBeenCalledOnce()
@@ -894,3 +1247,74 @@ test(`a validator exception fails only the affected reader`, async () => {
 	expect(healthy.client.state.snapshot?.value).toBe(0)
 	f.dispose()
 })
+
+test(`reentrant revocation during JSON serialization cannot send the revoked reader a snapshot`, async () => {
+	const f = fixture()
+	const denied = f.addClient(`denied`, false)
+	const healthy = f.addClient(`healthy`, false)
+	await tick()
+	const frames: unknown[] = []
+	denied.sockets.left.on(`rigid:response:token`, (frame) => {
+		frames.push(frame)
+	})
+	try {
+		const rejected = {
+			toJSON() {
+				throw new Error(`unserializable state`)
+			},
+		}
+		f.authority.setState(f.token, rejected as unknown as number)
+		expect(denied.client.state).toMatchObject({
+			status: `unavailable`,
+			problem: { reason: `The resource cannot be serialized as JSON.` },
+		})
+		frames.length = 0
+		const value = {
+			toJSON() {
+				f.denied.add(`denied`)
+				f.server.revalidate()
+				return 2
+			},
+		}
+		f.authority.setState(f.token, value as unknown as number)
+		await tick()
+		expect(frames).toEqual([expect.objectContaining({ kind: `revoked` })])
+		expect(denied.client.state.status).toBe(`revoked`)
+		expect(healthy.silo.getState(healthy.value)).toBe(2)
+	} finally {
+		f.dispose()
+	}
+})
+
+test.each([`version`, `lease`] as const)(
+	`write preflight fences a synchronous %s change triggered by JSON serialization`,
+	async (trigger) => {
+		let duringSerialization = (): void => {}
+		const schema = z.unknown().transform((value) => {
+			if (value !== 99) return value as number
+			return {
+				toJSON() {
+					duringSerialization()
+					return 99
+				},
+			} as unknown as number
+		})
+		const f = fixture(schema)
+		const a = f.addClient(`writer`)
+		await tick()
+		duringSerialization = () => {
+			duringSerialization = () => {}
+			if (trigger === `version`) f.authority.setState(f.token, 1)
+			else a.client.release()
+		}
+		try {
+			await expect(a.client.write(99)).resolves.toMatchObject({
+				status: `rejected`,
+				problem: { code: trigger === `version` ? `conflict` : `lease-lost` },
+			})
+			expect(f.authority.getState(f.token)).toBe(trigger === `version` ? 1 : 0)
+		} finally {
+			f.dispose()
+		}
+	},
+)

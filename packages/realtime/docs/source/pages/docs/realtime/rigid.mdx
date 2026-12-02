@@ -88,11 +88,11 @@ idle, claiming, owned, and blocked states.
 			</tr>
 			<tr>
 				<td><code>pullSelector</code></td>
-				<td>A server-derived selector value.</td>
+				<td>The atoms read by a local selector.</td>
 			</tr>
 			<tr>
 				<td><code>pullSelectorFamilyMember</code></td>
-				<td>One selector-family result.</td>
+				<td>The atoms read by one local selector-family member.</td>
 			</tr>
 			<tr>
 				<td><code>pushState</code></td>
@@ -164,9 +164,9 @@ revision, so later writes can conflict after the first one advances it.
 A rejected write never changes the client projection. Conflicts deliver current state so applications
 can read it and explicitly retry. A lost acknowledgement, transport failure, or
 disposal produces an interrupted result whose acceptance is unknown; the client
-does not automatically replay potentially committed writes.
+does not automatically replay potentially committed writes. If a publication is missing and a higher sequence arrives, the authority releases the broken sequence. Claim a fresh lease before retrying against the latest snapshot.
 
-`client.state` distinguishes disconnected, hydrating, readonly, waiting,
+`client.state` distinguishes connecting, disconnected, hydrating, unavailable, readonly, waiting,
 writable, revoked, and failed, and includes the snapshot, lease, pending count,
 and last rejection. `useRigidState(client)` observes this same controller from
 React using the external-store subscription contract. The application owns its
@@ -200,11 +200,62 @@ revision by exactly one. Duplicate deltas are ignored. A gap, unexpected epoch, 
 full validation queue requests a fresh complete snapshot and discards traffic from
 the old subscription. Runtime schemas validate snapshots and signals in delivery
 order. Invalid or oversized frames fail closed with an observable failed status.
-A provider that cannot supply a versioned snapshot also reports failure after
-`hydrationTimeoutMs`, which defaults to ten seconds. Family permission
+A provider that has not supplied a versioned snapshot reports unavailable after
+`hydrationTimeoutMs`, which defaults to ten seconds. A valid later snapshot
+can still restore the stream. Family permission
 revocation invalidates in-flight work, while later grants hydrate current state.
 
 Compatible consumers share one stream and all receive status notifications. They
-must share the same Store, schema objects, clock, and limits. Mixing raw and
-versioned consumers for the same socket/token throws rather than applying an
-envelope as application data. Dispose every consumer during teardown.
+must share the same Store, schema objects, clock, and limits. A mounted React
+hook keeps the schemas used to open its stream. Its status callback stays
+current as the component renders. Use one protocol mode per live socket and
+token. Disposing the last consumer lets that projection switch modes.
+
+## choosing and migrating a resource
+
+For a regular atom or a known atom-family member, move the provider and
+receiver together to a single versioned authority. Share one client controller
+with both headless and React observers. A read-only consumer leaves writable
+disabled. A writable consumer uses the same projection and requests a lease.
+Retire the raw receiver for the resource when switching writers so all writes
+pass through one authority. During a staged migration a legacy read-only
+provider can publish the same underlying state to older readers.
+
+A mutable atom or mutable family member can participate in the same leased
+whole-value protocol through its writable JSON projection. The application
+can also expose a validated snapshot and delta stream to other read-only
+clients. A single client projection should have one replication source.
+
+<Exhibit src="realtime/versioned-rigid-family.ts" />
+
+Selector pull helpers discover the selector’s observed atom dependencies and
+subscribe to those roots through the legacy providers. Each client evaluates
+the selector locally. To migrate a derived view, subscribe to its versioned
+root controllers or mutable streams and continue reading the local selector.
+Family indexes authorize the requested key and continuously reconcile grants
+and revocations. The regular and mutable providers share a per-socket cap
+of 1,024 requested members and 1 MiB of serialized family keys. A single
+family key can use up to 64 KiB. For a versioned full-state controller the server chooses the
+published family member and evaluates the host permission callback per identity.
+
+Connecting means the client is waiting for its first transport connection.
+Disconnecting invalidates current authority. On reconnect the client subscribes
+with a fresh identity and waits for hydration. A snapshot that exceeds the
+server delivery budget, or a hydration deadline without a snapshot, reports
+unavailable. When the first hydration deadline expires, the controller sends
+one more subscription request for hosts that install the authority
+asynchronously. A subsequent valid authoritative snapshot restores the live state.
+Mutable streams expose the same connecting, disconnected, hydrating and
+unavailable transitions through their status callback. Their live status
+describes a validated read-only stream.
+
+## local history for replicated writes
+
+A Rigid pull updates its projection in the client Store. By default the
+projection has no timeline. Include its token or family in the scope of a
+local timeline to record remote changes, or keep a separate local draft token
+in that scope to record only user edits. Local undo restores the recorded
+client state. The versioned controller keeps the accepted server snapshot
+and only publishes through a leased write. The next authoritative revision
+updates the projection again. Mosaic collaborative undo uses the shared
+operation history and the caller’s actor identity.

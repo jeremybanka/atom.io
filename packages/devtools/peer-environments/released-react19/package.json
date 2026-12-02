@@ -5,7 +5,7 @@
 	"description": "devtools \u00b7 React 19 \u00b7 @atom.io/react 0.2.1",
 	"type": "module",
 	"dependencies": {
-		"@atom.io/react": "0.2.1",
+		"@atom.io/react": "0.3.0",
 		"@types/react": "19.3.3",
 		"@types/react-dom": "19.3.0",
 		"atom.io": "0.54.17",

@@ -77,6 +77,23 @@ const setup = (
 }
 
 describe(`realtime server lifecycle`, () => {
+	test(`rejects invalid service policy before installing connection listeners`, () => {
+		const socketServer = new Server()
+		expect(() =>
+			realtime(
+				socketServer,
+				() => userKey,
+				() => () => {},
+				IMPLICIT.STORE,
+				{
+					policy: {
+						events: { invalid: { traffic: `persistent`, maxPayloadBytes: 0 } },
+					},
+				},
+			),
+		).toThrow(/event limits/)
+		expect(socketServer.listeners(`connection`)).toEqual([])
+	})
 	test(`keeps an identity online until its final socket disconnects`, async () => {
 		const { silo, port, dispose } = setup()
 		const tab0 = await connect(port)

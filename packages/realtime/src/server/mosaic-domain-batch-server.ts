@@ -12,7 +12,9 @@ import {
 	type MosaicDomainIdentity,
 	type MosaicDomainInstance,
 	mosaicDomainMemberHistoryPolicy,
+	observeRealtime,
 	preflightMosaicDomainBatch,
+	type RealtimeObserver,
 	visitMosaicCanonicalJson,
 } from "@atom.io/realtime"
 
@@ -31,6 +33,11 @@ export type MosaicDomainBatchAuthorizationContext = {
 	readonly session: string
 }
 
+type ValidateHistoryBatch = (
+	batch: MosaicDomainBatchEnvelope,
+	revision: number,
+) => MaybePromise<void>
+
 export type MosaicDomainBatchServerOptions = {
 	readonly authorize?: (
 		context: MosaicDomainBatchAuthorizationContext,
@@ -40,6 +47,7 @@ export type MosaicDomainBatchServerOptions = {
 		readonly maxPendingProposals?: number
 		readonly maxRecentDependencies?: number
 	}
+	readonly observe?: RealtimeObserver
 	readonly storage?: MosaicDomainBatchStorageAdapter
 }
 
@@ -191,10 +199,7 @@ export function createMosaicDomainBatchServer(
 		proposal: MosaicDomainBatchProposal,
 		actor: string,
 		session: string,
-		historyValidation?: (
-			batch: MosaicDomainBatchEnvelope,
-			revision: number,
-		) => Promise<void> | void,
+		historyValidation?: ValidateHistoryBatch,
 	): Promise<MosaicDomainBatchProposalResult> => {
 		await ready
 		const batchId = proposedBatchId(proposal)
@@ -353,6 +358,7 @@ export function createMosaicDomainBatchServer(
 			)
 		}
 
+		let persistStart = performance.now()
 		let appended = await storage.appendBatch({
 			accepted: { batch, revision: revision + 1 },
 			expectedRevision: revision,
@@ -375,6 +381,7 @@ export function createMosaicDomainBatchServer(
 					`resnapshot`,
 				)
 			}
+			persistStart = performance.now()
 			appended = await storage.appendBatch({
 				accepted: { batch, revision: revision + 1 },
 				expectedRevision: revision,
@@ -422,6 +429,13 @@ export function createMosaicDomainBatchServer(
 			return { accepted: appended.accepted, status: `accepted` }
 		}
 
+		observeRealtime(
+			options.observe,
+			`persist`,
+			batch.id,
+			performance.now() - persistStart,
+		)
+		const convergeStart = performance.now()
 		// The prepared projection was computed at the exact appended revision.
 		applyMosaicDomainBatch(prepared)
 		revision = appended.accepted.revision
@@ -429,6 +443,13 @@ export function createMosaicDomainBatchServer(
 		while (acceptedIds.size > maxRecentDependencies) {
 			acceptedIds.delete(acceptedIds.keys().next().value!)
 		}
+		observeRealtime(
+			options.observe,
+			`converge`,
+			batch.id,
+			performance.now() - convergeStart,
+		)
+		const broadcastStart = performance.now()
 		for (const listener of listeners) {
 			try {
 				listener(appended.accepted)
@@ -442,7 +463,94 @@ export function createMosaicDomainBatchServer(
 				)
 			}
 		}
+		observeRealtime(
+			options.observe,
+			`broadcast`,
+			batch.id,
+			performance.now() - broadcastStart,
+		)
 		return { accepted: appended.accepted, status: `accepted` }
+	}
+
+	const enqueue = async (
+		identity: { readonly actor: string; readonly session: string },
+		proposal: MosaicDomainBatchProposal,
+		validate?: ValidateHistoryBatch,
+	): Promise<MosaicDomainBatchProposalResult> => {
+		if (pendingProposals >= maxPendingProposals) {
+			observeRealtime(
+				options.observe,
+				`rejection`,
+				proposedBatchId(proposal),
+				0,
+				{ reason: `backpressure` },
+			)
+			return rejection(
+				`backpressure`,
+				`The Mosaic Domain proposal queue is full.`,
+				proposedBatchId(proposal),
+				`retry`,
+			)
+		}
+		let received: MosaicDomainBatchProposal
+		try {
+			received = structuredClone(proposal)
+		} catch (error) {
+			logRejection(error, proposedBatchId(proposal))
+			observeRealtime(
+				options.observe,
+				`rejection`,
+				proposedBatchId(proposal),
+				0,
+				{ reason: `invalid-payload` },
+			)
+			return rejection(
+				`invalid-payload`,
+				`A Mosaic Domain proposal could not be cloned.`,
+				proposedBatchId(proposal),
+				`discard-batch`,
+			)
+		}
+		pendingProposals++
+		const queuedAt = performance.now()
+		const result = tail.then(async () => {
+			const trace = proposedBatchId(received)
+			observeRealtime(
+				options.observe,
+				`queue`,
+				trace,
+				performance.now() - queuedAt,
+			)
+			const outcome = await processProposal(
+				received,
+				identity.actor,
+				identity.session,
+				validate,
+			)
+			if (outcome.status === `rejected`)
+				observeRealtime(options.observe, `rejection`, trace, 0, {
+					reason: outcome.rejection.code,
+				})
+			return outcome
+		})
+		tail = result.then(
+			() => undefined,
+			() => undefined,
+		)
+		try {
+			return await result
+		} catch (error) {
+			observeRealtime(
+				options.observe,
+				`rejection`,
+				proposedBatchId(received),
+				0,
+				{ reason: `internal` },
+			)
+			throw error
+		} finally {
+			pendingProposals--
+		}
 	}
 
 	const server: MosaicDomainBatchServer = {
@@ -460,40 +568,8 @@ export function createMosaicDomainBatchServer(
 				)
 			}
 			return {
-				async propose(proposal) {
-					if (pendingProposals >= maxPendingProposals) {
-						return rejection(
-							`backpressure`,
-							`The Mosaic Domain proposal queue is full.`,
-							proposedBatchId(proposal),
-							`retry`,
-						)
-					}
-					let received: MosaicDomainBatchProposal
-					try {
-						received = structuredClone(proposal)
-					} catch (error) {
-						logRejection(error, proposedBatchId(proposal))
-						return rejection(
-							`invalid-payload`,
-							`A Mosaic Domain proposal could not be cloned.`,
-							proposedBatchId(proposal),
-							`discard-batch`,
-						)
-					}
-					pendingProposals++
-					const result = tail.then(() =>
-						processProposal(received, actor, session),
-					)
-					tail = result.then(
-						() => undefined,
-						() => undefined,
-					)
-					try {
-						return await result
-					} finally {
-						pendingProposals--
-					}
+				propose(proposal) {
+					return enqueue({ actor, session }, proposal)
 				},
 				async recover(afterRevision = 0) {
 					await ready
@@ -513,29 +589,6 @@ export function createMosaicDomainBatchServer(
 			return revision
 		},
 	}
-	registerMosaicDomainHistoryBatchProposer(
-		server,
-		(identity, proposal, validate) => {
-			if (pendingProposals >= maxPendingProposals) {
-				return Promise.resolve(
-					rejection(
-						`backpressure`,
-						`The Mosaic Domain proposal queue is full.`,
-						proposedBatchId(proposal),
-						`retry`,
-					),
-				)
-			}
-			pendingProposals++
-			const result = tail.then(() =>
-				processProposal(proposal, identity.actor, identity.session, validate),
-			)
-			tail = result.then(
-				() => undefined,
-				() => undefined,
-			)
-			return result.finally(() => pendingProposals--)
-		},
-	)
+	registerMosaicDomainHistoryBatchProposer(server, enqueue)
 	return server
 }

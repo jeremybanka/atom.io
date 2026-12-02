@@ -331,3 +331,9 @@ Mosaic checkpoint storage continues to page immutable objects by content
 address. Residency transfer applies after the server reads the selected
 objects and replays the compacted tail. Fragment sizes affect transport
 delivery and leave storage paging and retention independent.
+
+## Traffic limits and tracing
+
+The authenticated service socket applies a separate token bucket to persistent and ephemeral incoming events. Budgets specify an integer burst capacity and a sustained refill rate in events per second, including fractional rates. The event table matches exact server-owned names. Unclassified events use the persistent budget. An entry selects one of the two shared budgets and can lower the host-wide byte ceiling for that event in either direction. Mosaic operation validation still applies each resource's model limits. The Socket.IO host validates its policy before accepting connections.
+
+The optional observer receives a stage, a duration in milliseconds, and a bounded correlation ID. Count samples per stage for metrics. A Mosaic residency proposal uses its batch ID across admitted transport frames and the batch queue, durable append, store convergence, and broadcast. The optional transport request ID distinguishes retries. The append sample counts successful durable writes. Rigid reports emitted snapshots and completed leases. Reconnect samples report the session transition, with a duration of zero. Rejection samples include the rejection code. IDs come from protocol metadata on admitted frames and can be client-chosen. Keep correlation IDs out of metric labels and use public session identifiers.

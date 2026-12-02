@@ -11,7 +11,11 @@ import {
 	setIntoStore,
 } from "atom.io/internal"
 
-import { createSubscriber, getSubMap } from "./create-subscriber.ts"
+import {
+	createSubscriber,
+	flushIdleSubscriber,
+	getSubMap,
+} from "./create-subscriber.ts"
 import { pullVersionedMutable } from "./pull-versioned-mutable.ts"
 
 export function pullMutableAtom<T extends Transceiver<any, any, any>>(
@@ -30,6 +34,7 @@ export function pullMutableAtom<T extends Transceiver<any, any, any>>(
 			},
 			options,
 		)
+	flushIdleSubscriber(socket, `versioned-mutable:${token.key}`)
 	if (getSubMap(socket).has(`versioned-mutable:${token.key}`))
 		throw new Error(
 			`Cannot mix raw and versioned mutable consumers for one socket/token`,

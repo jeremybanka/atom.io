@@ -8,6 +8,7 @@ import { pullAtom } from "./pull-atom.ts"
 import { pullAtomFamilyMember } from "./pull-atom-family-member.ts"
 import { pullMutableAtom } from "./pull-mutable-atom.ts"
 import { pullMutableAtomFamilyMember } from "./pull-mutable-atom-family-member.ts"
+import { retainVersionedMutable } from "./pull-versioned-mutable.ts"
 
 export function pullSelectorRoots(
 	store: Store,
@@ -47,6 +48,11 @@ export function pullSelectorRoots(
 						break
 					}
 					case `mutable_atom`: {
+						const versioned = retainVersionedMutable(store, socket, atomKey)
+						if (versioned) {
+							atomSubscriptions.set(atomKey, versioned)
+							break
+						}
 						if (atom.family) {
 							const { subKey: serializedSubKey } = atom.family
 							const subKey = parseJson(serializedSubKey)

@@ -10,7 +10,10 @@ import {
 	type Transceiver,
 } from "atom.io/internal"
 
-export type MutableStream = (() => void) & { resnapshot(): void }
+export type MutableStream = (() => void) & {
+	readonly active: boolean
+	resnapshot(): void
+}
 
 /** Raw clients and versioned clients can coexist on different connections. */
 export function provideMutableStream(
@@ -39,24 +42,57 @@ export function provideMutableStream(
 				: { protocol: `rigid-mutable-v1`, subscription, epoch, revision, value },
 		)
 	}
+	let active = true
+	const fail = (error: unknown): void => {
+		dispose()
+		try {
+			store.logger.error(
+				`📡`,
+				`socket`,
+				token.key,
+				`Mutable stream delivery failed`,
+				error,
+			)
+		} catch {
+			/* An observer cannot interrupt the store notification. */
+		}
+		try {
+			socket.emit(`stream-error:${token.key}`, subscription)
+		} catch {
+			/* The peer may have disconnected. */
+		}
+	}
 	const stop = subscribeToState(
 		store,
 		getUpdateToken(token),
 		`mutable-stream:${socket.id}:${epoch}`,
 		({ newValue }) => {
+			if (!active) return
 			revision++
-			send(`next`, newValue)
+			try {
+				send(`next`, newValue)
+			} catch (error) {
+				fail(error)
+			}
 		},
 	)
-	try {
-		send(`init`, getFromStore(store, jsonToken))
-	} catch (error) {
+	const dispose = (): void => {
+		if (!active) return
+		active = false
 		stop()
-		throw error
 	}
-	return Object.assign(stop, {
-		resnapshot: () => {
+	const resnapshot = (): void => {
+		if (!active) return
+		try {
 			send(`init`, getFromStore(store, jsonToken))
-		},
-	})
+		} catch (error) {
+			fail(error)
+		}
+	}
+	resnapshot()
+	return Object.defineProperty(
+		Object.assign(dispose, { resnapshot }),
+		`active`,
+		{ get: () => active },
+	) as MutableStream
 }

@@ -87,8 +87,9 @@ export function realtimeMutableFamilyProvider({
 
 		const exposeFamilyMembers = (subKey: K) => {
 			const serializedKey = stringifyJson(subKey)
-			if (familyMemberSubscriptions.has(serializedKey)) {
-				familyMemberSubscriptions.get(serializedKey)?.resnapshot()
+			const existing = familyMemberSubscriptions.get(serializedKey)
+			if (existing?.active) {
+				existing.resnapshot()
 				return
 			}
 			const token = findInStore(store, family, subKey)
@@ -111,7 +112,8 @@ export function realtimeMutableFamilyProvider({
 					: new Set([...exposedSubKeys].map(stringifyJson))
 			for (const [serializedKey, request] of requestedFamilyMembers) {
 				const shouldExpose = availableKeys?.has(serializedKey) === true
-				const isExposed = familyMemberSubscriptions.has(serializedKey)
+				const isExposed =
+					familyMemberSubscriptions.get(serializedKey)?.active === true
 				if (shouldExpose && !isExposed) {
 					exposeFamilyMembers(request.key)
 				} else if (!shouldExpose && isExposed) {

@@ -25,12 +25,21 @@ for (const [shard, entries] of Object.entries(shards)) {
 				`utf8`,
 			)
 			// Default harnesses bind real sockets. Keep these mixed suites out of Core.
+			const runtimeModules = new Set([
+				`child_process`,
+				`worker_threads`,
+				`sqlite`,
+				`net`,
+			])
+			const imports = source.matchAll(
+				/\b(?:(?:import|export)\s+(?!type\b)[^;"'`]*?\bfrom\s+|import\s+(?!type\b)|import\s*\(\s*)["'`]((?:node:)?\w+)["'`]/g,
+			)
 			if (
 				/\b(?:headless|singleClient|multiClient|createSocketIOTransportAdapter)\s*\(/.test(
 					source,
 				) ||
-				/^import(?! type)[^;]*?from ["`]node:(?:child_process|worker_threads|sqlite|net)["`]/m.test(
-					source,
+				[...imports].some(([, specifier]) =>
+					runtimeModules.has(specifier.replace(/^node:/, ``)),
 				)
 			) {
 				throw new Error(`Live runtime boundary assigned to core: ${file}`)

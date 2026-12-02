@@ -660,7 +660,7 @@ describe(`Rigid bounded failure outcomes`, () => {
 		f.dispose()
 	})
 
-	test(`a full response queue invalidates the subscription and cancels its queued writes`, async () => {
+	test(`valid state bursts coalesce independently of the pending write limit`, async () => {
 		const f = fixture()
 		const a = f.addClient(`a`, false, { maxPendingWrites: 1 })
 		await tick()
@@ -668,8 +668,8 @@ describe(`Rigid bounded failure outcomes`, () => {
 		f.authority.setState(f.token, 2)
 		f.authority.setState(f.token, 3)
 		await tick()
-		expect(a.client.state.status).toBe(`failed`)
-		expect(a.silo.getState(a.value)).toBe(0)
+		expect(a.client.state.status).toBe(`readonly`)
+		expect(a.silo.getState(a.value)).toBe(3)
 		f.dispose()
 	})
 
@@ -749,5 +749,43 @@ test(`the server enforces outstanding write and sequence limits across lease han
 	replies.length = 0
 	a.sockets.left.emit(`rigid:request:token`, envelope)
 	expect(replies).toHaveLength(0)
+	f.dispose()
+})
+
+test(`rejects writes outside either endpoint's byte budget without breaking the next sequence`, async () => {
+	const f = fixture(z.number(), { maxMessageBytes: 300 })
+	const a = f.addClient(`a`, true, { maxMessageBytes: 600 })
+	await tick()
+	const local = `l`.repeat(600) as unknown as number
+	const remote = `r`.repeat(350) as unknown as number
+	await expect(a.client.write(local)).resolves.toMatchObject({
+		status: `rejected`,
+		problem: { code: `invalid` },
+	})
+	await expect(a.client.write(remote)).resolves.toMatchObject({
+		status: `rejected`,
+		problem: { code: `invalid` },
+	})
+	await expect(a.client.write(4)).resolves.toMatchObject({ status: `accepted` })
+	expect(f.authority.getState(f.token)).toBe(4)
+	f.dispose()
+})
+
+test(`keeps a reader subscribed through a temporarily unavailable snapshot`, async () => {
+	const f = fixture(z.number(), { maxMessageBytes: 300 })
+	const a = f.addClient(`a`, false)
+	await tick()
+	f.authority.setState(f.token, `x`.repeat(400) as unknown as number)
+	await tick()
+	expect(a.client.state).toMatchObject({
+		status: `failed`,
+		problem: { code: `unavailable` },
+	})
+	f.authority.setState(f.token, 7)
+	await tick()
+	expect(a.client.state).toMatchObject({
+		status: `readonly`,
+		snapshot: { value: 7 },
+	})
 	f.dispose()
 })

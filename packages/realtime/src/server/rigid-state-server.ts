@@ -58,6 +58,8 @@ export function createRigidStateServer<
 ): RigidStateServer<Identity> {
 	const clock = options.clock ?? systemClock
 	const duration = options.leaseDurationMs ?? 10_000
+	if (duration > 2_147_483_647)
+		throw new Error(`Rigid lease duration is out of range`)
 	const maxBytes = options.maxMessageBytes ?? 1_048_576
 	const maxPending = options.maxPendingWrites ?? 64
 	for (const value of [duration, maxBytes, maxPending]) {
@@ -86,7 +88,6 @@ export function createRigidStateServer<
 			`A Rigid authority already exists for this token in this Store`,
 		)
 	authorities.set(options.store, owned)
-	owned.add(options.token.key)
 	const connections = new Set<Connection>()
 	const waiting: Connection[] = []
 	let owner: Connection | null = null
@@ -110,22 +111,36 @@ export function createRigidStateServer<
 			return false
 		}
 	}
-	const send = (connection: Connection, message: Json.Serializable): void => {
-		if (connection.active && connection.subscription !== null) {
-			try {
-				connection.socket.emit(events.response, {
-					protocol: 1,
-					subscription: connection.subscription,
-					delivery: ++connection.delivery,
-					...(message as Record<string, Json.Serializable>),
-				})
-			} catch {
-				connection.dispose()
-			}
+	const send = (
+		connection: Connection,
+		message: Record<string, Json.Serializable>,
+	): boolean => {
+		if (!connection.active || connection.subscription === null) return false
+		const encoded = encodeRealtimePayload(
+			{
+				protocol: 1,
+				subscription: connection.subscription,
+				delivery: connection.delivery + 1,
+				...message,
+			},
+			maxBytes,
+		)
+		if (encoded === null) return false
+		try {
+			connection.delivery++
+			connection.socket.emit(
+				events.response,
+				JSON.parse(encoded) as Json.Serializable,
+			)
+			return true
+		} catch {
+			// A live connection under backpressure can resume receiving full snapshots.
+			return false
 		}
 	}
+
 	const state = (connection: Connection): void => {
-		send(connection, {
+		const sent = send(connection, {
 			kind: `state`,
 			status:
 				owner === connection
@@ -136,6 +151,7 @@ export function createRigidStateServer<
 			lease: connection.lease,
 			snapshot: snapshot(),
 		})
+		if (!sent) send(connection, { kind: `unavailable` })
 	}
 	const removeWaiting = (connection: Connection): void => {
 		const index = waiting.indexOf(connection)
@@ -174,14 +190,12 @@ export function createRigidStateServer<
 		if (expiry !== null) clock.cancel(expiry)
 		expiry = null
 		if (permitted(connection, `read`)) state(connection)
-		while (!owner && waiting.length > 0) {
+		while (!disposed && !owner && waiting.length > 0) {
 			const next = waiting.shift()!
-			if (
-				next.subscription &&
-				permitted(next, `read`) &&
-				permitted(next, `write`)
-			)
-				grant(next)
+			if (!next.subscription) continue
+			if (!permitted(next, `read`)) revoke(next)
+			else if (!permitted(next, `write`)) state(next)
+			else grant(next)
 		}
 	}
 	const revoke = (connection: Connection): void => {
@@ -216,6 +230,7 @@ export function createRigidStateServer<
 			}
 		},
 	)
+	owned.add(options.token.key)
 	return {
 		revalidate,
 		connect(socket, identity) {
@@ -252,7 +267,43 @@ export function createRigidStateServer<
 				events.request,
 				(rawInput: unknown) => {
 					const encoded = encodeRealtimePayload(rawInput, maxBytes)
-					if (encoded === null) return
+					if (encoded === null) {
+						// Read only bounded correlation fields. A malformed value must never reach a schema.
+						if (!isRigidRecord(rawInput)) return
+						try {
+							const read = (key: string): unknown =>
+								Object.getOwnPropertyDescriptor(rawInput, key)?.value
+							const requestId = read(`requestId`)
+							const sequence = read(`sequence`)
+							if (
+								read(`protocol`) !== 1 ||
+								read(`kind`) !== `write` ||
+								!connection.subscription ||
+								read(`subscription`) !== connection.subscription ||
+								typeof requestId !== `string` ||
+								!requestId ||
+								requestId.length > 256 ||
+								!permitted(connection, `read`)
+							)
+								return
+							if (
+								owner === connection &&
+								connection.lease &&
+								connection.lease.expiresAt > clock.now() &&
+								read(`generation`) === connection.generation &&
+								sequence === connection.sequence + 1
+							)
+								connection.sequence = sequence
+							reject(
+								requestId,
+								`invalid`,
+								`Write exceeds the Rigid payload budget or is not JSON.`,
+							)
+						} catch {
+							/* An unreadable envelope cannot be correlated safely. */
+						}
+						return
+					}
 					const input: unknown = JSON.parse(encoded)
 					if (
 						!isRigidRecord(input) ||

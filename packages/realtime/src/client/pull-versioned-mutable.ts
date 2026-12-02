@@ -5,6 +5,7 @@ import {
 	isRigidRevision,
 	type RigidMutableStatus,
 	type Socket,
+	systemClock,
 	type VersionedMutablePullOptions,
 } from "@atom.io/realtime"
 import type { MutableAtomToken } from "atom.io"
@@ -19,19 +20,39 @@ import {
 	type Transceiver,
 } from "atom.io/internal"
 
-import { createSubscriber, getSubMap } from "./create-subscriber.ts"
+import { createRealtimeNonce } from "../core/realtime-nonce.ts"
+import {
+	createSubscriber,
+	flushIdleSubscriber,
+	getSubMap,
+} from "./create-subscriber.ts"
 
 type StreamRegistration = {
 	store: Store
 	snapshotSchema: object
 	signalSchema: object
 	clock: unknown
+	hydrationTimeout: number
 	maxPending: number
 	maxBytes: number
 	listeners: Set<(status: RigidMutableStatus) => void>
 	status: RigidMutableStatus | null
 }
 const streams = new WeakMap<Socket, Map<string, StreamRegistration>>()
+
+export function retainVersionedMutable(
+	store: Store,
+	socket: Socket,
+	tokenKey: string,
+): (() => void) | undefined {
+	const registration = streams.get(socket)?.get(tokenKey)
+	const key = `versioned-mutable:${tokenKey}`
+	const subscriber = getSubMap(socket).get(key)
+	if (registration?.store !== store || !subscriber) return
+	return createSubscriber(socket, key, () => () => {}, {
+		clock: subscriber.clock,
+	})
+}
 
 export function pullVersionedMutable<T extends Transceiver<any, any, any>>(
 	store: Store,
@@ -46,9 +67,18 @@ export function pullVersionedMutable<T extends Transceiver<any, any, any>>(
 ): () => void {
 	const maxPending = options.maxPendingMessages ?? 64
 	const maxBytes = options.maxMessageBytes ?? 1_048_576
+	const hydrationTimeout = options.hydrationTimeoutMs ?? 10_000
+	const clock = options.clock ?? systemClock
+	if (
+		!Number.isSafeInteger(hydrationTimeout) ||
+		hydrationTimeout < 1 ||
+		hydrationTimeout > 2_147_483_647
+	)
+		throw new Error(`Mutable hydration timeout is out of range`)
 	for (const limit of [maxPending, maxBytes])
 		if (!Number.isSafeInteger(limit) || limit < 1)
 			throw new Error(`Mutable stream limits must be positive safe integers`)
+	flushIdleSubscriber(socket, token.key)
 	if (getSubMap(socket).has(token.key))
 		throw new Error(
 			`Cannot mix raw and versioned mutable consumers for one socket/token`,
@@ -65,6 +95,7 @@ export function pullVersionedMutable<T extends Transceiver<any, any, any>>(
 			registration.snapshotSchema !== options.snapshotSchema ||
 			registration.signalSchema !== options.signalSchema ||
 			registration.clock !== options.clock ||
+			registration.hydrationTimeout !== hydrationTimeout ||
 			registration.maxPending !== maxPending ||
 			registration.maxBytes !== maxBytes)
 	)
@@ -77,6 +108,7 @@ export function pullVersionedMutable<T extends Transceiver<any, any, any>>(
 			snapshotSchema: options.snapshotSchema,
 			signalSchema: options.signalSchema,
 			clock: options.clock,
+			hydrationTimeout,
 			maxPending,
 			maxBytes,
 			listeners: new Set(),
@@ -105,6 +137,12 @@ export function pullVersionedMutable<T extends Transceiver<any, any, any>>(
 			let disposed = false
 			let failed = false
 			let revoked = false
+			let awaitingAvailability = false
+			let hydrationTimer: number | null = null
+			const stopHydrationTimer = (): void => {
+				if (hydrationTimer !== null) clock.cancel(hydrationTimer)
+				hydrationTimer = null
+			}
 			const report = (
 				status: `hydrating` | `live` | `revoked` | `failed`,
 			): void => {
@@ -116,8 +154,9 @@ export function pullVersionedMutable<T extends Transceiver<any, any, any>>(
 				for (const observer of shared.listeners) observer(shared.status)
 			}
 			const resetSubscription = (): void => {
+				stopHydrationTimer()
 				queue = {
-					subscription: crypto.randomUUID(),
+					subscription: createRealtimeNonce(),
 					pending: 0,
 					tail: Promise.resolve(),
 				}
@@ -125,19 +164,34 @@ export function pullVersionedMutable<T extends Transceiver<any, any, any>>(
 				revision = -1
 				report(`hydrating`)
 			}
-			const hydrate = (): void => {
-				resetSubscription()
-				request({
-					protocol: `rigid-mutable-v1`,
-					subscription: queue.subscription,
-				})
-			}
 			const fail = (): void => {
 				failed = true
+				stopHydrationTimer()
 				epoch = null
 				revision = -1
-				socket.emit(`unsub:${token.key}`)
+				try {
+					socket.emit(`unsub:${token.key}`)
+				} catch {
+					/* The transport may be unavailable. */
+				}
 				report(`failed`)
+			}
+			const hydrate = (): void => {
+				resetSubscription()
+				if (!revoked)
+					hydrationTimer = clock.schedule(
+						fail,
+						hydrationTimeout,
+						`rigid:mutable-hydrate`,
+					)
+				try {
+					request({
+						protocol: `rigid-mutable-v1`,
+						subscription: queue.subscription,
+					})
+				} catch {
+					fail()
+				}
 			}
 			const receive = (kind: `init` | `next`, input: unknown): void => {
 				if (disposed || failed) return
@@ -161,8 +215,9 @@ export function pullVersionedMutable<T extends Transceiver<any, any, any>>(
 					fail()
 					return
 				}
+				if (kind === `init`) awaitingAvailability = false
 				if (current.pending >= maxPending) {
-					fail()
+					hydrate()
 					return
 				}
 				current.pending++
@@ -205,6 +260,7 @@ export function pullVersionedMutable<T extends Transceiver<any, any, any>>(
 						epoch = value[`epoch`] as string
 						revision = value[`revision`] as number
 						revoked = false
+						stopHydrationTimer()
 						report(`live`)
 					})
 					.catch(() => {
@@ -224,7 +280,8 @@ export function pullVersionedMutable<T extends Transceiver<any, any, any>>(
 				? employSocket(socket, unavailable.event, (key) => {
 						if (!unavailable.matches(key)) return
 						// A new nonce excludes snapshots/deltas already in flight at revocation.
-						if (!revoked) {
+						if (!awaitingAvailability) {
+							awaitingAvailability = true
 							revoked = true
 							hydrate()
 						}
@@ -233,6 +290,13 @@ export function pullVersionedMutable<T extends Transceiver<any, any, any>>(
 						report(`revoked`)
 					})
 				: () => {}
+			const stopFailure = employSocket(
+				socket,
+				`stream-error:${token.key}`,
+				(subscription) => {
+					if (!disposed && !failed && subscription === queue.subscription) fail()
+				},
+			)
 			const stopDisconnect = employSocket(
 				socket,
 				`disconnect`,
@@ -242,11 +306,13 @@ export function pullVersionedMutable<T extends Transceiver<any, any, any>>(
 			return () => {
 				registrations.delete(token.key)
 				disposed = true
-				socket.emit(`unsub:${token.key}`)
+				stopHydrationTimer()
 				stopInit()
 				stopNext()
 				stopUnavailable()
 				stopDisconnect()
+				stopFailure()
+				socket.emit(`unsub:${token.key}`)
 			}
 		},
 		options.clock ? { clock: options.clock } : {},

@@ -12,5 +12,6 @@ export type VersionedMutablePullOptions<Snapshot, Signal> = {
 	readonly onStatus?: (status: RigidMutableStatus) => void
 	readonly maxPendingMessages?: number
 	readonly maxMessageBytes?: number
+	readonly hydrationTimeoutMs?: number
 	readonly clock?: Clock
 }

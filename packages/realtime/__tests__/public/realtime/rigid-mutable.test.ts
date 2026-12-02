@@ -340,7 +340,7 @@ describe(`mutable stream validation and recovery boundaries`, () => {
 		f.dispose()
 	})
 
-	test.each([`oversized`, `invalid-metadata`, `saturated`])(
+	test.each([`oversized`, `invalid-metadata`])(
 		`stops accepting updates after a %s frame or queue`,
 		async (scenario) => {
 			const f = fixture()
@@ -355,11 +355,8 @@ describe(`mutable stream validation and recovery boundaries`, () => {
 				f.pair.left.receive(`next:numbers`, [
 					{ ...envelope, value: ` `.repeat(1_048_576) },
 				])
-			} else if (scenario === `invalid-metadata`) {
-				f.pair.left.receive(`next:numbers`, [{ ...envelope, revision: -1 }])
 			} else {
-				for (let i = 0; i < 65; i++)
-					f.pair.left.receive(`next:numbers`, [envelope])
+				f.pair.left.receive(`next:numbers`, [{ ...envelope, revision: -1 }])
 			}
 			await tick()
 			expect(f.statuses.at(-1)?.status).toBe(`failed`)
@@ -417,5 +414,49 @@ test(`disconnect invalidates pending mutable deliveries and reconnect installs a
 	await tick()
 	expect(f.value()).toEqual([1, 2])
 	expect(f.statuses.at(-1)?.status).toBe(`live`)
+	f.dispose()
+})
+
+test(`rehydrates the latest snapshot after a legitimate burst of deltas`, async () => {
+	const f = fixture()
+	await tick()
+	for (let value = 0; value < 100; value++) {
+		f.server.setState(f.sourceAtom, (state) => state.add(value))
+	}
+	await vi.waitFor(() => {
+		expect(f.value()).toEqual(Array.from({ length: 100 }, (_, i) => i))
+		expect(f.statuses.at(-1)?.status).toBe(`live`)
+	})
+	f.dispose()
+})
+
+test(`an undeliverable delta leaves the store and other streams usable`, async () => {
+	const f = fixture()
+	await tick()
+	const first = f.pair.right.emit
+	f.pair.right.emit = (name, ...args) => {
+		if (name === `next:numbers`) throw new Error(`full wire`)
+		first.call(f.pair.right, name, ...args)
+	}
+	const other = f.network.createDuplex(
+		{ id: `second-client`, role: `client` },
+		{ id: `second-server`, role: `server` },
+	)
+	const stop = realtimeMutableProvider({
+		socket: other.right,
+		consumer: `user::b`,
+		store: f.server.store,
+	})(f.sourceAtom)
+	const received: unknown[] = []
+	other.left.on(`next:numbers`, (value) => {
+		received.push(value)
+	})
+	other.left.emit(`sub:numbers`)
+	f.server.setState(f.sourceAtom, (state) => state.add(1))
+	f.server.setState(f.sourceAtom, (state) => state.add(2))
+	await tick()
+	expect(received).toHaveLength(2)
+	expect(f.statuses.at(-1)?.status).toBe(`failed`)
+	stop()
 	f.dispose()
 })

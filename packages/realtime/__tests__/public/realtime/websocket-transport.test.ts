@@ -1,10 +1,14 @@
 import type { RealtimeWebSocket } from "@atom.io/realtime"
 import { createWebSocketTransport } from "@atom.io/realtime"
-import { pullAtom } from "@atom.io/realtime/client"
+import {
+	createMosaicDomainResidencySocketTransport,
+	pullAtom,
+} from "@atom.io/realtime/client"
+import { bindMosaicDomainResidencyServerSocket } from "@atom.io/realtime/server"
 import { acceptCloudflareRealtimeConnection } from "@atom.io/realtime/server/cloudflare"
 import { Silo } from "atom.io"
 import { getFromStore } from "atom.io/internal"
-import { describe, expect, test } from "vitest"
+import { describe, expect, test, vi } from "vitest"
 
 class Wire extends EventTarget implements RealtimeWebSocket {
 	public readyState = 0
@@ -116,8 +120,8 @@ describe(`native WebSocket transport`, () => {
 				lifespan: `ephemeral`,
 				isProduction: false,
 			})
-			const token = silo.atom({ key: `count`, default: 0 })
-			const stop = pullAtom(silo.store, socket, token)
+			const countAtom = silo.atom<number>({ key: `count`, default: 0 })
+			const stop = pullAtom(silo.store, socket, countAtom)
 			first.close()
 			const replacement = new Wire()
 			if (alreadyOpen) replacement.accept()
@@ -129,7 +133,7 @@ describe(`native WebSocket transport`, () => {
 			replacement.receive(
 				JSON.stringify({ v: 1, event: `serve:count`, args: [4] }),
 			)
-			expect(getFromStore(silo.store, token)).toBe(4)
+			expect(getFromStore(silo.store, countAtom)).toBe(4)
 			stop()
 			socket.dispose()
 		},
@@ -294,4 +298,97 @@ test(`preserves Workers setup errors and releases accepted connections`, async (
 		}),
 	).rejects.toThrow(/session ID/)
 	expect(report).toHaveBeenCalledTimes(1)
+})
+
+test(`acknowledges and disposes a residency subscription over native WebSockets`, async () => {
+	const clientWire = new Wire()
+	const serverWire = new Wire()
+	clientWire.accept()
+	serverWire.accept()
+	clientWire.send = (frame) => {
+		serverWire.receive(frame)
+	}
+	serverWire.send = (frame) => {
+		clientWire.receive(frame)
+	}
+	const stop = vi.fn()
+	const clientSocket = createWebSocketTransport(clientWire, {
+		sessionId: `client`,
+	})
+	const serverSocket = createWebSocketTransport(serverWire, {
+		sessionId: `server`,
+	})
+	const dispose = bindMosaicDomainResidencyServerSocket(
+		{
+			subscribe: () => stop,
+		} as never,
+		serverSocket,
+	)
+	const transport = createMosaicDomainResidencySocketTransport(clientSocket)
+	const unsubscribe = await transport.subscribe([], () => {})
+	unsubscribe()
+	expect(stop).toHaveBeenCalledOnce()
+	transport[Symbol.dispose]()
+	dispose()
+	clientSocket.dispose()
+	serverSocket.dispose()
+})
+
+test(`defers a pull begun during reconnect backoff and rejects too many arguments`, () => {
+	const first = new Wire()
+	first.accept()
+	const socket = createWebSocketTransport(first, { sessionId: `first` })
+	first.close()
+	const silo = new Silo({
+		name: `waiting-client`,
+		lifespan: `ephemeral`,
+		isProduction: false,
+	})
+	const countAtom = silo.atom<number>({ key: `count`, default: 0 })
+	const stop = pullAtom(silo.store, socket, countAtom)
+	const next = new Wire()
+	next.accept()
+	socket.replace(next, `second`)
+	expect(next.sent.map((frame) => JSON.parse(frame))).toEqual([
+		{ v: 1, event: `sub:count`, args: [] },
+	])
+	next.receive(
+		JSON.stringify({
+			v: 1,
+			event: `data`,
+			args: Array.from({ length: 1_025 }, () => 0),
+		}),
+	)
+	expect(next.closed).toBe(4008)
+	stop()
+	socket.dispose()
+})
+
+test(`keeps disconnect handlers on the old connection when a listener replaces it`, () => {
+	const first = new Wire()
+	first.accept()
+	const next = new Wire()
+	next.accept()
+	const socket = createWebSocketTransport(first, { sessionId: `old` })
+	socket.on(`disconnect`, () => {
+		socket.replace(next, `new`)
+	})
+	socket.on(`disconnect`, () => {
+		socket.emit(`unsub:old`)
+	})
+	socket.on(`connect`, () => {
+		socket.emit(`sub:new`)
+	})
+	first.close()
+	expect(next.sent.map((frame) => JSON.parse(frame))).toEqual([
+		{ v: 1, event: `sub:new`, args: [] },
+	])
+	next.send = () => {
+		throw new Error(`send failed`)
+	}
+	expect(() => {
+		socket.emit(`data`)
+	}).toThrow(`send failed`)
+	expect(next.closed).toBe(4011)
+	socket.dispose()
 })

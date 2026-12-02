@@ -29,6 +29,7 @@ export type WebSocketTransport = Socket & {
 	dispose(): void
 }
 
+const MAX_EVENT_ARGUMENTS = 1_024
 const lifecycle = new Set([`connect`, `disconnect`, `connect_error`])
 
 /** Named events over versioned JSON frames; no Socket.IO dependency. Initial connection buffering is bounded. */
@@ -50,6 +51,8 @@ export function createWebSocketTransport(
 	let sessionId: string
 	let activeId: string | undefined
 	let disposed = false
+	let dispatchingDisconnect = false
+	let deferredReplacement: (() => void) | undefined
 	let buffering = false
 	let queued: string[] = []
 	let queuedBytes = 0
@@ -84,7 +87,25 @@ export function createWebSocketTransport(
 	const disconnected = (): void => {
 		if (activeId === undefined) return
 		activeId = undefined
-		dispatch(`disconnect`, [])
+		dispatchingDisconnect = true
+		try {
+			dispatch(`disconnect`, [])
+		} finally {
+			dispatchingDisconnect = false
+			const replace = deferredReplacement
+			deferredReplacement = undefined
+			replace?.()
+		}
+	}
+	const closeFailedSend = (socket: RealtimeWebSocket, error: unknown): void => {
+		try {
+			socket.close(4011, `Realtime send failed`)
+		} catch (closeError) {
+			report(closeError)
+		} finally {
+			if (connection === socket) disconnected()
+		}
+		report(error)
 	}
 	const attach = (socket: RealtimeWebSocket, nextSession: string): void => {
 		if (!nextSession || nextSession.length > 512)
@@ -105,12 +126,7 @@ export function createWebSocketTransport(
 				for (const frame of frames) socket.send(frame)
 				dispatch(`connect`, [])
 			} catch (error) {
-				report(error)
-				try {
-					socket.close(4011, `Realtime send failed`)
-				} finally {
-					disconnected()
-				}
+				closeFailedSend(socket, error)
 			}
 		}
 		const message = (event: { data: unknown }): void => {
@@ -135,7 +151,8 @@ export function createWebSocketTransport(
 					!frame.event ||
 					frame.event.length > 512 ||
 					lifecycle.has(frame.event) ||
-					!Array.isArray(frame.args)
+					!Array.isArray(frame.args) ||
+					frame.args.length > MAX_EVENT_ARGUMENTS
 				)
 					throw new Error(`Unsupported realtime WebSocket frame.`)
 				dispatch(frame.event, frame.args)
@@ -169,6 +186,7 @@ export function createWebSocketTransport(
 		if (socket.readyState === 1) open()
 	}
 	const transport: WebSocketTransport = {
+		buffersDisconnectedEmits: false,
 		get id() {
 			return activeId
 		},
@@ -200,11 +218,14 @@ export function createWebSocketTransport(
 			// Once that connection opens, drop emits until a replacement is attached.
 			if (
 				disposed ||
+				dispatchingDisconnect ||
 				(!buffering && (connection.readyState !== 1 || activeId === undefined))
 			)
 				return
 			if (!event || event.length > 512 || lifecycle.has(event))
 				throw new Error(`Invalid realtime event name.`)
+			if (args.length > MAX_EVENT_ARGUMENTS)
+				throw new Error(`Too many realtime event arguments.`)
 			const frame = encodeRealtimePayload({ v: 1, event, args }, maxBytes)
 			if (frame === null)
 				throw new Error(`Invalid or oversized realtime payload.`)
@@ -217,7 +238,15 @@ export function createWebSocketTransport(
 			if (buffering) {
 				queued.push(frame)
 				queuedBytes += size
-			} else connection.send(frame)
+			} else {
+				const socket = connection
+				try {
+					socket.send(frame)
+				} catch (error) {
+					closeFailedSend(socket, error)
+					throw error
+				}
+			}
 			for (const listener of [...outgoing])
 				invoke(() => {
 					listener(event, ...args)
@@ -227,10 +256,15 @@ export function createWebSocketTransport(
 			if (disposed) throw new Error(`Realtime WebSocket transport is disposed.`)
 			if (!nextSession || nextSession.length > 512 || nextSession === sessionId)
 				throw new Error(`Replacement needs a new session ID.`)
-			detach()
-			disconnected()
-			connection.close(1000, `Replaced`)
-			attach(socket, nextSession)
+			const replace = (): void => {
+				const previous = connection
+				detach()
+				disconnected()
+				previous.close(1000, `Replaced`)
+				if (!disposed && connection === previous) attach(socket, nextSession)
+			}
+			if (dispatchingDisconnect) deferredReplacement = replace
+			else replace()
 		},
 		dispose() {
 			if (disposed) return

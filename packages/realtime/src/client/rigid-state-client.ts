@@ -20,6 +20,8 @@ import type { WritableToken } from "atom.io"
 import type { Json } from "atom.io/foundations/json"
 import { setIntoStore, type Store } from "atom.io/internal"
 
+import { createRealtimeNonce } from "../core/realtime-nonce.ts"
+
 export type RigidStateClient<Value extends Json.Serializable> = {
 	readonly state: RigidState<Value>
 	subscribe(listener: (state: RigidState<Value>) => void): () => void
@@ -48,6 +50,7 @@ export function createRigidStateClient<Value extends Json.Serializable>(
 ): RigidStateClient<Value> {
 	const clock = options.clock ?? systemClock
 	const timeout = options.timeoutMs ?? 10_000
+	if (timeout > 2_147_483_647) throw new Error(`Rigid timeout is out of range`)
 	const maxPending = options.maxPendingWrites ?? 64
 	const maxBytes = options.maxMessageBytes ?? 1_048_576
 	for (const value of [timeout, maxPending, maxBytes])
@@ -77,7 +80,9 @@ export function createRigidStateClient<Value extends Json.Serializable>(
 	let renewTimer: number | null = null
 	let hydrateTimer: number | null = null
 	let tail = Promise.resolve()
-	let responsePending = 0
+	let queuedState: { frame: Record<string, unknown>; delivery: number } | null =
+		null
+	const settling = new Set<string>()
 	const update = (next: Partial<RigidState<Value>>): void => {
 		state = Object.freeze({ ...state, ...next, pending: pending.size })
 		for (const listener of listeners) {
@@ -103,7 +108,21 @@ export function createRigidStateClient<Value extends Json.Serializable>(
 				...message,
 			})
 		} catch {
+			const stillConnected = connected
 			connected = false
+			if (stillConnected) {
+				try {
+					options.socket.emit(events.request, {
+						protocol: 1,
+						subscription,
+						kind: `unsubscribe`,
+					})
+				} catch {
+					/* The transport may be unavailable. */
+				}
+			}
+			if (hydrateTimer !== null) clock.cancel(hydrateTimer)
+			hydrateTimer = null
 			cancelRenew()
 			interrupt()
 			update({
@@ -246,33 +265,67 @@ export function createRigidStateClient<Value extends Json.Serializable>(
 				})
 				return
 			}
-			if (
-				input[`kind`] === `result` &&
-				(typeof input[`requestId`] !== `string` ||
-					!pending.has(input[`requestId`]))
-			)
+			if (input[`kind`] === `unavailable`) {
+				delivery = revocationDelivery = input[`delivery`]
+				if (hydrateTimer !== null) clock.cancel(hydrateTimer)
+				hydrateTimer = null
+				cancelRenew()
+				interrupt()
+				update({
+					status: `failed`,
+					lease: null,
+					snapshot: null,
+					problem: {
+						code: `unavailable`,
+						reason: `The authoritative state could not be delivered.`,
+					},
+				})
 				return
-			if (responsePending >= maxPending * 2) {
+			}
+			const isState = input[`kind`] === `state`
+			if (!isState && input[`kind`] !== `result`) {
 				fail()
 				return
 			}
-			responsePending++
+			const requestId = input[`requestId`]
+			if (input[`kind`] === `result`) {
+				if (
+					typeof requestId !== `string` ||
+					!pending.has(requestId) ||
+					settling.has(requestId)
+				)
+					return
+				settling.add(requestId)
+			}
 			const currentSubscription = subscription
-			const receivedDelivery = input[`delivery`]
+			const frame = { frame: input, delivery: input[`delivery`] }
+			if (isState) {
+				const previous = queuedState
+				if (!previous || previous.delivery < frame.delivery) queuedState = frame
+				if (previous) return
+			}
 			tail = tail
 				.then(async () => {
+					const selected =
+						isState && subscription === currentSubscription ? queuedState : frame
+					if (isState && subscription === currentSubscription) queuedState = null
+					if (!selected) return
+					const { frame: response, delivery: receivedDelivery } = selected
 					if (
 						disposed ||
 						!connected ||
 						subscription !== currentSubscription ||
 						receivedDelivery <= revocationDelivery ||
-						(input[`kind`] !== `result` && receivedDelivery <= delivery)
+						(response[`kind`] !== `result` && receivedDelivery <= delivery)
 					)
 						return
-					if (input[`kind`] === `result` && input[`status`] === `rejected`) {
-						const problem = input[`problem`]
+					if (
+						response[`kind`] === `result` &&
+						response[`status`] === `rejected`
+					) {
+						const problem = response[`problem`]
 						if (
-							typeof input[`requestId`] !== `string` ||
+							typeof response[`requestId`] !== `string` ||
 							!isRigidRecord(problem) ||
 							![
 								`conflict`,
@@ -286,24 +339,24 @@ export function createRigidStateClient<Value extends Json.Serializable>(
 							fail()
 							return
 						}
-						settle(input[`requestId`], {
+						settle(response[`requestId`], {
 							status: `rejected`,
 							problem: problem as RigidProblem,
 						})
 						return
 					}
 					if (
-						input[`kind`] !== `state` &&
+						response[`kind`] !== `state` &&
 						!(
-							input[`kind`] === `result` &&
-							input[`status`] === `accepted` &&
-							typeof input[`requestId`] === `string`
+							response[`kind`] === `result` &&
+							response[`status`] === `accepted` &&
+							typeof response[`requestId`] === `string`
 						)
 					) {
 						fail()
 						return
 					}
-					const next = await readSnapshot(input[`snapshot`])
+					const next = await readSnapshot(response[`snapshot`])
 					if (
 						disposed ||
 						!connected ||
@@ -318,24 +371,24 @@ export function createRigidStateClient<Value extends Json.Serializable>(
 					if (
 						state.snapshot &&
 						next.revision < state.snapshot.revision &&
-						input[`kind`] !== `result`
+						response[`kind`] !== `result`
 					)
 						return
-					if (input[`kind`] === `state`) delivery = receivedDelivery
+					if (response[`kind`] === `state`) delivery = receivedDelivery
 					if (hydrateTimer !== null) clock.cancel(hydrateTimer)
 					hydrateTimer = null
-					if (input[`kind`] === `result`) {
+					if (response[`kind`] === `result`) {
 						if (!state.snapshot || next.revision > state.snapshot.revision)
 							setIntoStore(options.store, options.token, next.value)
 						if (!state.snapshot || next.revision >= state.snapshot.revision)
 							update({ snapshot: next })
-						settle(input[`requestId`] as string, {
+						settle(response[`requestId`] as string, {
 							status: `accepted`,
 							snapshot: next,
 						})
 						return
 					}
-					const status = input[`status`]
+					const status = response[`status`]
 					if (
 						status !== `readonly` &&
 						status !== `waiting` &&
@@ -346,13 +399,14 @@ export function createRigidStateClient<Value extends Json.Serializable>(
 					}
 					let lease: RigidLease | null = null
 					if (status === `writable`) {
-						const candidate = input[`lease`]
+						const candidate = response[`lease`]
 						if (
 							!isRigidRecord(candidate) ||
 							!isRigidRevision(candidate[`generation`]) ||
 							!isRigidRevision(candidate[`expiresAt`]) ||
 							!isRigidRevision(candidate[`renewAfterMs`]) ||
-							candidate[`renewAfterMs`] < 1
+							candidate[`renewAfterMs`] < 1 ||
+							candidate[`renewAfterMs`] > 2_147_483_647
 						) {
 							fail()
 							return
@@ -383,7 +437,7 @@ export function createRigidStateClient<Value extends Json.Serializable>(
 					if (subscription === currentSubscription && !disposed) fail()
 				})
 				.finally(() => {
-					responsePending--
+					if (typeof requestId === `string`) settling.delete(requestId)
 				})
 		},
 	)
@@ -393,10 +447,12 @@ export function createRigidStateClient<Value extends Json.Serializable>(
 		cancelRenew()
 		interrupt()
 		delivery = 0
+		queuedState = null
+		tail = Promise.resolve()
 		revocationDelivery = 0
 		sequence = 0
 		sequenceGeneration = null
-		subscription = crypto.randomUUID()
+		subscription = createRealtimeNonce()
 		update({ status: `hydrating`, lease: null, snapshot: null, problem: null })
 		if (hydrateTimer !== null) clock.cancel(hydrateTimer)
 		hydrateTimer = clock.schedule(
@@ -466,7 +522,29 @@ export function createRigidStateClient<Value extends Json.Serializable>(
 					status: `rejected`,
 					problem: { code: `unavailable`, reason: `Too many pending writes.` },
 				})
-			const requestId = crypto.randomUUID()
+			const requestId = createRealtimeNonce()
+			const message = {
+				kind: `write`,
+				requestId,
+				sequence: sequence + 1,
+				generation: state.lease.generation,
+				epoch: state.snapshot.epoch,
+				revision: state.snapshot.revision,
+				value,
+			}
+			const encoded = encodeRealtimePayload(
+				{ protocol: 1, subscription, ...message },
+				maxBytes,
+			)
+			if (encoded === null)
+				return Promise.resolve({
+					status: `rejected`,
+					problem: {
+						code: `invalid`,
+						reason: `Write exceeds the Rigid payload budget or is not JSON.`,
+					},
+				})
+			sequence++
 			const result = new Promise<RigidWriteResult<Value>>((resolve) => {
 				const timer = clock.schedule(
 					() => {
@@ -479,15 +557,7 @@ export function createRigidStateClient<Value extends Json.Serializable>(
 				)
 				pending.set(requestId, { timer, resolve })
 			})
-			send({
-				kind: `write`,
-				requestId,
-				sequence: ++sequence,
-				generation: state.lease.generation,
-				epoch: state.snapshot.epoch,
-				revision: state.snapshot.revision,
-				value,
-			})
+			send(JSON.parse(encoded) as Record<string, Json.Serializable>)
 			if (connected) update({ problem: null })
 			return result
 		},

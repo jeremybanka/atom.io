@@ -158,8 +158,10 @@ skip revisions because they contain the entire value.
 
 Writes carry the observed epoch/revision, lease generation, and publication
 sequence. The server serializes validation and rechecks the lease, permission,
-and expected version immediately before committing. A rejected write never
-changes the client projection. Conflicts deliver current state so applications
+and expected version immediately before committing. Await each write when later
+writes depend on it. Concurrent writes compare against the same observed
+revision, so later writes can conflict after the first one advances it.
+A rejected write never changes the client projection. Conflicts deliver current state so applications
 can read it and explicitly retry. A lost acknowledgement, transport failure, or
 disposal produces an interrupted result whose acceptance is unknown; the client
 does not automatically replay potentially committed writes.
@@ -194,10 +196,12 @@ continue to receive raw values.
 <Exhibit src="realtime/versioned-mutable-stream.ts" />
 
 Each subscription has a fresh nonce and stream epoch. Deltas must advance the
-revision by exactly one. Duplicate deltas are ignored; a gap or unexpected epoch
-requests a fresh complete snapshot and discards traffic from the old subscription.
-Runtime schemas validate snapshots and signals in delivery order. Invalid or
-oversized frames fail closed with an observable failed status. Family permission
+revision by exactly one. Duplicate deltas are ignored. A gap, unexpected epoch, or
+full validation queue requests a fresh complete snapshot and discards traffic from
+the old subscription. Runtime schemas validate snapshots and signals in delivery
+order. Invalid or oversized frames fail closed with an observable failed status.
+A provider that cannot supply a versioned snapshot also reports failure after
+`hydrationTimeoutMs`, which defaults to ten seconds. Family permission
 revocation invalidates in-flight work, while later grants hydrate current state.
 
 Compatible consumers share one stream and all receive status notifications. They

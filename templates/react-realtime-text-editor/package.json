@@ -43,7 +43,7 @@
 		"@dprint/json": "0.26.0",
 		"@dprint/markdown": "0.29.1",
 		"@dprint/oxc": "0.52.1",
-		"@playwright/test": "1.65.1",
+		"@playwright/test": "1.65.2",
 		"@testing-library/dom": "10.4.2",
 		"@testing-library/react": "16.3.3",
 		"@types/node": "26.6.11",

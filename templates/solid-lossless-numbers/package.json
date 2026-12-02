@@ -29,7 +29,7 @@
 	"devDependencies": {
 		"@atom.io/eslint-plugin": "workspace:*",
 		"@dprint/json": "0.26.0",
-		"@dprint/markdown": "0.29.0",
+		"@dprint/markdown": "0.29.1",
 		"@dprint/oxc": "0.52.1",
 		"@solidjs/vite-plugin": "3.0.1",
 		"@types/node": "26.6.11",

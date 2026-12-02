@@ -1,5 +1,9 @@
-import { negotiateRealtimeProtocol } from "@atom.io/realtime"
+import {
+	createRealtimeSessionRegistry,
+	negotiateRealtimeProtocol,
+} from "@atom.io/realtime"
 import { createRealtimeProtocolSession } from "@atom.io/realtime/server"
+import { VirtualClock } from "@atom.io/realtime/testing/headless"
 
 const offer = {
 	versions: [1, 2],
@@ -94,6 +98,103 @@ test(`application setup cannot start another negotiation synchronously`, async (
 	await session.dispose()
 })
 
+test(`multiple sessions, replacement, reconnect, expiry and explicit retirement`, () => {
+	const clock = new VirtualClock()
+	const events: string[] = []
+	const registry = createRealtimeSessionRegistry({
+		clock,
+		reconnectMs: 10,
+		maxSessions: 2,
+		onChange: (e) => {
+			events.push(e.kind)
+		},
+	})
+	const open = (session: string, connection: string) =>
+		registry.open({ actor: `alice`, session, connection })
+	const first = open(`tab`, `one`)
+	const other = open(`other`, `two`)
+	expect(() => open(`over`, `three`)).toThrow(/capacity/)
+	const replacement = open(`tab`, `four`)
+	first.disconnect()
+	expect(first.signal.aborted).toBe(true)
+	expect(replacement.signal.aborted).toBe(false)
+	replacement.disconnect()
+	const back = open(`tab`, `five`)
+	clock.advance(10)
+	expect(back.signal.aborted).toBe(false)
+	back.disconnect()
+	clock.advance(10)
+	expect(registry.online(`alice`)).toBe(true)
+	expect(registry.retire(`alice`, `tab`)).toBe(false)
+	expect(registry.retire(`alice`, `other`)).toBe(true)
+	expect(other.signal.aborted).toBe(true)
+	expect(events).toEqual([
+		`created`,
+		`created`,
+		`replaced`,
+		`disconnected`,
+		`reconnected`,
+		`disconnected`,
+		`expired`,
+		`retired`,
+	])
+	expect(registry.online(`alice`)).toBe(false)
+	registry.dispose()
+	expect(() => open(`again`, `six`)).toThrow(/disposed/)
+})
+
+test(`connection-scoped sessions expire immediately and per-actor limits isolate capacity`, () => {
+	const clock = new VirtualClock()
+	const registry = createRealtimeSessionRegistry({
+		clock,
+		maxSessions: 2,
+		maxSessionsPerActor: 1,
+		reconnectMs: 30_000,
+	})
+	const alice = (session: string) => ({
+		actor: `alice`,
+		session,
+		connection: session,
+	})
+	const local = registry.open(alice(`local`), { retainOnDisconnect: false })
+	expect(() => registry.open(alice(`excess`))).toThrow(/capacity/)
+	const other = registry.open({
+		actor: `bob`,
+		session: `tab`,
+		connection: `socket`,
+	})
+	local.disconnect()
+	const retained = registry.open(alice(`durable`))
+	retained.disconnect()
+	expect(() => registry.open(alice(`excess`))).toThrow(/capacity/)
+	clock.advance(30_000)
+	expect(registry.open(alice(`next`)).signal.aborted).toBe(false)
+	expect(other.signal.aborted).toBe(false)
+	registry.dispose()
+})
+
+test(`session observations keep transition order when an abort handler reconnects`, () => {
+	const events: string[] = []
+	const registry = createRealtimeSessionRegistry({
+		onChange: ({ kind, connection }) => {
+			events.push(`${connection}:${kind}`)
+		},
+	})
+	const identity = { actor: `alice`, session: `tab` }
+	const original = registry.open({ ...identity, connection: `original` })
+	original.signal.addEventListener(`abort`, () => {
+		registry.open({ ...identity, connection: `next` })
+	})
+	original.disconnect()
+	expect(events).toEqual([
+		`original:created`,
+		`original:disconnected`,
+		`next:reconnected`,
+	])
+	expect(registry.online(identity.actor)).toBe(true)
+	registry.dispose()
+})
+
 test(`failed installation reports a protocol rejection and releases every installed service`, async () => {
 	const released = vi.fn()
 	const report = vi.fn()
@@ -120,4 +221,36 @@ test(`failed installation reports a protocol rejection and releases every instal
 	expect(() =>
 		createRealtimeProtocolSession({ ...offer, versions: [] }, () => released),
 	).toThrow(`local protocol offer`)
+})
+
+test(`a delayed expiry cannot evict a replacement or consume its actor capacity`, () => {
+	const clock = new VirtualClock()
+	const registry = createRealtimeSessionRegistry({
+		clock: {
+			now: clock.now.bind(clock),
+			schedule: clock.schedule.bind(clock),
+			cancel: () => false,
+		},
+		maxSessionsPerActor: 2,
+		reconnectMs: 10,
+	})
+	const actor = `alice`
+	const first = registry.open({ actor, session: `first`, connection: `old` })
+	const second = registry.open({ actor, session: `second`, connection: `other` })
+	second.disconnect()
+	expect(registry.online(actor)).toBe(true)
+	first.disconnect()
+	expect(registry.online(actor)).toBe(false)
+	const replacement = registry.open({
+		actor,
+		session: `first`,
+		connection: `new`,
+	})
+	clock.advance(10)
+	expect(replacement.signal.aborted).toBe(false)
+	registry.open({ actor, session: `third`, connection: `third` })
+	expect(() =>
+		registry.open({ actor, session: `fourth`, connection: `fourth` }),
+	).toThrow(/capacity/)
+	registry.dispose()
 })

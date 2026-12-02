@@ -1,6 +1,7 @@
 import type { RealtimeWebSocket } from "@atom.io/realtime"
 import {
 	createRealtimeRouteClient,
+	createRealtimeSessionRegistry,
 	createWebSocketTransport,
 } from "@atom.io/realtime"
 import {
@@ -920,6 +921,118 @@ test(`an asynchronous route attachment is rejected and eventually disposed`, asy
 	router.dispose()
 	socket.dispose()
 })
+
+test(`negotiation precedes accept and a replaced session tears down once`, async () => {
+	const registry = createRealtimeSessionRegistry()
+	const offer = { versions: [1], capabilities: [] }
+	const original = new Wire()
+	let cleanups = 0
+	const config = {
+		webSocket: original,
+		request: new Request(`https://example.com`),
+		sessionId: `first`,
+		authenticate: () => Promise.resolve(`alice`),
+		sessions: {
+			registry,
+			identify: (actor: string) => ({ actor, session: `tab` }),
+		},
+		setup: () => () => {
+			cleanups++
+		},
+	}
+	await expect(
+		acceptCloudflareRealtimeConnection({
+			...config,
+			protocol: { local: offer, remote: null },
+		}),
+	).rejects.toMatchObject({
+		data: { status: `rejected`, code: `invalid-offer` },
+	})
+	expect(original.readyState).toBe(0)
+	const first = await acceptCloudflareRealtimeConnection({
+		...config,
+		protocol: { local: offer, remote: offer },
+	})
+	expect(first.protocol?.version).toBe(1)
+	const next = await acceptCloudflareRealtimeConnection({
+		...config,
+		webSocket: new Wire(),
+		sessionId: `next`,
+	})
+	await first.dispose()
+	expect(first.session?.signal.aborted).toBe(true)
+	expect(original.closed).toBe(4009)
+	expect(cleanups).toBe(1)
+	expect(registry.online(`alice`)).toBe(true)
+	await next.dispose()
+	expect(cleanups).toBe(2)
+	expect(registry.online(`alice`)).toBe(false)
+})
+
+test(`a close failure while retiring a Worker session still releases its services`, async () => {
+	const registry = createRealtimeSessionRegistry()
+	const webSocket = new Wire()
+	const error = new Error(`close failed`)
+	vi.spyOn(webSocket, `close`).mockImplementation(() => {
+		throw error
+	})
+	const cleanUp = vi.fn()
+	const onError = vi.fn()
+	const connection = await acceptCloudflareRealtimeConnection({
+		webSocket,
+		request: new Request(`https://example.com`),
+		sessionId: `socket`,
+		authenticate: () => Promise.resolve(`alice`),
+		sessions: {
+			registry,
+			identify: (actor) => ({ actor, session: `tab` }),
+		},
+		setup: () => cleanUp,
+		onError,
+	})
+
+	expect(registry.retire(`alice`, `tab`)).toBe(true)
+	await connection.dispose()
+	expect(webSocket.close).toHaveBeenCalledExactlyOnceWith(
+		4009,
+		`Realtime session ended`,
+	)
+	expect(cleanUp).toHaveBeenCalledOnce()
+	expect(onError).toHaveBeenCalledExactlyOnceWith(error)
+	expect(connection.socket.id).toBeUndefined()
+})
+
+test.each([`open`, `accept`])(
+	`retirement during %s prevents Workers service setup`,
+	async (phase) => {
+		const registry = createRealtimeSessionRegistry({
+			onChange: ({ kind, actor, session }) => {
+				if (phase === `open` && kind === `created`)
+					registry.retire(actor, session)
+			},
+		})
+		const webSocket = new Wire()
+		const accept = vi.spyOn(webSocket, `accept`).mockImplementation(() => {
+			webSocket.readyState = 1
+			if (phase === `accept`) registry.retire(`alice`, `tab`)
+		})
+		const setup = vi.fn(() => () => {})
+		await expect(
+			acceptCloudflareRealtimeConnection({
+				webSocket,
+				request: new Request(`https://example.com`),
+				sessionId: `connection`,
+				authenticate: () => Promise.resolve(`alice`),
+				sessions: { registry, identify: (actor) => ({ actor, session: `tab` }) },
+				setup,
+			}),
+		).rejects.toThrow(`Realtime session has ended.`)
+		expect(accept).toHaveBeenCalledTimes(phase === `open` ? 0 : 1)
+		expect(webSocket.readyState).toBe(3)
+		expect(setup).not.toHaveBeenCalled()
+		expect(registry.online(`alice`)).toBe(false)
+	},
+)
 
 test(`acknowledges and disposes a residency subscription over native WebSockets`, async () => {
 	const clientWire = new Wire()

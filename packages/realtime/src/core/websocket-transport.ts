@@ -26,7 +26,7 @@ export type WebSocketTransportOptions = {
 export type WebSocketTransport = Socket & {
 	/** Replace a closed connection while retaining active service listeners. */
 	replace(webSocket: RealtimeWebSocket, sessionId: string): void
-	dispose(): void
+	dispose(code?: number, reason?: string): void
 }
 
 const MAX_EVENT_ARGUMENTS = 1_024
@@ -266,7 +266,7 @@ export function createWebSocketTransport(
 			if (dispatchingDisconnect) deferredReplacement = replace
 			else replace()
 		},
-		dispose() {
+		dispose(code = 1000, reason = `Disposed`) {
 			if (disposed) return
 			disposed = true
 			detach()
@@ -276,7 +276,7 @@ export function createWebSocketTransport(
 			listeners.clear()
 			incoming.clear()
 			outgoing.clear()
-			connection.close(1000, `Disposed`)
+			connection.close(code, reason)
 		},
 	}
 	attach(initial, options.sessionId)

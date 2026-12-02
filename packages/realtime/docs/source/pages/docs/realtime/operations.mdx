@@ -287,3 +287,47 @@ Before production, require:
 
 The [`@atom.io/realtime/testing/headless` guide](/docs/realtime-testing) provides the fixtures and
 assertion strategy for these gates.
+
+## snapshot transfers
+
+Rigid full-state snapshots and Mosaic Domain residency checkpoints identify the
+published resource, application model version, snapshot and authoritative
+revision. Rigid derives snapshot identity from its authority epoch and revision.
+Mosaic uses the activated Domain definition and instance as the resource and
+its definition version as the model version. Each authorized selection receives
+a distinct checkpoint identity, including when two scopes share a revision.
+
+Set the same model version on each end of a Rigid controller. A residency
+client validates checkpoint identity before applying member values. Enable
+`requireHydrationIdentity` to require metadata from custom transports as well.
+Existing residency transports can migrate by adding the identity field first.
+
+The server can enable `chunkBytes` on a Rigid authority or a Mosaic residency
+socket binding. New clients advertise fragment support in their authorized
+subscribe or hydrate request. Older clients receive an unfragmented reply.
+Model version 1 Rigid clients can also read the original unfragmented
+snapshot format without explicit identity metadata. The default unfragmented
+Mosaic residency path preserves the socket's existing serialization behavior.
+Set `maxHydrationBytes` to explicitly bound those replies on either end.
+
+A fragment carries up to `chunkBytes` of raw snapshot data. Allow room for Base64
+expansion, the request identity, and the native event envelope in the underlying
+transport's frame limit. The full transfer must also fit the native WebSocket's
+available buffer as a batch. An authority rejects the request before writing any
+fragments when there is insufficient native buffer capacity. Rigid uses its
+existing message budget for a complete transfer. Mosaic residency bounds complete
+fragmented replies at 16 MiB by default, and both protocols cap each transfer at
+4,096 fragments. Configure a fragment size that can represent the largest
+expected snapshot within that count. Rigid write requests retain their original
+single-frame budget.
+
+Ordered fragments share a transfer ID, request identity, count and total byte
+length. A malformed or over-budget transfer reports a failure to the affected
+subscriber or request. A complete reply reaches schema, identity and revision
+validation before any projection updates. Reconnecting or explicitly
+resynchronizing requests a fresh authorized snapshot.
+
+Mosaic checkpoint storage continues to page immutable objects by content
+address. Residency transfer applies after the server reads the selected
+objects and replays the compacted tail. Fragment sizes affect transport
+delivery and leave storage paging and retention independent.

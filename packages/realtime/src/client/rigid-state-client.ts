@@ -13,6 +13,9 @@ import {
 	encodeRealtimePayload,
 	isRigidRecord,
 	isRigidRevision,
+	listenForHydration,
+	matchesRealtimeHydration,
+	REALTIME_HYDRATION_CHUNKS,
 	rigidEvents,
 	systemClock,
 } from "@atom.io/realtime"
@@ -37,6 +40,7 @@ export type RigidStateClientOptions<Value extends Json.Serializable> = {
 	readonly socket: Socket
 	readonly schema: StandardSchemaV1<unknown, Value>
 	readonly resource?: string
+	readonly modelVersion?: number
 	readonly clock?: Clock
 	readonly timeoutMs?: number
 	readonly writable?: boolean
@@ -56,7 +60,11 @@ export function createRigidStateClient<Value extends Json.Serializable>(
 	for (const value of [timeout, maxPending, maxBytes])
 		if (!Number.isSafeInteger(value) || value < 1)
 			throw new Error(`Rigid limits must be positive safe integers`)
-	const events = rigidEvents(options.resource ?? options.token.key)
+	const resource = options.resource ?? options.token.key
+	const modelVersion = options.modelVersion ?? 1
+	if (!isRigidRevision(modelVersion))
+		throw new Error(`Invalid Rigid model version.`)
+	const events = rigidEvents(resource)
 	let state: RigidState<Value> = {
 		status: `connecting`,
 		snapshot: null,
@@ -105,6 +113,9 @@ export function createRigidStateClient<Value extends Json.Serializable>(
 			options.socket.emit(events.request, {
 				protocol: 1,
 				subscription,
+				...(message[`kind`] === `subscribe` && {
+					transfer: REALTIME_HYDRATION_CHUNKS,
+				}),
 				...message,
 			})
 		} catch {
@@ -220,15 +231,44 @@ export function createRigidStateClient<Value extends Json.Serializable>(
 			!isRigidRevision(value[`revision`])
 		)
 			return null
+		const snapshotId = JSON.stringify([value[`epoch`], value[`revision`]])
+		const identity =
+			value[`identity`] === undefined && modelVersion === 1
+				? { resource, modelVersion, snapshotId, revision: value[`revision`] }
+				: value[`identity`]
+		if (
+			!matchesRealtimeHydration(
+				identity,
+				resource,
+				modelVersion,
+				value[`revision`],
+			) ||
+			identity.snapshotId !== snapshotId
+		)
+			return null
 		const parsed = await options.schema[`~standard`].validate(value[`value`])
 		if (parsed.issues) return null
 		return {
+			identity,
 			epoch: value[`epoch`],
 			revision: value[`revision`],
 			value: parsed.value,
 		}
 	}
-	const stopResponse = employSocket(
+	const invalidate = (
+		nextDelivery: number,
+		status: `revoked` | `unavailable`,
+		problem: RigidProblem,
+	): void => {
+		delivery = revocationDelivery = nextDelivery
+		queuedState = null
+		if (hydrateTimer !== null) clock.cancel(hydrateTimer)
+		hydrateTimer = null
+		cancelRenew()
+		interrupt()
+		update({ status, problem, lease: null, snapshot: null })
+	}
+	const stopResponse = listenForHydration(
 		options.socket,
 		events.response,
 		(rawInput: unknown) => {
@@ -249,41 +289,20 @@ export function createRigidStateClient<Value extends Json.Serializable>(
 				(input[`kind`] !== `result` && input[`delivery`] <= delivery)
 			)
 				return
-			if (input[`kind`] === `revoked`) {
-				delivery = revocationDelivery = input[`delivery`]
-				if (hydrateTimer !== null) clock.cancel(hydrateTimer)
-				hydrateTimer = null
-				cancelRenew()
-				interrupt()
-				update({
-					status: `revoked`,
-					lease: null,
-					snapshot: null,
-					problem: {
-						code: `unauthorized`,
-						reason: `Read permission was revoked.`,
-					},
-				})
-				return
-			}
-			if (input[`kind`] === `unavailable`) {
-				delivery = revocationDelivery = input[`delivery`]
-				if (hydrateTimer !== null) clock.cancel(hydrateTimer)
-				hydrateTimer = null
-				cancelRenew()
-				interrupt()
-				update({
-					status: `unavailable`,
-					lease: null,
-					snapshot: null,
-					problem: {
-						code: `unavailable`,
-						reason:
-							typeof input[`reason`] === `string`
-								? input[`reason`]
-								: `The authoritative state could not be delivered.`,
-					},
-				})
+			if (input[`kind`] === `revoked` || input[`kind`] === `unavailable`) {
+				invalidate(
+					input[`delivery`],
+					input[`kind`],
+					input[`kind`] === `revoked`
+						? { code: `unauthorized`, reason: `Read permission was revoked.` }
+						: {
+								code: `unavailable`,
+								reason:
+									typeof input[`reason`] === `string`
+										? input[`reason`]
+										: `The resource exceeds the delivery budget.`,
+							},
+				)
 				return
 			}
 			const isState = input[`kind`] === `state`
@@ -460,6 +479,24 @@ export function createRigidStateClient<Value extends Json.Serializable>(
 				.finally(() => {
 					if (typeof requestId === `string`) settling.delete(requestId)
 				})
+		},
+		maxBytes,
+		({ code, correlation }) => {
+			if (
+				disposed ||
+				!connected ||
+				correlation?.kind !== `rigid` ||
+				correlation.subscription !== subscription ||
+				correlation.delivery <= delivery
+			)
+				return
+			invalidate(correlation.delivery, `unavailable`, {
+				code: `unavailable`,
+				reason:
+					code === `budget`
+						? `The snapshot exceeds the configured transfer budget.`
+						: `Snapshot fragments are invalid or out of order.`,
+			})
 		},
 	)
 	const connect = (): void => {

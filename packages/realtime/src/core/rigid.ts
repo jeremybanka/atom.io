@@ -1,7 +1,10 @@
 import type { Json } from "atom.io/foundations/json"
 
+import type { RealtimeHydrationIdentity } from "./realtime-hydration.ts"
+
 /** Complete snapshots may skip revisions; deltas may not use this protocol. */
 export type RigidSnapshot<Value extends Json.Serializable> = {
+	readonly identity: RealtimeHydrationIdentity
 	readonly epoch: string
 	readonly revision: number
 	readonly value: Value

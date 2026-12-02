@@ -629,11 +629,29 @@ describe(`Mosaic Domain partial residency`, () => {
 		const cases: readonly {
 			readonly expected: string
 			readonly maxResidentBytes?: number
+			readonly strict?: boolean
 			readonly mutate: (
 				checkpoint: Checkpoint,
 				state: Awaited<ReturnType<typeof residencyFixture>>,
 			) => unknown
 		}[] = [
+			{
+				expected: `identity does not match`,
+				strict: true,
+				mutate: (checkpoint) => checkpoint,
+			},
+			{
+				expected: `identity does not match`,
+				mutate: (checkpoint) => ({
+					...checkpoint,
+					identity: {
+						resource: `different`,
+						modelVersion: 1,
+						revision: 1,
+						snapshotId: `snapshot`,
+					},
+				}),
+			},
 			{
 				expected: `revision is invalid`,
 				mutate: (checkpoint) => ({ ...checkpoint, headRevision: -1 }),
@@ -711,6 +729,7 @@ describe(`Mosaic Domain partial residency`, () => {
 			const client = createMosaicDomainResidencyClient({
 				actor: `reader`,
 				domain: state.domain,
+				requireHydrationIdentity: testCase.strict ?? false,
 				...(testCase.maxResidentBytes === undefined
 					? {}
 					: { maxResidentBytes: testCase.maxResidentBytes }),

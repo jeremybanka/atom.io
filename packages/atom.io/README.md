@@ -53,8 +53,8 @@ Sizes are exact minified and level-9 gzip JavaScript byte counts. Declarations, 
 | -------------------------- | ------------------------------------------ | ----------: | -------: |
 | Core (for example, an LSP) | `tonnage-recipes/core.ts`                  |    49,142 B | 13,945 B |
 | React app                  | `tonnage-recipes/react-app.ts`             |    60,179 B | 17,730 B |
-| Realtime React client      | `tonnage-recipes/realtime-react-client.ts` |   110,839 B | 32,871 B |
-| Realtime server            | `tonnage-recipes/realtime-server.ts`       |   115,787 B | 33,387 B |
+| Realtime React client      | `tonnage-recipes/realtime-react-client.ts` |   110,901 B | 32,898 B |
+| Realtime server            | `tonnage-recipes/realtime-server.ts`       |   115,853 B | 33,412 B |
 
 Report maintained with [tonnage](https://github.com/jeremybanka/tonnage).
 

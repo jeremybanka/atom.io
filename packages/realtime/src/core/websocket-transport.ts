@@ -268,6 +268,45 @@ export function createWebSocketTransport(
 					listener(event, ...args)
 				})
 		},
+		emitBatch(event, payloads, isCurrent) {
+			const socket = connection
+			if (disposed || activeId === undefined || socket.readyState !== 1)
+				return false
+			if (!event || event.length > 512 || lifecycle.has(event)) return false
+			const frames: { frame: string; payload: Json.Serializable }[] = []
+			let available = maxBuffered - (socket.bufferedAmount ?? 0) - queuedBytes
+			for (const payload of payloads) {
+				const frame = encodeRealtimePayload(
+					{ v: 1, event, args: [payload] },
+					maxBytes,
+				)
+				if (frame === null) return false
+				available -= encoder.encode(frame).length
+				if (available < 0) return false
+				frames.push({ frame, payload })
+			}
+			for (const { frame } of frames) {
+				if (
+					disposed ||
+					socket !== connection ||
+					socket.readyState !== 1 ||
+					isCurrent?.() === false
+				)
+					return false
+				try {
+					socket.send(frame)
+				} catch (error) {
+					closeFailedSend(socket, error)
+					return false
+				}
+			}
+			for (const { payload } of frames)
+				for (const listener of [...outgoing])
+					invoke(() => {
+						listener(event, payload)
+					})
+			return true
+		},
 		replace(socket, nextSession) {
 			if (disposed) throw new Error(`Realtime WebSocket transport is disposed.`)
 			if (!nextSession || nextSession.length > 512 || nextSession === sessionId)

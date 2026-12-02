@@ -1,4 +1,6 @@
 import {
+	createHydrationSender,
+	encodeHydrationPayload,
 	MOSAIC_DOMAIN_RESIDENCY_EVENTS,
 	type MosaicDomainResidencyAcceptedSocketEvent,
 	type MosaicDomainResidencyHydrateSocketRequest,
@@ -7,10 +9,13 @@ import {
 	type MosaicDomainResidencySubscribeSocketRequest,
 	type MosaicDomainResidencyTransport,
 	type MosaicDomainResidencyUnsubscribeSocketRequest,
+	REALTIME_HYDRATION_CHUNKS,
+	type Socket,
 } from "@atom.io/realtime"
 import type { Json } from "atom.io/foundations/json"
 
-export type MosaicDomainResidencyServerSocket = {
+export type MosaicDomainResidencyServerSocket = Pick<Socket, `emitBatch`> & {
+	dispose?(): void
 	emit(event: string, payload: Json.Serializable): void
 	off(event: string, listener?: (payload: any) => void): void
 	on(event: string, listener: (payload: any) => void): void
@@ -28,8 +33,17 @@ export function bindMosaicDomainResidencyServerSocket(
 	connection: MosaicDomainResidencyTransport,
 	socket: MosaicDomainResidencyServerSocket,
 	work?: MosaicDomainResidencyWorkTracker,
-	options: { readonly maxSubscriptions?: number } = {},
+	options: {
+		readonly maxSubscriptions?: number
+		readonly maxHydrationBytes?: number
+		readonly chunkBytes?: number
+		readonly onError?: (error: unknown) => void
+	} = {},
 ): () => void {
+	const transfer = createHydrationSender(
+		options.maxHydrationBytes ?? 16 * 1024 * 1024,
+		options.chunkBytes,
+	)
 	const maxSubscriptions = options.maxSubscriptions ?? 32
 	if (!Number.isSafeInteger(maxSubscriptions) || maxSubscriptions < 1) {
 		throw new Error(`Residency socket limits must be positive integers.`)
@@ -41,38 +55,98 @@ export function bindMosaicDomainResidencyServerSocket(
 		promise: Promise<Value>,
 		label: string,
 	): Promise<Value> => work?.track(promise, label) ?? promise
+	const report = (error: unknown): void => {
+		try {
+			options.onError?.(error)
+		} catch {
+			/* Do not change the outcome when diagnostics fail. */
+		}
+	}
+	const respondFailure = (
+		event: string,
+		requestId: string,
+		reason: string,
+	): void => {
+		if (disposed) return
+		try {
+			socket.emit(event, { ok: false, requestId, error: { reason } })
+		} catch (error) {
+			report(error)
+			try {
+				socket.dispose?.()
+			} catch (closeError) {
+				report(closeError)
+			}
+			try {
+				cleanup()
+			} catch (cleanupError) {
+				report(cleanupError)
+			}
+		}
+	}
 	const response = <Value>(
 		event: string,
 		requestId: string,
 		promise: Promise<Value>,
+		chunks = false,
 	): void => {
-		void track(promise, `mosaic domain residency socket request`)
-			.then(
-				(value) => {
-					if (disposed) return
-					const result: MosaicDomainResidencySocketResponse<Value | null> = {
-						ok: true,
-						requestId,
-						value: value ?? null,
+		void track(promise, `mosaic domain residency socket request`).then(
+			(value) => {
+				if (disposed) return
+				const result: MosaicDomainResidencySocketResponse<Value | null> = {
+					ok: true,
+					requestId,
+					value: value ?? null,
+				}
+				try {
+					const frame = result as Json.Serializable
+					const emit = (part: Json.Serializable): void => {
+						socket.emit(event, part)
 					}
-					socket.emit(event, result as Json.Serializable)
-				},
-				(error: unknown) => {
-					if (disposed) return
-					const result: MosaicDomainResidencySocketResponse<Value> = {
-						error: {
-							reason: error instanceof Error ? error.message : String(error),
-						},
-						ok: false,
-						requestId,
+					if (event !== MOSAIC_DOMAIN_RESIDENCY_EVENTS.hydrateResult) {
+						emit(frame)
+						return
 					}
-					socket.emit(event, result)
-				},
-			)
-			.catch(() => {
-				// A reply the transport cannot deliver must not leave the binding active.
-				cleanup()
-			})
+					if (chunks && options.chunkBytes !== undefined) {
+						const batch = socket.emitBatch?.bind(socket)
+						if (
+							transfer(frame, emit, {
+								correlation: { kind: `residency`, requestId },
+								...(batch && {
+									sendChunks: (parts) => batch(event, parts, () => !disposed),
+								}),
+							})
+						)
+							return
+					} else if (
+						options.maxHydrationBytes === undefined ||
+						encodeHydrationPayload(frame, options.maxHydrationBytes) !== null
+					) {
+						emit(frame)
+						return
+					}
+					respondFailure(
+						event,
+						requestId,
+						`Checkpoint exceeds the configured transfer or transport buffer budget.`,
+					)
+				} catch (error) {
+					report(error)
+					respondFailure(
+						event,
+						requestId,
+						`Residency socket could not deliver the response.`,
+					)
+				}
+			},
+			(error: unknown) => {
+				respondFailure(
+					event,
+					requestId,
+					error instanceof Error ? error.message : String(error),
+				)
+			},
+		)
 	}
 	const clone = <Value>(input: unknown): Value | null => {
 		try {
@@ -103,6 +177,7 @@ export function bindMosaicDomainResidencyServerSocket(
 			MOSAIC_DOMAIN_RESIDENCY_EVENTS.hydrateResult,
 			request.requestId,
 			connection.hydrate(request.requests),
+			request.transfer === REALTIME_HYDRATION_CHUNKS,
 		)
 	}
 	const onPropose = (input: unknown): void => {

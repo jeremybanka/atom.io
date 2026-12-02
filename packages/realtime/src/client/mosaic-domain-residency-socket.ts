@@ -1,5 +1,7 @@
 import {
 	assertMosaicDomainResidencyAcceptedSlice,
+	encodeHydrationPayload,
+	listenForHydration,
 	MOSAIC_DOMAIN_RESIDENCY_EVENTS,
 	type MosaicDomainIdentity,
 	type MosaicDomainResidencyAcceptedSlice,
@@ -11,6 +13,7 @@ import {
 	type MosaicDomainResidencySubscribeSocketRequest,
 	type MosaicDomainResidencyTransport,
 	type MosaicDomainResidencyUnsubscribeSocketRequest,
+	REALTIME_HYDRATION_CHUNKS,
 } from "@atom.io/realtime"
 import { type Json, stringifyJson } from "atom.io/foundations/json"
 
@@ -41,6 +44,7 @@ export function createMosaicDomainResidencySocketTransport<
 >(
 	socket: MosaicDomainResidencyClientSocket,
 	options: {
+		readonly maxHydrationBytes?: number
 		readonly idSource?: () => string
 		readonly maxPendingRequests?: number
 		/** Maximum attached consumers, including consumers sharing a wire subscription. */
@@ -48,6 +52,7 @@ export function createMosaicDomainResidencySocketTransport<
 		readonly requestTimeoutMs?: number
 	} = {},
 ): MosaicDomainResidencyTransport<Identity, Range> & Disposable {
+	const maxBytes = options.maxHydrationBytes ?? 16 * 1024 * 1024
 	const maxPendingRequests = options.maxPendingRequests ?? 32
 	const maxSubscriptions = options.maxSubscriptions ?? 32
 	const requestTimeoutMs = options.requestTimeoutMs ?? 5_000
@@ -123,6 +128,19 @@ export function createMosaicDomainResidencySocketTransport<
 			),
 		)
 	}
+	const deliverCheckpoint = (value: unknown): void => {
+		if (
+			options.maxHydrationBytes === undefined ||
+			encodeHydrationPayload(value, maxBytes) !== null
+		) {
+			settle(value)
+		} else if (value && typeof value === `object` && `requestId` in value)
+			settle({
+				ok: false,
+				requestId: value.requestId,
+				error: { reason: `Checkpoint exceeds the configured transfer budget.` },
+			})
+	}
 	const onAccepted = (event: unknown): void => {
 		if (typeof event !== `object` || event === null) return
 		const candidate = event as {
@@ -178,7 +196,25 @@ export function createMosaicDomainResidencySocketTransport<
 			}
 		})
 	}
-	socket.on(MOSAIC_DOMAIN_RESIDENCY_EVENTS.hydrateResult, settle)
+	const stopHydration = listenForHydration(
+		socket,
+		MOSAIC_DOMAIN_RESIDENCY_EVENTS.hydrateResult,
+		deliverCheckpoint,
+		maxBytes,
+		({ code, correlation }) => {
+			if (correlation?.kind !== `residency`) return
+			settle({
+				ok: false,
+				requestId: correlation.requestId,
+				error: {
+					reason:
+						code === `budget`
+							? `Checkpoint exceeds the configured transfer budget.`
+							: `Checkpoint fragments are invalid or out of order.`,
+				},
+			})
+		},
+	)
 	socket.on(MOSAIC_DOMAIN_RESIDENCY_EVENTS.proposeResult, settle)
 	socket.on(MOSAIC_DOMAIN_RESIDENCY_EVENTS.subscribeResult, settle)
 	socket.on(MOSAIC_DOMAIN_RESIDENCY_EVENTS.accepted, onAccepted)
@@ -191,6 +227,7 @@ export function createMosaicDomainResidencySocketTransport<
 					({
 						requestId,
 						requests,
+						transfer: REALTIME_HYDRATION_CHUNKS,
 					}) satisfies MosaicDomainResidencyHydrateSocketRequest<
 						Identity,
 						Range
@@ -347,7 +384,7 @@ export function createMosaicDomainResidencySocketTransport<
 			}
 			rejectAll(new Error(`Residency transport is disposed.`))
 			subscriptions.clear()
-			socket.off(MOSAIC_DOMAIN_RESIDENCY_EVENTS.hydrateResult, settle)
+			stopHydration()
 			socket.off(MOSAIC_DOMAIN_RESIDENCY_EVENTS.proposeResult, settle)
 			socket.off(MOSAIC_DOMAIN_RESIDENCY_EVENTS.subscribeResult, settle)
 			socket.off(MOSAIC_DOMAIN_RESIDENCY_EVENTS.accepted, onAccepted)

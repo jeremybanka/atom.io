@@ -1,7 +1,7 @@
 import {
 	type EventListener,
-	type RealtimeObservation,
 	REALTIME_HYDRATION_CHUNKS,
+	type RealtimeObservation,
 	type Socket,
 	type StandardSchemaV1,
 } from "@atom.io/realtime"

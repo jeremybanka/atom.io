@@ -1,5 +1,22 @@
 # @atom.io/realtime
 
+## 0.2.1
+
+### Patch Changes
+
+- f5cf5b5: Add coalesced, resource-authorized ephemeral signals and independent submission receipts for signals, history requests, resident batches and individual Mosaic operations.
+- fd92130: Track authenticated sessions across socket replacement, negotiate protocol versions before connecting services, and enforce configurable service and schema validation limits. Registries bound registered sessions globally and per actor. Connection-scoped authentication keeps its existing uncapped behavior unless the host opts into a registry.
+- 3502650: Align Rigid snapshots and Mosaic Domain residency checkpoints on resource, model, revision and snapshot identity. Negotiate bounded snapshot fragments per request, report correlated transfer failures, and preserve the original unfragmented residency path when no transfer limit is configured.
+- 01a3825: Add bounded native WebSocket transport with reconnectable service listeners, a Cloudflare server entry and authenticated standard WebSocket lifecycle, and atomic SQLite persistence for Mosaic Domain batch streams with a retained byte limit. Document Workers compatibility and the remaining hibernation and checkpoint-retention limitations.
+- dbe5c88: Add transport-independent resource membership with authorization, revocation, reference-counted joins, and restoration after reconnect. Support Durable Object WebSocket hibernation and SQLite-backed Mosaic checkpoint retention for bounded Domains. Idle WebSocket peers resume their authorized memberships, and bounded SQLite checkpoint admission reserves staging space for reclamation.
+- aca4877: Expose subscription status for regular atom and family pulls, restore active subscriptions across reconnects during the cleanup grace period, and share Mosaic residency and presence subscriptions.
+- 01a3825: Separate deterministic, socket, and runtime realtime tests into independently diagnosable CI jobs with explicit test ownership and serialized integration coverage.
+- 3d59efe: Add independent sustained and burst budgets for persistent and ephemeral realtime traffic, per-event size limits, and correlated transport and Domain observations.
+- a6b4031: Expose connection and hydration availability for Rigid resources, validate family subscription keys, and document migration of mutable family projections, selector dependencies and client-local timelines.
+- 01a3825: Add opt-in versioned Rigid state controllers with authoritative snapshots, expected-version writes, expiring fenced leases, observable connection and publication results, dynamic authorization revalidation, and a React observer hook. Add opt-in schema-validated mutable snapshot/delta envelopes with contiguous revisions, duplicate suppression, gap resnapshot, reconnect and family revocation recovery. Existing consumers retain raw wire values by default.
+- 21f8230: Share dependency tracking across overlapping pulls of the same selector or selector-family member so releasing one consumer keeps the others subscribed as dependencies change.
+- 01a3825: Add validated, authorized commands with bounded process-local duplicate handling, correlated submission receipts, and explicit protocol admission helpers. Support a separate wire schema for transformed command results and preserve the server's settled value. Preserve guarded socket identity across reconnect and prevent removed listeners from receiving queued validation results.
+
 ## 0.2.0
 
 ### Minor Changes

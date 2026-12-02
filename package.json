@@ -80,7 +80,7 @@
 		"astro-eslint-parser": "3.2.0",
 		"atom.io": "workspace:*",
 		"correctly": "0.3.3",
-		"dprint": "0.66.0",
+		"dprint": "0.66.1",
 		"dprint-plugin-malva": "0.16.1",
 		"dprint-plugin-markup": "0.28.0",
 		"dprint-plugin-mdx": "0.1.3",

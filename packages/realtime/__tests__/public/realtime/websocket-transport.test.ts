@@ -1,12 +1,19 @@
 import type { RealtimeWebSocket } from "@atom.io/realtime"
-import { createWebSocketTransport } from "@atom.io/realtime"
+import {
+	createRealtimeRouteClient,
+	createWebSocketTransport,
+} from "@atom.io/realtime"
 import {
 	createMosaicDomainResidencySocketTransport,
 	createRigidStateClient,
 	pullAtom,
 } from "@atom.io/realtime/client"
 import { bindMosaicDomainResidencyServerSocket } from "@atom.io/realtime/server"
-import { acceptCloudflareRealtimeConnection } from "@atom.io/realtime/server/cloudflare"
+import {
+	acceptCloudflareRealtimeConnection,
+	createHibernatingRealtimeHost,
+	serveRealtimeRoutes,
+} from "@atom.io/realtime/server/cloudflare"
 import { Silo } from "atom.io"
 import { getFromStore } from "atom.io/internal"
 import { describe, expect, test, vi } from "vitest"
@@ -300,6 +307,491 @@ test(`preserves Workers setup errors and releases accepted connections`, async (
 		}),
 	).rejects.toThrow(/session ID/)
 	expect(report).toHaveBeenCalledTimes(1)
+})
+
+test(`a waking Durable Object restores the authenticated session before dispatch and isolates sockets`, async () => {
+	class Peer extends Wire {
+		public attachment: unknown
+		public serializeAttachment(value: unknown): void {
+			this.attachment = value
+		}
+		public deserializeAttachment(): unknown {
+			return this.attachment
+		}
+	}
+	const setup = vi.fn()
+	const release = vi.fn()
+	const received: unknown[] = []
+	const makeHost = () =>
+		createHibernatingRealtimeHost({
+			acceptWebSocket: (peer: Peer) => {
+				peer.accept()
+			},
+			authenticate: (request) => Promise.resolve(new URL(request.url).pathname),
+			restore: (session) => Promise.resolve(session),
+			setup: (socket, session) => {
+				setup(session)
+				socket.on(`message`, (value) => {
+					received.push([session, value])
+				})
+				return release
+			},
+		})
+	const first = makeHost()
+	const a = new Peer()
+	const b = new Peer()
+	await first.accept(new Request(`https://test.example/a`), a)
+	await first.accept(new Request(`https://test.example/b`), b)
+	const awake = makeHost()
+	const frame = JSON.stringify({ v: 1, event: `message`, args: [1] })
+	await Promise.all([
+		awake.webSocketMessage(a, frame),
+		awake.webSocketMessage(a, frame),
+		awake.webSocketMessage(b, frame),
+	])
+	expect(setup).toHaveBeenCalledTimes(4)
+	expect(received).toEqual([
+		[`/a`, 1],
+		[`/a`, 1],
+		[`/b`, 1],
+	])
+	await awake.webSocketClose(a, 1000)
+	await awake.webSocketMessage(a, frame)
+	await awake.webSocketError(b)
+	expect(release).toHaveBeenCalledTimes(2)
+	const malformed = new Peer()
+	malformed.attachment = { version: 1, session: `/a`, connection: 5 }
+	await expect(awake.webSocketMessage(malformed, frame)).rejects.toThrow(
+		/attachment/,
+	)
+	expect(malformed.closed).toBe(4008)
+	const bad = new Peer()
+	await expect(awake.webSocketMessage(bad, frame)).rejects.toThrow(/attachment/)
+	expect(bad.closed).toBe(4008)
+})
+
+test(`native reconnect restores the logical route on a different host and revocation fences reentrant attachment`, () => {
+	const address = { kind: `cart`, key: `one` }
+	const releases = vi.fn()
+	const errors = vi.fn()
+	const nodes: string[] = []
+	const connect = (node: string) => {
+		const clientWire = new Wire()
+		const serverWire = new Wire()
+		serverWire.accept()
+		clientWire.send = (frame) => {
+			serverWire.receive(frame)
+		}
+		const host = createWebSocketTransport(serverWire, { sessionId: node })
+		const router = serveRealtimeRoutes({
+			socket: host,
+			maxMemberships: 1,
+			authorize: (resource) => {
+				if (resource.kind === `broken`) throw new Error(`denied`)
+				return true
+			},
+			attach: (resource) => {
+				if (resource.kind === `fail`) throw new Error(`setup`)
+				if (resource.kind === `revoke`) router.revoke(resource)
+				nodes.push(node)
+				return releases
+			},
+			onError: errors,
+		})
+		return { clientWire, serverWire, router, host }
+	}
+	const first = connect(`node-a`)
+	const socket = createWebSocketTransport(first.clientWire, {
+		sessionId: `first`,
+	})
+	const routes = createRealtimeRouteClient(socket)
+	const leave = routes.join(address)
+	first.clientWire.open()
+	expect(nodes).toEqual([`node-a`])
+	first.host.dispose()
+	const second = connect(`node-b`)
+	socket.replace(second.clientWire, `second`)
+	second.clientWire.open()
+	expect(nodes).toEqual([`node-a`, `node-b`])
+	socket.emit(`rt:route:join`, { ...address, key: `other` })
+	expect(nodes).toHaveLength(2)
+	leave()
+	leave()
+	for (const kind of [`broken`, `fail`, `revoke`, `revoke`])
+		socket.emit(`rt:route:join`, { kind, key: `x` })
+	expect(errors).toHaveBeenCalledTimes(2)
+	expect(releases).toHaveBeenCalledTimes(4)
+	second.router.dispose()
+	routes.dispose()
+	second.host.dispose()
+	socket.dispose()
+	expect(() => routes.join(address)).toThrow(/membership/)
+})
+
+test(`hibernation rejects unpersistable sessions and closes safely while identity restoration is pending`, async () => {
+	class Peer extends Wire {
+		public saved: unknown = { version: 1, session: `stored`, connection: `peer` }
+		public serializeAttachment(value: unknown): void {
+			this.saved = value
+		}
+		public deserializeAttachment(): unknown {
+			return this.saved
+		}
+	}
+	const peer = new Peer()
+	peer.accept()
+	const options = {
+		acceptWebSocket: (wire: Peer) => {
+			wire.accept()
+		},
+		authenticate: () => Promise.resolve(`valid`),
+		restore: () => Promise.resolve(`valid`),
+		maxMessageBytes: 100,
+		setup: (socket: ReturnType<typeof createWebSocketTransport>) => {
+			socket.emit(`ready`)
+			return () => {}
+		},
+	}
+	const request = new Request(`https://test.example`)
+	await expect(
+		createHibernatingRealtimeHost({
+			...options,
+			authenticate: () => Promise.resolve(``),
+		}).accept(request, peer),
+	).rejects.toThrow(/session/)
+	const broken = new Peer()
+	broken.serializeAttachment = () => {
+		throw new Error(`full`)
+	}
+	await expect(
+		createHibernatingRealtimeHost(options).accept(request, broken),
+	).rejects.toThrow(`full`)
+	expect(broken.closed).toBe(4011)
+	const failed = new Peer()
+	const disconnected = vi.fn()
+	const failedClose = vi.spyOn(failed, `close`)
+	await expect(
+		createHibernatingRealtimeHost({
+			...options,
+			setup: (socket) => {
+				socket.on(`disconnect`, disconnected)
+				throw new Error(`service setup failed`)
+			},
+		}).accept(request, failed),
+	).rejects.toThrow(`service setup failed`)
+	expect(disconnected).toHaveBeenCalledOnce()
+	expect(failedClose).toHaveBeenCalledExactlyOnceWith(
+		4011,
+		`Realtime setup failed`,
+	)
+	const host = createHibernatingRealtimeHost(options)
+	await host.accept(request, peer)
+	expect(peer.sent).toHaveLength(1)
+	await host.webSocketClose(peer, 1000)
+	await host.webSocketClose(peer, 1000)
+	const restored = new Peer()
+	const close = vi.spyOn(restored, `close`)
+	const loading = Promise.withResolvers<string>()
+	const waking = createHibernatingRealtimeHost({
+		...options,
+		restore: () => loading.promise,
+	})
+	const message = waking.webSocketMessage(restored, `{}`)
+	const settling = waking.webSocketClose(restored, 1000)
+	loading.resolve(`valid`)
+	await expect(message).rejects.toThrow(/closed/)
+	await settling
+	expect(close).toHaveBeenCalledOnce()
+	const idle = new Peer()
+	const onClose = vi.fn()
+	const onError = vi.fn()
+	const cold = createHibernatingRealtimeHost({ ...options, onClose, onError })
+	const acknowledge = vi.spyOn(idle, `close`)
+	await cold.webSocketClose(idle, 1006)
+	await cold.webSocketClose(idle, 1006)
+	expect(acknowledge).not.toHaveBeenCalled()
+	expect(onClose).toHaveBeenCalledExactlyOnceWith(idle.saved)
+	const active = new Peer()
+	active.accept()
+	const release = vi.fn()
+	const hot = createHibernatingRealtimeHost({
+		...options,
+		setup: () => release,
+		onClose,
+		onError,
+	})
+	const invalid = new Peer()
+	invalid.saved = { version: 1, session: `legacy` }
+	await hot.resume([invalid, active, active])
+	expect(invalid.closed).toBe(4008)
+	await hot.webSocketMessage(active, `{}`)
+	expect(release).toHaveBeenCalledOnce()
+	expect(active.closed).toBe(4008)
+	await hot.webSocketClose(active, 4008)
+	expect(onClose).toHaveBeenCalledTimes(2)
+	expect(onError).toHaveBeenCalledTimes(2)
+})
+
+test(`hibernation isolates transport and durable-cleanup failures from healthy peers`, async () => {
+	class Peer extends Wire {
+		public saved: unknown = { version: 1, session: `stored`, connection: `peer` }
+		public serializeAttachment(value: unknown): void {
+			this.saved = value
+		}
+		public deserializeAttachment(): unknown {
+			return this.saved
+		}
+	}
+	const closeFailure = new Error(`transport already closed`)
+	const durableFailure = new Error(`durable cleanup unavailable`)
+	const releaseFailure = new Error(`service cleanup unavailable`)
+	const denied = new Error(`session revoked`)
+	const onClose = vi.fn(() => Promise.reject(durableFailure))
+	const onError = vi.fn((_error: unknown) => {
+		throw new Error(`observer unavailable`)
+	})
+	const release = vi.fn(() => {
+		throw releaseFailure
+	})
+	const received = vi.fn()
+	const host = createHibernatingRealtimeHost({
+		acceptWebSocket: (wire: Peer) => {
+			wire.accept()
+		},
+		authenticate: () => Promise.resolve(`stored`),
+		restore: (session) =>
+			session === `revoked` ? Promise.reject(denied) : Promise.resolve(session),
+		setup: (socket) => {
+			socket.on(`edit`, received)
+			return release
+		},
+		onClose,
+		onError,
+	})
+	const revoked = new Peer()
+	revoked.saved = { version: 1, session: `revoked`, connection: `old` }
+	const bad = new Peer()
+	bad.saved = { version: 1, session: `stored`, connection: `bad` }
+	const healthy = new Peer()
+	for (const socket of [revoked, bad, healthy]) socket.accept()
+	for (const socket of [revoked, bad]) {
+		vi.spyOn(socket, `close`).mockImplementation(() => {
+			throw closeFailure
+		})
+	}
+	await host.resume([revoked, bad, healthy])
+	expect(onError).toHaveBeenCalledWith(denied)
+	expect(onClose).toHaveBeenCalledExactlyOnceWith(revoked.saved)
+	await host.webSocketMessage(bad, `{}`)
+	expect(release).toHaveBeenCalledOnce()
+	expect(onError).toHaveBeenCalledWith(releaseFailure)
+	expect(
+		onError.mock.calls.filter(([error]) => error === closeFailure),
+	).toHaveLength(2)
+	expect(
+		onError.mock.calls.filter(([error]) => error === durableFailure),
+	).toHaveLength(2)
+	await host.webSocketClose(bad, 4008)
+	expect(onClose).toHaveBeenCalledTimes(2)
+	const malformed = new Peer()
+	malformed.saved = null
+	await host.webSocketClose(malformed, 1006)
+	expect(onError).toHaveBeenCalledWith(
+		expect.objectContaining({ message: `Invalid realtime attachment.` }),
+	)
+	await host.webSocketMessage(
+		healthy,
+		JSON.stringify({ v: 1, event: `edit`, args: [`ok`] }),
+	)
+	expect(received).toHaveBeenCalledExactlyOnceWith(`ok`)
+})
+
+test(`hibernation discards a waiting frame when the peer closes during service setup`, async () => {
+	class Peer extends Wire {
+		public serializeAttachment(): void {}
+		public deserializeAttachment() {
+			return { version: 1, session: `stored`, connection: `peer` }
+		}
+	}
+	const peer = new Peer()
+	peer.accept()
+	const entered = Promise.withResolvers<void>()
+	const setup = Promise.withResolvers<() => void>()
+	const received = vi.fn()
+	const release = vi.fn()
+	const onClose = vi.fn()
+	const host = createHibernatingRealtimeHost({
+		acceptWebSocket: (wire: Peer) => {
+			wire.accept()
+		},
+		authenticate: () => Promise.resolve(`stored`),
+		restore: () => Promise.resolve(`stored`),
+		setup: (socket) => {
+			socket.on(`ping`, received)
+			entered.resolve()
+			return setup.promise
+		},
+		onClose,
+	})
+	const message = host.webSocketMessage(
+		peer,
+		JSON.stringify({ v: 1, event: `ping`, args: [1] }),
+	)
+	await entered.promise
+	const close = host.webSocketClose(peer, 1000)
+	setup.resolve(release)
+	await Promise.all([message, close])
+	expect(received).not.toHaveBeenCalled()
+	expect(release).toHaveBeenCalledOnce()
+	expect(onClose).toHaveBeenCalledExactlyOnceWith(peer.deserializeAttachment())
+})
+
+test(`route joins retry a failed send and isolate cleanup errors`, () => {
+	const wire = new Wire()
+	wire.accept()
+	const socket = createWebSocketTransport(wire, { sessionId: `a` })
+	const routes = createRealtimeRouteClient(socket)
+	const address = { kind: `room`, key: `k` }
+	expect(() => routes.join({ ...address, key: `` })).toThrow(/membership/)
+	const emit = vi.spyOn(socket, `emit`).mockImplementationOnce(() => {
+		throw new Error(`full`)
+	})
+	expect(() => routes.join(address)).toThrow(`full`)
+	routes.join(address)()
+	expect(emit).toHaveBeenCalledTimes(3)
+	const policy = {
+		socket,
+		authorize: () => true,
+		attach: () => () => {
+			throw new Error(`cleanup`)
+		},
+	}
+	expect(() => serveRealtimeRoutes({ ...policy, maxMemberships: 0 })).toThrow(
+		/limit/,
+	)
+	const report = vi.fn(() => {
+		throw new Error(`reporter failed`)
+	})
+	const router = serveRealtimeRoutes({ ...policy, onError: report })
+	wire.receive(JSON.stringify({ v: 1, event: `rt:route:join`, args: [address] }))
+	router.dispose()
+	expect(report).toHaveBeenCalledOnce()
+	routes.dispose()
+	socket.dispose()
+})
+
+test(`stored permissions are checked again and accidental asynchronous policies fail closed`, async () => {
+	const wire = new Wire()
+	wire.accept()
+	const socket = createWebSocketTransport(wire, { sessionId: `a` })
+	const cart = { kind: `room`, key: `cart` }
+	const denied = { kind: `room`, key: `private` }
+	const release = vi.fn()
+	const load = vi.fn(() => [cart, denied])
+	const save = vi.fn()
+	const error = vi.fn()
+	const authorize = vi.fn((address: typeof cart) => address.key === cart.key)
+	const router = serveRealtimeRoutes({
+		socket,
+		authorize,
+		attach: () => release,
+		persistence: { load, save },
+		onError: error,
+	})
+	expect(save).toHaveBeenLastCalledWith([cart])
+	const policyError = new Error(`policy unavailable`)
+	authorize.mockReturnValueOnce(
+		Promise.reject(policyError) as unknown as boolean,
+	)
+	wire.receive(JSON.stringify({ v: 1, event: `rt:route:join`, args: [cart] }))
+	await Promise.resolve()
+	expect(release).toHaveBeenCalledOnce()
+	expect(save).toHaveBeenLastCalledWith([])
+	expect(error).toHaveBeenCalledWith(policyError)
+	router.dispose()
+	socket.dispose()
+})
+
+test(`resource route setup unwinds if durable restore fails and isolates later failed writes`, () => {
+	const wire = new Wire()
+	wire.accept()
+	const socket = createWebSocketTransport(wire, { sessionId: `a` })
+	const address = { kind: `room`, key: `saved` }
+	const unpersistable = new Error(`route storage unavailable`)
+	const release = vi.fn()
+	const attach = vi.fn(() => release)
+	const save = vi.fn<() => void>(() => {
+		throw unpersistable
+	})
+	const onError = vi.fn()
+	const options = {
+		socket,
+		authorize: () => true,
+		attach,
+		persistence: { load: () => [address], save },
+		onError,
+	}
+	const request = JSON.stringify({
+		v: 1,
+		event: `rt:route:join`,
+		args: [address],
+	})
+	expect(() => serveRealtimeRoutes(options)).toThrow(unpersistable)
+	expect(release).toHaveBeenCalledOnce()
+	wire.receive(request)
+	expect(attach).toHaveBeenCalledOnce()
+
+	save.mockImplementationOnce(() => {})
+	const router = serveRealtimeRoutes(options)
+	expect(attach).toHaveBeenCalledTimes(2)
+	router.revoke(address)
+	expect(release).toHaveBeenCalledTimes(2)
+	expect(onError).toHaveBeenCalledExactlyOnceWith(unpersistable)
+	wire.receive(request)
+	expect(release).toHaveBeenCalledTimes(3)
+	expect(onError).toHaveBeenCalledTimes(2)
+	router.dispose()
+	socket.dispose()
+})
+
+test(`an asynchronous route attachment is rejected and eventually disposed`, async () => {
+	const wire = new Wire()
+	wire.accept()
+	const socket = createWebSocketTransport(wire, { sessionId: `a` })
+	const address = { kind: `room`, key: `async` }
+	const release = vi.fn()
+	const eventual = Promise.withResolvers<() => void>()
+	const onError = vi.fn()
+	const attach = vi.fn(() => eventual.promise as unknown as () => void)
+	const router = serveRealtimeRoutes({
+		socket,
+		authorize: () => true,
+		attach,
+		onError,
+	})
+	const request = JSON.stringify({
+		v: 1,
+		event: `rt:route:join`,
+		args: [address],
+	})
+	wire.receive(request)
+	expect(onError).toHaveBeenCalledWith(
+		expect.objectContaining({ message: expect.stringMatching(/synchronously/) }),
+	)
+	eventual.resolve(release)
+	await eventual.promise
+	expect(release).toHaveBeenCalledOnce()
+
+	const unavailable = new Error(`async implementation refused the attach`)
+	attach.mockReturnValueOnce(
+		Promise.reject(unavailable) as unknown as () => void,
+	)
+	wire.receive(request)
+	await Promise.resolve()
+	await Promise.resolve()
+	expect(onError).toHaveBeenCalledWith(unavailable)
+	router.dispose()
+	socket.dispose()
 })
 
 test(`acknowledges and disposes a residency subscription over native WebSockets`, async () => {

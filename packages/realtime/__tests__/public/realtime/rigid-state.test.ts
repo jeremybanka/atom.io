@@ -1,4 +1,9 @@
-import type { EventListener, StandardSchemaV1 } from "@atom.io/realtime"
+import {
+	type EventListener,
+	REALTIME_HYDRATION_CHUNKS,
+	type Socket,
+	type StandardSchemaV1,
+} from "@atom.io/realtime"
 import {
 	createRigidStateClient,
 	type RigidStateClientOptions,
@@ -1302,32 +1307,37 @@ test(`an unavailable authorization callback revokes readers without interrupting
 	f.dispose()
 })
 
-test(`an invalid rejection for a pending write interrupts the write and fails the stream`, async () => {
-	const f = fixture()
-	const writer = f.addClient(`writer`)
-	await tick()
-	const stop = f.transport.use({
-		effect: { type: `drop` },
-		filter: { direction: `client-to-server` },
-	})
-	const result = writer.client.write(1)
-	const request = writer.requests.at(-1)
-	writer.sockets.left.receive(`rigid:response:token`, [
-		{
-			kind: `result`,
-			status: `rejected`,
-			protocol: 1,
-			subscription: request?.[`subscription`] as string,
-			requestId: request?.[`requestId`] as string,
-			delivery: 50,
-			problem: { code: `unknown`, reason: `bad` },
-		},
-	])
-	await expect(result).resolves.toMatchObject({ status: `interrupted` })
-	expect(writer.client.state.status).toBe(`failed`)
-	stop()
-	f.dispose()
-})
+test.each([
+	{ status: `rejected`, problem: { code: `unknown`, reason: `bad` } },
+	{ status: `invalid` },
+])(
+	`an invalid $status reply interrupts the pending write and fails the stream`,
+	async (reply) => {
+		const f = fixture()
+		const writer = f.addClient(`writer`)
+		await tick()
+		const stop = f.transport.use({
+			effect: { type: `drop` },
+			filter: { direction: `client-to-server` },
+		})
+		const result = writer.client.write(1)
+		const request = writer.requests.at(-1)
+		writer.sockets.left.receive(`rigid:response:token`, [
+			{
+				kind: `result`,
+				...reply,
+				protocol: 1,
+				subscription: request?.[`subscription`] as string,
+				requestId: request?.[`requestId`] as string,
+				delivery: 50,
+			},
+		])
+		await expect(result).resolves.toMatchObject({ status: `interrupted` })
+		expect(writer.client.state.status).toBe(`failed`)
+		stop()
+		f.dispose()
+	},
+)
 
 test(`a validator exception fails only the affected reader`, async () => {
 	const f = fixture()
@@ -1443,5 +1453,105 @@ test(`revocation during fragmented delivery prevents the remaining fragments fro
 	expect(parts.mock.calls).toEqual([[0]])
 	expect(a.client.state).toMatchObject({ status: `revoked`, snapshot: null })
 	expect(a.silo.getState(a.value)).toBe(0)
+	f.dispose()
+})
+
+test(`Rigid batch delivery recovers from backpressure and releases a peer when even the control reply fails`, async () => {
+	const f = fixture(z.number(), { chunkBytes: 64 })
+	const reader = f.addClient(`batch-reader`, false)
+	const other = f.addClient(`other-reader`, false)
+	await tick()
+	const socket = reader.sockets.right
+	const emit = socket.emit.bind(socket)
+	const sendBatch = vi.fn<NonNullable<Socket[`emitBatch`]>>((event, parts) => {
+		for (const part of parts) emit(event, part)
+		return true
+	})
+	const close = vi.fn(() => {
+		throw new Error(`peer close failed`)
+	})
+	Object.assign(socket, { emitBatch: sendBatch, dispose: close })
+
+	f.authority.setState(f.token, 1)
+	await tick()
+	expect(sendBatch).toHaveBeenCalledOnce()
+	expect(reader.client.state.snapshot?.value).toBe(1)
+
+	const fragment = {
+		transfer: REALTIME_HYDRATION_CHUNKS,
+		id: `stale`,
+		index: 1,
+		count: 2,
+		bytes: 2,
+		data: `YQ==`,
+		correlation: {
+			kind: `rigid`,
+			subscription: reader.requests[0][`subscription`] as string,
+			delivery: 1,
+		},
+	}
+	emit(`rigid:response:token`, fragment)
+	emit(`rigid:response:token`, {
+		...fragment,
+		id: `other-subscription`,
+		correlation: { kind: `rigid`, subscription: `unknown`, delivery: 50 },
+	})
+	await tick()
+	expect(reader.client.state.snapshot?.value).toBe(1)
+
+	sendBatch.mockReturnValue(false)
+	f.authority.setState(f.token, 2)
+	await tick()
+	expect(reader.client.state).toMatchObject({
+		status: `unavailable`,
+		snapshot: null,
+	})
+	expect(close).not.toHaveBeenCalled()
+
+	const failure = vi.fn()
+	socket.emit = (event, ...args) => {
+		const frame = args[0] as { kind?: string }
+		if (frame.kind === `unavailable`) {
+			failure()
+			throw new Error(`even the control reply did not fit`)
+		}
+		emit(event, ...args)
+	}
+	f.authority.setState(f.token, 3)
+	expect(failure).toHaveBeenCalledOnce()
+	expect(close).toHaveBeenCalledOnce()
+	f.authority.setState(f.token, 4)
+	await tick()
+	expect(sendBatch).toHaveBeenCalledTimes(3)
+	expect(other.client.state.snapshot?.value).toBe(4)
+	f.dispose()
+})
+
+test(`Rigid reports a snapshot that fits the byte budget but exceeds the fragment count`, async () => {
+	const f = fixture(z.number(), { chunkBytes: 1, maxMessageBytes: 8_192 })
+	const a = f.addClient(`reader`, false)
+	await tick()
+	expect(a.client.state.snapshot?.value).toBe(0)
+	f.authority.setState(f.token, `x`.repeat(4_097) as unknown as number)
+	await tick()
+	expect(a.client.state).toMatchObject({
+		status: `unavailable`,
+		snapshot: null,
+		problem: { reason: `The resource exceeds the Rigid transfer budget.` },
+	})
+	f.authority.setState(f.token, 2)
+	await tick()
+	expect(a.client.state.snapshot?.value).toBe(2)
+	f.dispose()
+})
+
+test(`Rigid rejects invalid model versions on both endpoints`, () => {
+	expect(() => fixture(z.number(), { modelVersion: -1 })).toThrow(
+		`Invalid Rigid model version.`,
+	)
+	const f = fixture()
+	expect(() => f.addClient(`reader`, false, { modelVersion: 0.5 })).toThrow(
+		`Invalid Rigid model version.`,
+	)
 	f.dispose()
 })

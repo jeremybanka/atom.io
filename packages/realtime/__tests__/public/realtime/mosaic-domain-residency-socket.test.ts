@@ -897,3 +897,55 @@ test(`a complete fragment stream cannot settle a different request through its b
 		correlation,
 	})
 })
+
+test(`failed checkpoint delivery unbinds even when socket and authority cleanup fail`, async () => {
+	const pair = socketPair()
+	const sendError = new Error(`socket writer failed`)
+	const closeError = new Error(`socket close failed`)
+	const disposeError = new Error(`authority dispose failed`)
+	const hydrate = vi.fn(() => Promise.reject(new Error(`checkpoint failed`)))
+	const dispose = vi.fn(() => {
+		throw disposeError
+	})
+	const diagnostics = vi.fn()
+	const server = Object.assign(pair.server, {
+		emit() {
+			throw sendError
+		},
+		dispose() {
+			throw closeError
+		},
+	})
+	const stop = bindMosaicDomainResidencyServerSocket(
+		{ hydrate, dispose } as never,
+		server,
+		undefined,
+		{ onError: diagnostics },
+	)
+	const request = { requestId: `checkpoint`, requests: [] }
+	pair.client.emit(MOSAIC_DOMAIN_RESIDENCY_EVENTS.hydrate, request)
+	await vi.waitFor(() => {
+		expect(diagnostics.mock.calls).toEqual([
+			[sendError],
+			[closeError],
+			[disposeError],
+		])
+	})
+	pair.client.emit(MOSAIC_DOMAIN_RESIDENCY_EVENTS.hydrate, request)
+	expect(hydrate).toHaveBeenCalledOnce()
+	expect(dispose).toHaveBeenCalledOnce()
+	expect(() => {
+		stop()
+	}).not.toThrow()
+})
+
+test(`a non-serializable checkpoint sends no fragments and permits a later transfer`, () => {
+	const send = vi.fn()
+	const transfer = createHydrationSender(1_024, 5)
+	const cyclic = { next: {} }
+	cyclic.next = cyclic
+	expect(transfer(cyclic, send)).toBe(false)
+	expect(send).not.toHaveBeenCalled()
+	expect(transfer({ next: `ready` }, send)).toBe(true)
+	expect(send).toHaveBeenCalledWith(expect.objectContaining({ index: 0 }))
+})

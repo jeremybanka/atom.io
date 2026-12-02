@@ -1000,6 +1000,9 @@ importers:
       '@tsdown/css':
         specifier: 0.23.7
         version: 0.23.7(jiti@2.7.0)(postcss@8.5.33)(tsdown@0.23.7)(typescript@7.0.2)(yaml@2.9.1)
+      '@types/bun':
+        specifier: npm:bun-types@1.4.5
+        version: bun-types@1.4.5
       '@types/node':
         specifier: 26.6.11
         version: 26.6.11

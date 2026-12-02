@@ -4,7 +4,7 @@
 
 An experimental JSX framework whose state engine is atom.io. Components run once per mounted instance. Calls to accessors inside compiled JSX subscribe the affected DOM computations; atom.io updates those computations without rerunning component setup.
 
-The npm package is named @atom.io/spa. Its browser runtime, Vite compiler, server renderer, and Astro integration are implemented here. State and general reactions belong to atom.io.
+The npm package is named @atom.io/spa. Its browser runtime, JSX compiler, Vite and Bun plugins, server renderer, and Astro integration are implemented here. State and general reactions belong to atom.io.
 
 ## Start with the Astro template
 
@@ -164,7 +164,7 @@ Add a host element in index.html, then mount the same counter from main.tsx:
 	<head><title>SPA counter</title></head>
 	<body>
 		<div id="app"></div>
-		<script type="module" src="/main.tsx"></script>
+		<script type="module" src="./main.tsx"></script>
 	</body>
 </html>
 
@@ -217,6 +217,25 @@ export default function HotCounter(): SpaElement {
 }
 
 ```
+
+## Bun
+
+On Bun 1.4.5 or later, register the SPA compiler in bunfig.toml.
+
+```toml
+[serve.static]
+plugins = ["@atom.io/spa/bun"]
+
+```
+
+Use the HTML and main.tsx entrypoints from the Vite example to start Bun's frontend dev server.
+
+```sh
+bun ./index.html
+
+```
+
+The plugin also works with HTML routes served by Bun.serve in development mode. Keep state definitions in a separate module as in the hot-update example above. Editing a component-only module keeps existing atom values. Editing a state definition or changing a component's runtime exports reloads the page.
 
 ## Hooks
 

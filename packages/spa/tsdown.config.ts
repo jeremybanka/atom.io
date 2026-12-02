@@ -17,6 +17,7 @@ const config: UserConfig[] = defineConfig(
 			`src/jsx-runtime.ts`,
 			`src/server.ts`,
 			`src/vite.ts`,
+			`src/bun.ts`,
 			`src/hot.ts`,
 			`src/astro.ts`,
 			`src/astro-client.ts`,
@@ -33,6 +34,7 @@ const config: UserConfig[] = defineConfig(
 		deps: {
 			neverBundle: [
 				/^node:/,
+				/^bun$/,
 				/^@atom\.io\/spa\/jsx-runtime$/,
 				/^atom\.io(?:\/|$)/,
 				/^oxc-parser$/,

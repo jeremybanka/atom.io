@@ -21,6 +21,8 @@ import TimelineExample from "./exhibits/timeline.tsx" with { type: "code" };
 import LoadableExample from "./exhibits/loadable.tsx" with { type: "code" };
 import Point from "./exhibits/point.tsx" with { type: "code" };
 import ViteConfig from "./exhibits/vite.config.ts" with { type: "code" };
+import BunConfig from "./exhibits/bunfig.toml" with { type: "code" };
+import RunBun from "./exhibits/run-bun.sh" with { type: "code" };
 import Main from "./exhibits/main.tsx" with { type: "code" };
 import Types from "./exhibits/tsconfig.json" with { type: "code" };
 import AstroConfig from "./exhibits/astro.config.ts" with { type: "code" };
@@ -55,7 +57,7 @@ import FloatingExample from "./exhibits/floating.tsx" with { type: "code" };
 
 An experimental JSX framework whose state engine is atom.io. Components run once per mounted instance. Calls to accessors inside compiled JSX subscribe the affected DOM computations; atom.io updates those computations without rerunning component setup.
 
-The npm package is named @atom.io/spa. Its browser runtime, Vite compiler, server renderer, and Astro integration are implemented here. State and general reactions belong to atom.io.
+The npm package is named @atom.io/spa. Its browser runtime, JSX compiler, Vite and Bun plugins, server renderer, and Astro integration are implemented here. State and general reactions belong to atom.io.
 
 ## Start with the Astro template
 
@@ -114,6 +116,18 @@ Define persistent tokens in their own state module:
 Import the token from a component-only view. Editing this view's JSX or handler preserves the counter value:
 
 <HotView />
+
+## Bun
+
+On Bun 1.4.5 or later, register the SPA compiler in bunfig.toml.
+
+<BunConfig />
+
+Use the HTML and main.tsx entrypoints from the Vite example to start Bun's frontend dev server.
+
+<RunBun />
+
+The plugin also works with HTML routes served by Bun.serve in development mode. Keep state definitions in a separate module as in the hot-update example above. Editing a component-only module keeps existing atom values. Editing a state definition or changing a component's runtime exports reloads the page.
 
 ## Hooks
 

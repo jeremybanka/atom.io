@@ -286,7 +286,7 @@ export default {
 				"tonnage.config.ts",
 				"breakage.config.ts",
 				"vitest.config.ts",
-				"__tests__/{astro,resumption,hmr,hmr-astro}/**/*.{ts,tsx,mjs}",
+				"__tests__/{astro,resumption,hmr,hmr-astro,hmr-bun}/**/*.{ts,tsx,mjs}",
 				"__tests__/hmr-measure/main.tsx",
 				"__tests__/types.ts",
 				"__tests__/graphics.tsx",

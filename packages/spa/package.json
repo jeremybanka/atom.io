@@ -40,6 +40,10 @@
 			"development": "./dist/development/vite.js",
 			"import": "./dist/vite.js"
 		},
+		"./bun": {
+			"types": "./dist/bun.d.ts",
+			"import": "./dist/bun.js"
+		},
 		"./hot": {
 			"types": "./dist/hot.d.ts",
 			"development": "./dist/development/hot.js",
@@ -157,7 +161,8 @@
 		"test:browser:floating": "node scripts/floating-browser-test.ts",
 		"test:browser:resumption": "node scripts/resumption-browser-test.ts && node scripts/resumption-browser-test.ts --dev",
 		"test:browser:layout": "node scripts/layout-browser-test.ts",
-		"test:browser:hmr": "node scripts/hmr-browser-test.ts && node scripts/hmr-astro-browser-test.ts",
+		"test:browser:hmr": "node scripts/hmr-browser-test.ts && node scripts/hmr-astro-browser-test.ts && pnpm test:browser:hmr:bun",
+		"test:browser:hmr:bun": "bun scripts/hmr-bun-browser-test.ts",
 		"test:browser:install": "playwright install --only-shell chromium",
 		"build:browser": "astro build --root __tests__/astro",
 		"build:browser:resumption": "astro build --root __tests__/resumption"
@@ -173,6 +178,7 @@
 		"@floating-ui/dom": "1.8.0",
 		"@jridgewell/trace-mapping": "0.3.31",
 		"@tsdown/css": "0.23.7",
+		"@types/bun": "npm:bun-types@1.4.5",
 		"@types/node": "26.6.11",
 		"@types/three": "0.187.0",
 		"@vitest/coverage-v8": "5.1.2",

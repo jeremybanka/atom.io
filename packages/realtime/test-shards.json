@@ -68,6 +68,7 @@
 		"__tests__/private/experiments/realtime-ipc/game-servers.test.tsx",
 		"__tests__/private/experiments/realtime/execution-realms.test.ts",
 		"__tests__/private/experiments/realtime/room-readiness.test.ts",
+		"__tests__/private/experiments/realtime/workers-hibernation.test.ts",
 		"__tests__/public/realtime/sqlite-batch-storage.test.ts"
 	]
 }

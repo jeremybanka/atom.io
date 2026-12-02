@@ -1,6 +1,7 @@
 import * as http from "node:http"
 
-import type { Socket } from "@atom.io/realtime"
+import { createRealtimeRouteClient, type Socket } from "@atom.io/realtime"
+import { serveRealtimeRoutes } from "@atom.io/realtime/server"
 import {
 	createDeterministicTransportAdapter,
 	createSocketIOTransportAdapter,
@@ -41,6 +42,46 @@ describe.each([
 	[`deterministic`, () => createDeterministicTransportAdapter()],
 	[`socket.io`, () => createSocketIOTransportAdapter()],
 ] as const)(`%s transport adapter contract`, (_name, createAdapter) => {
+	test(`routes authorized logical memberships and releases them on revocation`, async () => {
+		const connection = await createAdapter().connect()
+		const active: string[] = []
+		let releases = 0
+		const router = serveRealtimeRoutes({
+			socket: connection.server,
+			authorize: (address) => address.key === `cart`,
+			attach: (address) => {
+				active.push(address.key)
+				return () => {
+					releases++
+				}
+			},
+		})
+		const client = createRealtimeRouteClient(connection.client)
+		const barrier = async (): Promise<void> => {
+			const delivered = once(connection.server, `barrier`)
+			connection.client.emit(`barrier`)
+			await delivered
+		}
+		const cart = { kind: `document`, key: `cart` }
+		try {
+			client.join({ kind: `document`, key: `restricted` })
+			const release = client.join(cart)
+			client.join(cart)
+			release()
+			await barrier()
+			expect(active).toEqual([`cart`])
+			expect(releases).toBe(0)
+			router.revoke(cart)
+			expect(releases).toBe(1)
+			client.dispose()
+			await barrier()
+			expect(releases).toBe(1)
+		} finally {
+			client.dispose()
+			router.dispose()
+			await connection.dispose()
+		}
+	})
 	test(`delivers duplex events and socket observation hooks`, async () => {
 		const connection = await createAdapter().connect({
 			client: { id: `alice`, session: `alice-tab` },

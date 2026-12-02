@@ -34,11 +34,14 @@ const ASTRO_LANG_OPTIONS: Linter.Config[`languageOptions`] = {
 	},
 }
 
-const COMMON_RULES: Rules = {
-	"atom.io/exact-catch-types": ERROR,
+const ATOM_IO_SYNTAX_RULES: Rules = {
 	"atom.io/explicit-state-types": [ERROR, { permitAnnotation: true }],
 	"atom.io/naming-convention": ERROR,
+}
 
+const COMMON_RULES: Rules = {
+	...ATOM_IO_SYNTAX_RULES,
+	"atom.io/exact-catch-types": ERROR,
 	"import/newline-after-import": ERROR,
 	"import/no-duplicates": ERROR,
 	"import/extensions": [
@@ -78,9 +81,12 @@ const IGNORES: Linter.Config = {
 	ignores: LINT_IGNORES,
 }
 
+const TEMPLATE_ASTRO_SCRIPTS = `templates/spa-astro-ssr/**/*.astro/*.ts`
+
 const COMMON: Linter.Config = {
 	languageOptions: TS_LANG_OPTIONS,
 	files: [`**/*.ts{,x}`, `eslint.config.ts`],
+	ignores: [TEMPLATE_ASTRO_SCRIPTS],
 	plugins: {
 		"atom.io": AtomIOPlugin,
 		import: ImportPlugin,
@@ -139,6 +145,22 @@ const STORYBOOK: Linter.Config = {
 	},
 }
 
+const TEMPLATE_ASTRO: Linter.Config = {
+	files: [`templates/spa-astro-ssr/**/*.astro`],
+	languageOptions: ASTRO_LANG_OPTIONS,
+	plugins: { "atom.io": AtomIOPlugin, astro: AstroPlugin },
+	// Astro's type-aware parser still requires the legacy TypeScript compiler API.
+	rules: ATOM_IO_SYNTAX_RULES,
+	processor: `astro/client-side-ts`,
+}
+
+const TEMPLATE_ASTRO_CLIENT: Linter.Config = {
+	files: [TEMPLATE_ASTRO_SCRIPTS],
+	languageOptions: { parser: tsParser },
+	plugins: { "atom.io": AtomIOPlugin },
+	rules: ATOM_IO_SYNTAX_RULES,
+}
+
 const LASERTAG_ASTRO: Linter.Config = {
 	languageOptions: ASTRO_LANG_OPTIONS,
 	files: [`apps/atom.io.fyi/src/**/*.astro`],
@@ -171,6 +193,8 @@ export default [
 	NO_CONSOLE,
 	PUBLIC_TESTS,
 	STORYBOOK,
+	TEMPLATE_ASTRO,
+	TEMPLATE_ASTRO_CLIENT,
 	LASERTAG_ASTRO,
 	LASERTAG_TSX,
 ] satisfies Linter.Config[]

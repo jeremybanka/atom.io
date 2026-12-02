@@ -8,13 +8,13 @@ import {
 	marketReserveAtom,
 	productAtoms,
 	productIds,
-	purchaseOrderSelector,
-	reorderSelectors,
+	purchaseOrderUnitsSelector,
+	reorderUnitsSelectors,
 	saveStatusAtoms,
 } from "./state.ts"
 
 function PurchaseOrder(): SpaElement {
-	const total = useGetter(purchaseOrderSelector)
+	const total = useGetter(purchaseOrderUnitsSelector)
 	const marketDay = useGetter(marketDayAtom)
 	const setMarketDay = useSetter(marketDayAtom)
 	const reserve = useGetter(marketReserveAtom)
@@ -22,7 +22,7 @@ function PurchaseOrder(): SpaElement {
 	return (
 		<section class="plan-summary" aria-label="Purchase order">
 			<strong>
-				Purchase order ·{" "}
+				Purchase order ·{` `}
 				{total() === null ? `Awaiting counts` : `${total()} units`}
 			</strong>
 			<button
@@ -36,7 +36,7 @@ function PurchaseOrder(): SpaElement {
 			</button>
 			{marketDay() ? (
 				<label>
-					Reserve per product · {reserve()} units{" "}
+					Reserve per product · {reserve()} units{` `}
 					<input
 						type="range"
 						min="0"
@@ -54,7 +54,7 @@ function PurchaseOrder(): SpaElement {
 }
 
 function OrderLine(props: { id: number }): SpaElement {
-	const units = useGetter(reorderSelectors, props.id)
+	const units = useGetter(reorderUnitsSelectors, props.id)
 	return (
 		<p class="order-line">
 			{units() === null ? `Awaiting count` : `Order ${units()} units`}

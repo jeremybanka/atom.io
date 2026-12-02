@@ -18,6 +18,7 @@ export function useMutablePullService<Snapshot, Signal>(
 		snapshotSchema,
 		signalSchema,
 		clock,
+		hydrationTimeoutMs,
 		maxPendingMessages,
 		maxMessageBytes,
 	} = options ?? {}
@@ -28,10 +29,10 @@ export function useMutablePullService<Snapshot, Signal>(
 	// Each observer registers here. The headless pull shares wire subscriptions.
 	React.useEffect(() => {
 		if (!socket) return
-		const { open, options } = latest.current
-		if (!options) return open(socket)
-		return open(socket, {
-			...options,
+		const { open: openCurrent, options: currentOptions } = latest.current
+		if (!currentOptions) return openCurrent(socket)
+		return openCurrent(socket, {
+			...currentOptions,
 			onStatus: (status) => {
 				latest.current.options?.onStatus?.(status)
 			},
@@ -43,6 +44,7 @@ export function useMutablePullService<Snapshot, Signal>(
 		snapshotSchema,
 		signalSchema,
 		clock,
+		hydrationTimeoutMs,
 		maxPendingMessages,
 		maxMessageBytes,
 	])

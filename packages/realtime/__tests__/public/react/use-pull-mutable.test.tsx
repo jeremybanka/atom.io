@@ -41,18 +41,18 @@ test.each([`atom`, `family`])(
 			consumer: `user::observer` as const,
 			store: server.store,
 		}
-		const atom = (silo: Silo) =>
+		const list = (silo: Silo) =>
 			silo.mutableAtom<UList<number>>({ key: `list`, class: UList })
 		const family = (silo: Silo) =>
 			silo.mutableAtomFamily<UList<number>, string>({
 				key: `list`,
 				class: UList,
 			})
-		const allowed = server.atom({ key: `allowed`, default: [`a`] })
+		const allowedAtom = server.atom<string[]>({ key: `allowed`, default: [`a`] })
 		const stop =
 			kind === `atom`
-				? realtimeMutableProvider(config)(atom(server))
-				: realtimeMutableFamilyProvider(config)(family(server), allowed)
+				? realtimeMutableProvider(config)(list(server))
+				: realtimeMutableFamilyProvider(config)(family(server), allowedAtom)
 		const schemas = {
 			snapshotSchema: z.array(z.number()),
 			signalSchema: z.string(),
@@ -65,12 +65,12 @@ test.each([`atom`, `family`])(
 		const Observer =
 			kind === `atom`
 				? (() => {
-						const token = atom(client)
+						const listAtom = list(client)
 						return ({
 							onStatus,
 							snapshotSchema = schemas.snapshotSchema,
 						}: Props) => {
-							usePullMutable(token, { ...schemas, snapshotSchema, onStatus })
+							usePullMutable(listAtom, { ...schemas, snapshotSchema, onStatus })
 							return null
 						}
 					})()

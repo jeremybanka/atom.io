@@ -387,7 +387,10 @@ try {
 		})
 		const mobileNavigation = await navigation.isVisible()
 		if (mobileNavigation) await navigation.click()
-		await page.locator(`a[href*="/story/${orderId}"]`).first().click()
+		await page
+			.getByRole(`treegrid`, { name: `Stories`, exact: true })
+			.getByRole(`row`, { name: `Ecology Order Fulfillment`, exact: true })
+			.click()
 		if (mobileNavigation)
 			await page.getByRole(`button`, { name: /navigation menu/ }).press(`Escape`)
 		// Native iframe focus is distinct from the play function's simulated input.

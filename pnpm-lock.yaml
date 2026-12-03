@@ -532,8 +532,8 @@ importers:
         specifier: 0.1.13
         version: 0.1.13
       tsdown:
-        specifier: 0.23.7
-        version: 0.23.7(@tsdown/css@0.23.7)(oxc-resolver@11.21.2)(typescript@7.0.2)
+        specifier: 0.23.8
+        version: 0.23.8(@tsdown/css@0.23.8)(oxc-resolver@11.24.2)(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -599,8 +599,8 @@ importers:
         specifier: 10.16.0
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
       tsdown:
-        specifier: 0.23.7
-        version: 0.23.7(@tsdown/css@0.23.7)(oxc-resolver@11.21.2)(typescript@7.0.2)
+        specifier: 0.23.8
+        version: 0.23.8(@tsdown/css@0.23.8)(oxc-resolver@11.24.2)(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -636,8 +636,8 @@ importers:
         specifier: 0.1.0
         version: 0.1.0(breakage@0.10.2(supports-color@10.2.2)(zod@4.6.7))
       '@tsdown/css':
-        specifier: 0.23.7
-        version: 0.23.7(jiti@2.7.0)(postcss@8.5.33)(tsdown@0.23.7)(typescript@7.0.2)(yaml@2.9.1)
+        specifier: 0.23.8
+        version: 0.23.8(jiti@2.7.0)(postcss@8.5.33)(tsdown@0.23.8)(typescript@7.0.2)(yaml@2.9.1)
       '@types/node':
         specifier: 26.6.11
         version: 26.6.11
@@ -684,8 +684,8 @@ importers:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
       tsdown:
-        specifier: 0.23.7
-        version: 0.23.7(@tsdown/css@0.23.7)(oxc-resolver@11.21.2)(typescript@7.0.2)
+        specifier: 0.23.8
+        version: 0.23.8(@tsdown/css@0.23.8)(oxc-resolver@11.24.2)(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -727,8 +727,8 @@ importers:
         specifier: 0.1.20
         version: 0.1.20(supports-color@10.2.2)(typescript@6.0.3)(zod@4.6.7)
       tsdown:
-        specifier: 0.23.7
-        version: 0.23.7(@tsdown/css@0.23.7)(oxc-resolver@11.21.2)(typescript@6.0.3)
+        specifier: 0.23.8
+        version: 0.23.8(@tsdown/css@0.23.8)(oxc-resolver@11.24.2)(typescript@6.0.3)
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -780,8 +780,8 @@ importers:
         specifier: 0.1.20
         version: 0.1.20(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.7)
       tsdown:
-        specifier: 0.23.7
-        version: 0.23.7(@tsdown/css@0.23.7)(oxc-resolver@11.21.2)(typescript@7.0.2)
+        specifier: 0.23.8
+        version: 0.23.8(@tsdown/css@0.23.8)(oxc-resolver@11.24.2)(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -858,8 +858,8 @@ importers:
         specifier: 2.0.4
         version: 2.0.4
       tsdown:
-        specifier: 0.23.7
-        version: 0.23.7(@tsdown/css@0.23.7)(oxc-resolver@11.21.2)(typescript@7.0.2)
+        specifier: 0.23.8
+        version: 0.23.8(@tsdown/css@0.23.8)(oxc-resolver@11.24.2)(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -919,8 +919,8 @@ importers:
         specifier: 1.65.2
         version: 1.65.2
       tsdown:
-        specifier: 0.23.7
-        version: 0.23.7(@tsdown/css@0.23.7)(oxc-resolver@11.21.2)(typescript@7.0.2)
+        specifier: 0.23.8
+        version: 0.23.8(@tsdown/css@0.23.8)(oxc-resolver@11.24.2)(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -964,8 +964,8 @@ importers:
         specifier: npm:solid-js@1.9.20
         version: solid-js@1.9.20
       tsdown:
-        specifier: 0.23.7
-        version: 0.23.7(@tsdown/css@0.23.7)(oxc-resolver@11.21.2)(typescript@7.0.2)
+        specifier: 0.23.8
+        version: 0.23.8(@tsdown/css@0.23.8)(oxc-resolver@11.24.2)(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -998,8 +998,8 @@ importers:
         specifier: 0.3.31
         version: 0.3.31
       '@tsdown/css':
-        specifier: 0.23.7
-        version: 0.23.7(jiti@2.7.0)(postcss@8.5.33)(tsdown@0.23.7)(typescript@7.0.2)(yaml@2.9.1)
+        specifier: 0.23.8
+        version: 0.23.8(jiti@2.7.0)(postcss@8.5.33)(tsdown@0.23.8)(typescript@7.0.2)(yaml@2.9.1)
       '@types/node':
         specifier: 26.6.11
         version: 26.6.11
@@ -1049,8 +1049,8 @@ importers:
         specifier: 0.187.0
         version: 0.187.0
       tsdown:
-        specifier: 0.23.7
-        version: 0.23.7(@tsdown/css@0.23.7)(oxc-resolver@11.21.2)(typescript@7.0.2)
+        specifier: 0.23.8
+        version: 0.23.8(@tsdown/css@0.23.8)(oxc-resolver@11.24.2)(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -4613,8 +4613,8 @@ packages:
       next:
         optional: true
 
-  '@tsdown/css@0.23.7':
-    resolution: {integrity: sha512-Y47O40X1/jpR0D6R92NFE5KC+huaZHorIb8huy9h0X7SsZ0C9Nq83/+gtRsoB/wzfu4mNtXS/ylFDxV0I+aYlQ==}
+  '@tsdown/css@0.23.8':
+    resolution: {integrity: sha512-GTf2petDUCWj0e5aiX8Iv0Yid5SFpu1xtTe2V/P1TS7zkXstBtgEi+G2l+3ak12BdgwaaWGmNDbx2wLiv7rjfw==}
     engines: {node: ^22.18.0 || ^24.11.0 || >=26.0.0}
     peerDependencies:
       postcss: ^8.4.0
@@ -4622,7 +4622,7 @@ packages:
       postcss-modules: ^6.0.0 || ^7.0.0 || ^8.0.0 || ^9.0.0
       sass: '*'
       sass-embedded: '*'
-      tsdown: 0.23.7
+      tsdown: 0.23.8
     peerDependenciesMeta:
       postcss:
         optional: true
@@ -5357,33 +5357,33 @@ packages:
     engines: {node: '>= 22'}
     hasBin: true
 
-  '@yuku-toolchain/darwin-arm64@0.27.0':
-    resolution: {integrity: sha512-A3v83rNyHWlnJeeMBsWggZ+RZDP2BEMHIiMk+j23LqtVch24MXwg8veflkQgZ2GtCtZOxcG+NkztnsSUS4rWEQ==}
+  '@yuku-toolchain/darwin-arm64@0.29.0':
+    resolution: {integrity: sha512-/K9IaF2LUmB2czLZcWuq6qKnADbKddhHb5Bsxh2JUExPO+E7lAdRDoN4TwBUuwHMfgashiQcn9eH2DXWCZzRHw==}
     cpu: [arm64]
     os: [darwin]
 
-  '@yuku-toolchain/darwin-x64@0.27.0':
-    resolution: {integrity: sha512-u+fcqQw0uRj5irtO5f0xu5nGazYRxfBVBNIuhiONWX6Mh2izRONSNXhCwFDaYRqHunublzw2l2aQMB0n5n1t0Q==}
+  '@yuku-toolchain/darwin-x64@0.29.0':
+    resolution: {integrity: sha512-ef8gyT3QZdberECzKyzRTdo9oGQZvkBmRvGajvYW/NOoGWz4eSzQvrgtspwp81+6Kol1mpa9FK50Rv9Kthdwqw==}
     cpu: [x64]
     os: [darwin]
 
-  '@yuku-toolchain/linux-arm64@0.27.0':
-    resolution: {integrity: sha512-IPB+9LSC/sf8Sa8DtqapUgU4uTL/U94Vr5mgUsfRx59u8/4BT38cze+e5b96AlQynsdtuF4tgC0FW0TmJ2B75g==}
+  '@yuku-toolchain/linux-arm64@0.29.0':
+    resolution: {integrity: sha512-had9b9VCcAjmowzFzW/g8tc9TNDQNNwkpPgAMoCyXg4zuhdmSAMlHE5EoC0OrP7PvPejJ//Pre4NQBy/a4ewRA==}
     cpu: [arm64]
     os: [linux]
 
-  '@yuku-toolchain/linux-x64@0.27.0':
-    resolution: {integrity: sha512-fe1kN04JPBODrkRZOuI06jIqKyzcyn0ykx+tpiERDwqAh9ALWOtkgfhFjVaOQSu+guhakzY/89xjQdmfY7EJ7w==}
+  '@yuku-toolchain/linux-x64@0.29.0':
+    resolution: {integrity: sha512-GCXOrCtaFVirxrQUlQ0ztXIRBMpzgZv0alg74Enh7wqo7u7T2NONNTXdZeCuYgZMigqBbNtZM/uPPhB0khzaVA==}
     cpu: [x64]
     os: [linux]
 
-  '@yuku-toolchain/win32-arm64@0.27.0':
-    resolution: {integrity: sha512-NZmiFTF7ee45Fhnsa0BGMCpElJGg8iGYt4N3UoKj/n1vNmACcgY6NI4najNr9Jc1ulIVVvtPbo934RMlZQakrA==}
+  '@yuku-toolchain/win32-arm64@0.29.0':
+    resolution: {integrity: sha512-bw5H+NIe+amIIbW8s36t73znCZTeLN7bd64unZSLuNkcJjlEmnDTtmC6rcgGiWhIOPAdTW1e0kSohJJ0GrZs/g==}
     cpu: [arm64]
     os: [win32]
 
-  '@yuku-toolchain/win32-x64@0.27.0':
-    resolution: {integrity: sha512-7LSviI8HtHga0g7G2oT7C/SP2IoLmrg8LYPeWZkp4ljFtaWKJoTRF0Iv0cVt0dR4rehoN/+TjN4r8SoArCKvlg==}
+  '@yuku-toolchain/win32-x64@0.29.0':
+    resolution: {integrity: sha512-bayruvtdS6lNqXCpOTAUZbt8c7U3ZiJfKUvw6Yu5sMFNu5Frgz8QHoqESPfXlFfspJTKQUlZTj46u4ESegivmQ==}
     cpu: [x64]
     os: [win32]
 
@@ -5589,8 +5589,8 @@ packages:
     resolution: {integrity: sha512-tjwM5exMg6BGRI+kNmTntNsvdZS1X8BFYS6tnJ2hdH0kVxM6/eVZ2xy+FqStSWvYmtfFMDLIxurorHwDKfDz5Q==}
     engines: {node: '>=18'}
 
-  cac@7.1.0:
-    resolution: {integrity: sha512-LMDU/U2yA4IPIY8KT0NsNPWEYZvAMkbgyspxJ6btJaYV+WMDOHAZCmB0lsTObiHaRS1V/ztKAl7+TSkTqXyeoA==}
+  cac@7.1.1:
+    resolution: {integrity: sha512-8zc+h51HxpodKsA7L4PpBNd+9qlrfuUcyUDE5a793BJfN4NZgwk7v9NmrY3ptZ+Sk0+ToigxSzkb47AsEgyizw==}
     engines: {node: '>=20.19.0'}
 
   cacheable@2.5.0:
@@ -7717,8 +7717,8 @@ packages:
       slonik:
         optional: true
 
-  rolldown-plugin-dts@0.30.0:
-    resolution: {integrity: sha512-5FNezfYv5alHvrYw5Xoj4RNqbZ9F+/1jETFSohhYfRiama8tUN4mcVURmBqbZQba45t5hRdW7aSOnV6WYIj0MA==}
+  rolldown-plugin-dts@0.30.3:
+    resolution: {integrity: sha512-XiI87PbQjPZiaBvl3xvHNW/WLNuFLGd6XsNoaF4uRFSs3CGklKEQc5olF/qb+UAUCJ+6GZH3q25qP1nBEjRxaw==}
     engines: {node: ^22.18.0 || ^24.11.0 || >=26.0.0}
     peerDependencies:
       '@volar/typescript': ~2.4.0
@@ -8082,14 +8082,14 @@ packages:
     peerDependencies:
       react: ^19
 
-  tsdown@0.23.7:
-    resolution: {integrity: sha512-w9nmWyEimfqQ7/HpVeKTldAeBvWGXiaWyNP7xaxSrr0GhKxsngEyTWqk1nOruRqvqRSkdpMMkpV2BcoWfLB4Uw==}
+  tsdown@0.23.8:
+    resolution: {integrity: sha512-f8KCYyJhd1fV2tPVGbPCbWGOLtnOiAntgfQoK1e7nWnuY4MpudJB4JTPzQ4mA7ANcDs/vTCQfQXJWieZ5MVxeQ==}
     engines: {node: ^22.18.0 || ^24.11.0 || >=26.0.0}
     hasBin: true
     peerDependencies:
       '@arethetypeswrong/core': ^0.18.1
-      '@tsdown/css': 0.23.7
-      '@tsdown/exe': 0.23.7
+      '@tsdown/css': 0.23.8
+      '@tsdown/exe': 0.23.8
       '@vitejs/devtools': '*'
       publint: ^0.3.8
       tsx: '*'
@@ -8674,11 +8674,11 @@ packages:
   youch@4.1.0-beta.10:
     resolution: {integrity: sha512-rLfVLB4FgQneDr0dv1oddCVZmKjcJ6yX6mS4pU82Mq/Dt9a3cLZQ62pDBL4AUO+uVrCvtWz3ZFUL2HFAFJ/BXQ==}
 
-  yuku@0.27.0:
-    resolution: {integrity: sha512-YmSD4xYlESRi8egxzC4guegQdMhAcz1G9NUsMNrTABAIV9dQxoBzDC7ZyAG/dSG18o1Oxt4xDok2irvPy9FSJQ==}
+  yuku@0.29.0:
+    resolution: {integrity: sha512-OH6BnKyiWne+Wl66epz46J1+QfmX1MGu238R/NUsMqsLA06xz2XiaTnFpa93w2y/iT7m39Z3nntSPCbMIH53Iw==}
     engines: {node: '>=16.4.0'}
     peerDependencies:
-      '@yuku-toolchain/wasm': 0.27.0
+      '@yuku-toolchain/wasm': 0.29.0
     peerDependenciesMeta:
       '@yuku-toolchain/wasm':
         optional: true
@@ -9319,7 +9319,7 @@ snapshots:
       '@clack/prompts': 1.9.0
       '@manypkg/get-packages': 3.1.0
       '@pnpm/deps.graph-sequencer': 1100.0.1
-      cac: 7.1.0
+      cac: 7.1.1
       import-meta-resolve: 4.2.0
       launch-editor: 2.14.2
       package-manager-detector: 1.9.0
@@ -11549,12 +11549,12 @@ snapshots:
     optionalDependencies:
       '@types/ws': 8.18.2
 
-  '@tsdown/css@0.23.7(jiti@2.7.0)(postcss@8.5.33)(tsdown@0.23.7)(typescript@6.0.3)(yaml@2.9.1)':
+  '@tsdown/css@0.23.8(jiti@2.7.0)(postcss@8.5.33)(tsdown@0.23.8)(typescript@6.0.3)(yaml@2.9.1)':
     dependencies:
       lightningcss: 1.33.0
       postcss-load-config: 6.0.1(jiti@2.7.0)(postcss@8.5.33)(yaml@2.9.1)
       rolldown: 1.3.4
-      tsdown: 0.23.7(@tsdown/css@0.23.7)(oxc-resolver@11.21.2)(typescript@6.0.3)
+      tsdown: 0.23.8(@tsdown/css@0.23.8)(oxc-resolver@11.24.2)(typescript@6.0.3)
     optionalDependencies:
       postcss: 8.5.33
     transitivePeerDependencies:
@@ -11564,12 +11564,12 @@ snapshots:
       - yaml
     optional: true
 
-  '@tsdown/css@0.23.7(jiti@2.7.0)(postcss@8.5.33)(tsdown@0.23.7)(typescript@7.0.2)(yaml@2.9.1)':
+  '@tsdown/css@0.23.8(jiti@2.7.0)(postcss@8.5.33)(tsdown@0.23.8)(typescript@7.0.2)(yaml@2.9.1)':
     dependencies:
       lightningcss: 1.33.0
       postcss-load-config: 6.0.1(jiti@2.7.0)(postcss@8.5.33)(yaml@2.9.1)
       rolldown: 1.3.4
-      tsdown: 0.23.7(@tsdown/css@0.23.7)(oxc-resolver@11.21.2)(typescript@7.0.2)
+      tsdown: 0.23.8(@tsdown/css@0.23.8)(oxc-resolver@11.24.2)(typescript@7.0.2)
     optionalDependencies:
       postcss: 8.5.33
     transitivePeerDependencies:
@@ -12248,22 +12248,22 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@yuku-toolchain/darwin-arm64@0.27.0':
+  '@yuku-toolchain/darwin-arm64@0.29.0':
     optional: true
 
-  '@yuku-toolchain/darwin-x64@0.27.0':
+  '@yuku-toolchain/darwin-x64@0.29.0':
     optional: true
 
-  '@yuku-toolchain/linux-arm64@0.27.0':
+  '@yuku-toolchain/linux-arm64@0.29.0':
     optional: true
 
-  '@yuku-toolchain/linux-x64@0.27.0':
+  '@yuku-toolchain/linux-x64@0.29.0':
     optional: true
 
-  '@yuku-toolchain/win32-arm64@0.27.0':
+  '@yuku-toolchain/win32-arm64@0.29.0':
     optional: true
 
-  '@yuku-toolchain/win32-x64@0.27.0':
+  '@yuku-toolchain/win32-x64@0.29.0':
     optional: true
 
   abort-controller@3.0.0:
@@ -12556,7 +12556,7 @@ snapshots:
     dependencies:
       run-applescript: 7.1.0
 
-  cac@7.1.0: {}
+  cac@7.1.1: {}
 
   cacheable@2.5.0:
     dependencies:
@@ -12880,9 +12880,9 @@ snapshots:
 
   dset@3.1.4: {}
 
-  dts-resolver@3.0.0(oxc-resolver@11.21.2):
+  dts-resolver@3.0.0(oxc-resolver@11.24.2):
     optionalDependencies:
-      oxc-resolver: 11.21.2
+      oxc-resolver: 11.24.2
 
   dunder-proto@1.0.1:
     dependencies:
@@ -15212,26 +15212,26 @@ snapshots:
       '@reylosql/engine-win32-arm64': 0.9.0
       '@reylosql/engine-win32-x64': 0.9.0
 
-  rolldown-plugin-dts@0.30.0(oxc-resolver@11.21.2)(rolldown@1.3.4)(typescript@6.0.3):
+  rolldown-plugin-dts@0.30.3(oxc-resolver@11.24.2)(rolldown@1.3.4)(typescript@6.0.3):
     dependencies:
-      dts-resolver: 3.0.0(oxc-resolver@11.21.2)
+      dts-resolver: 3.0.0(oxc-resolver@11.24.2)
       get-tsconfig: 5.0.0-beta.6
       obug: 3.0.0
       rolldown: 1.3.4
-      yuku: 0.27.0
+      yuku: 0.29.0
     optionalDependencies:
       typescript: 6.0.3
     transitivePeerDependencies:
       - '@yuku-toolchain/wasm'
       - oxc-resolver
 
-  rolldown-plugin-dts@0.30.0(oxc-resolver@11.21.2)(rolldown@1.3.4)(typescript@7.0.2):
+  rolldown-plugin-dts@0.30.3(oxc-resolver@11.24.2)(rolldown@1.3.4)(typescript@7.0.2):
     dependencies:
-      dts-resolver: 3.0.0(oxc-resolver@11.21.2)
+      dts-resolver: 3.0.0(oxc-resolver@11.24.2)
       get-tsconfig: 5.0.0-beta.6
       obug: 3.0.0
       rolldown: 1.3.4
-      yuku: 0.27.0
+      yuku: 0.29.0
     optionalDependencies:
       typescript: 7.0.2
     transitivePeerDependencies:
@@ -15659,9 +15659,9 @@ snapshots:
       '@microsoft/tsdoc': 0.17.1
       react: 19.3.1
 
-  tsdown@0.23.7(@tsdown/css@0.23.7)(oxc-resolver@11.21.2)(typescript@6.0.3):
+  tsdown@0.23.8(@tsdown/css@0.23.8)(oxc-resolver@11.24.2)(typescript@6.0.3):
     dependencies:
-      cac: 7.1.0
+      cac: 7.1.1
       defu: 6.1.7
       empathic: 2.1.0
       hookable: 6.1.2
@@ -15669,14 +15669,14 @@ snapshots:
       obug: 3.0.0
       picomatch: 4.0.7
       rolldown: 1.3.4
-      rolldown-plugin-dts: 0.30.0(oxc-resolver@11.21.2)(rolldown@1.3.4)(typescript@6.0.3)
+      rolldown-plugin-dts: 0.30.3(oxc-resolver@11.24.2)(rolldown@1.3.4)(typescript@6.0.3)
       tinyexec: 1.4.0
       tinyglobby: 0.2.17
       tinyps: 0.5.2
       unconfig-core: 7.5.0
       verkit: 0.5.0
     optionalDependencies:
-      '@tsdown/css': 0.23.7(jiti@2.7.0)(postcss@8.5.33)(tsdown@0.23.7)(typescript@6.0.3)(yaml@2.9.1)
+      '@tsdown/css': 0.23.8(jiti@2.7.0)(postcss@8.5.33)(tsdown@0.23.8)(typescript@6.0.3)(yaml@2.9.1)
       typescript: 6.0.3
     transitivePeerDependencies:
       - '@volar/typescript'
@@ -15686,9 +15686,9 @@ snapshots:
       - tsrs
       - vue-tsc
 
-  tsdown@0.23.7(@tsdown/css@0.23.7)(oxc-resolver@11.21.2)(typescript@7.0.2):
+  tsdown@0.23.8(@tsdown/css@0.23.8)(oxc-resolver@11.24.2)(typescript@7.0.2):
     dependencies:
-      cac: 7.1.0
+      cac: 7.1.1
       defu: 6.1.7
       empathic: 2.1.0
       hookable: 6.1.2
@@ -15696,14 +15696,14 @@ snapshots:
       obug: 3.0.0
       picomatch: 4.0.7
       rolldown: 1.3.4
-      rolldown-plugin-dts: 0.30.0(oxc-resolver@11.21.2)(rolldown@1.3.4)(typescript@7.0.2)
+      rolldown-plugin-dts: 0.30.3(oxc-resolver@11.24.2)(rolldown@1.3.4)(typescript@7.0.2)
       tinyexec: 1.4.0
       tinyglobby: 0.2.17
       tinyps: 0.5.2
       unconfig-core: 7.5.0
       verkit: 0.5.0
     optionalDependencies:
-      '@tsdown/css': 0.23.7(jiti@2.7.0)(postcss@8.5.33)(tsdown@0.23.7)(typescript@7.0.2)(yaml@2.9.1)
+      '@tsdown/css': 0.23.8(jiti@2.7.0)(postcss@8.5.33)(tsdown@0.23.8)(typescript@7.0.2)(yaml@2.9.1)
       typescript: 7.0.2
     transitivePeerDependencies:
       - '@volar/typescript'
@@ -16232,14 +16232,14 @@ snapshots:
       cookie: 1.1.1
       youch-core: 0.3.3
 
-  yuku@0.27.0:
+  yuku@0.29.0:
     optionalDependencies:
-      '@yuku-toolchain/darwin-arm64': 0.27.0
-      '@yuku-toolchain/darwin-x64': 0.27.0
-      '@yuku-toolchain/linux-arm64': 0.27.0
-      '@yuku-toolchain/linux-x64': 0.27.0
-      '@yuku-toolchain/win32-arm64': 0.27.0
-      '@yuku-toolchain/win32-x64': 0.27.0
+      '@yuku-toolchain/darwin-arm64': 0.29.0
+      '@yuku-toolchain/darwin-x64': 0.29.0
+      '@yuku-toolchain/linux-arm64': 0.29.0
+      '@yuku-toolchain/linux-x64': 0.29.0
+      '@yuku-toolchain/win32-arm64': 0.29.0
+      '@yuku-toolchain/win32-x64': 0.29.0
 
   zimmerframe@1.1.5: {}
 

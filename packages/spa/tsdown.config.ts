@@ -25,6 +25,7 @@ const config: UserConfig[] = defineConfig(
 			`src/astro-resumability-server.ts`,
 			`src/astro-application.ts`,
 			`src/astro-middleware.ts`,
+			`src/style.ts`,
 		],
 		outDir: development ? `dist/development` : `dist`,
 		clean: true,

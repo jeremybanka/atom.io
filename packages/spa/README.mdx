@@ -46,6 +46,7 @@ import LayoutExample from "./exhibits/layout.tsx" with { type: "code" };
 import LayoutMain from "./exhibits/layout-main.tsx" with { type: "code" };
 import FloatingMain from "./exhibits/floating-main.tsx" with { type: "code" };
 import FloatingExample from "./exhibits/floating.tsx" with { type: "code" };
+import StyleBindings from "./exhibits/style-bindings.tsx" with { type: "code" };
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/jeremybanka/atom.io/main/apps/atom.io.fyi/public/spa/icon-512.png" alt="SPA logo" width="160" height="160" />
@@ -153,6 +154,16 @@ HTML and SVG use native DOM properties and attributes, plus className/htmlFor al
 HTML and SVG tags have element-specific attribute, event, and ref types. Event handlers receive native events with currentTarget typed as the attached element; target remains EventTarget because events can bubble from descendants. Ref callbacks receive the element on attachment and null on cleanup. Hyphenated custom tags use generic HTML attributes and HTMLElement refs and event targets. SVG presentation attributes use their literal markup spellings. Shared HTML/SVG tag names use HTML types because JSX cannot infer a namespace from parent elements.
 
 Non-null value and checked props control form state: rejected edits are restored after native handlers run, and select values are reapplied after option updates. Use defaultValue/defaultChecked for uncontrolled fields. onChange follows native input events for text, number, range inputs and textareas; selects, checkboxes, radios, and file inputs use native change events. Handlers still receive native events. onFocus/onBlur bubble through focusin/focusout, including Capture variants; explicit onFocusIn/onFocusOut names remain available. autoFocus focuses newly mounted elements. Null or undefined reflected attributes are removed.
+
+### Inline style bindings
+
+A reactive style string replaces the entire inline style attribute. Use classes or per-property bindings for reactive styling on an element whose inline style is also updated by script.
+
+Register styleCapability from @atom.io/spa/style to bind individual DOM declarations. Use CSS property names in kebab case. For a custom property, use the var- prefix in JSX, as shown with track height below. A null or undefined value removes the bound declaration. Keep a single writer per property, including shorthand properties that modify the same declarations.
+
+<StyleBindings />
+
+The accent binding leaves the slider's script-written fill alone. A full style string still replaces the attribute when it changes, after which SPA reapplies the per-property bindings. With SSR, register the capability on the server and client. The server omits the bindings and hydration applies them. Use ordinary stylesheet rules for any initial styling that needs to be visible before hydration.
 
 ## Component identity
 

@@ -78,6 +78,59 @@ Name the getter and setter after the atom: pointAtom uses getPoint and setPoint.
 
 Component children follow the same getter contract as named props. A component declaring string children reads a string for both literal text and expression children, including an explicit children attribute. Read props.children inside compiled JSX or a tracked binding for reactive updates; setup reads capture a snapshot. Deliberately function-valued children remain functions, including render callbacks.
 
+### Wrap individual children
+
+Import mapChildren from @atom.io/spa/children when a component needs to wrap or number the children it receives. Pass a function that reads props.children, then call the returned accessor from JSX to track the list and its changing children.
+
+```tsx
+import type { Children, SpaElement } from "@atom.io/spa"
+import { mapChildren } from "@atom.io/spa/children"
+
+export function ItemList(props: { children?: Children }): SpaElement {
+	let list: HTMLUListElement | null = null
+	const items = mapChildren(
+		() => props.children,
+		(child, index, key) => (
+			<li key={key} data-index={index}>
+				{child}
+			</li>
+		),
+	)
+
+	return (
+		<>
+			<button
+				type="button"
+				onClick={() => list?.children.item(0)?.scrollIntoView()}
+			>
+				Scroll to first item
+			</button>
+			<ul
+				ref={(element) => {
+					list = element
+				}}
+			>
+				{items()}
+			</ul>
+		</>
+	)
+}
+
+export function Accounts(props: { showCalendar: boolean }): SpaElement {
+	return (
+		<ItemList>
+			<span key="mail">Mail</span>
+			{props.showCalendar && <span key="calendar">Calendar</span>}
+		</ItemList>
+	)
+}
+
+```
+
+The mapper receives each renderable child, its zero-based index, and its key. Nested arrays, rendering accessors, and unkeyed fragments are flattened. Empty values contribute no item. Components remain single descriptors regardless of their output, and keyed fragments keep their contents together in one item. Pass each child's key to its wrapper to preserve identity during reordering. Keyed wrappers share one sibling list and need unique keys, while unkeyed wrappers use positional identity.
+
+To work with mounted elements, attach a ref to the parent you own and read its element children from a mounted callback or event handler. In this example each list item is a stable element you can measure or animate, even when a child component renders text or several nodes.
+
 ## Astro
 
 Register the Astro integration, which compiles .tsx and .jsx components by default:

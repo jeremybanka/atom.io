@@ -24,7 +24,9 @@
 		}
 	},
 	"exclude": [
-		"__tests__/fixtures/consumer/jsx-types.tsx"
+		"__tests__/fixtures/consumer/forwardable",
+		"__tests__/fixtures/consumer/jsx-types.tsx",
+		"exhibits/optional-props-project.ts"
 	],
 	"include": [
 		"src",

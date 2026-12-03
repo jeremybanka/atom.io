@@ -26,8 +26,7 @@ function Button(
 ): SpaElement {
 	if (`disabled` in props) {
 		// @ts-expect-error An explicitly forwarded undefined still has a key.
-		const flag: boolean = props.disabled
-		void flag
+		props.disabled.valueOf()
 	}
 	return <button disabled={props.disabled}>{props.label}</button>
 }
@@ -61,9 +60,12 @@ export function forwardOptionalProps(props: {
 	const wrongCallback = <Picker value="second" onPick={props.onPick} />
 	// @ts-expect-error A presence-sensitive prop can still reject explicit undefined.
 	const strict = <PresenceSensitive disabled={props.disabled} />
-	void [missing, wrong, wrongCallback, strict]
 	return (
 		<>
+			{missing}
+			{wrong}
+			{wrongCallback}
+			{strict}
 			<Button label="Open" disabled={props.disabled} />
 			<PresenceSensitive
 				{...(props.disabled === undefined ? {} : { disabled: props.disabled })}
@@ -72,8 +74,8 @@ export function forwardOptionalProps(props: {
 			<Picker
 				value="first"
 				onPick={(value) => {
-					const inferred: `first` = value
-					void inferred
+					const inferred: Expect<Equal<typeof value, `first`>> = true
+					return inferred
 				}}
 			/>
 		</>

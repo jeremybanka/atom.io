@@ -1,0 +1,60 @@
+{
+	"name": "@atom.io/template-spa-bun-marble-lab",
+	"version": "0.0.1",
+	"description": "A Three.js marble-run editor with SPA, Bun HMR, and Elysia.",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/jeremybanka/atom.io.git",
+		"directory": "templates/spa-bun-marble-lab"
+	},
+	"license": "MPL-2.0",
+	"type": "module",
+	"files": [
+		"src",
+		"scripts",
+		"tests",
+		"exhibits",
+		"index.html",
+		"replay.html",
+		"bunfig.toml",
+		"mise.toml",
+		"tsconfig.json",
+		"README.mdx",
+		"_gitignore"
+	],
+	"scripts": {
+		"dev": "bun src/server.ts",
+		"build": "bun scripts/build.ts",
+		"lint:types": "tsc --noEmit",
+		"test:once": "bun test tests/track.test.ts",
+		"test:browser": "bun tests/browser.ts",
+		"test:browser:install": "playwright install --only-shell chromium",
+		"verify": "bun scripts/verify.ts",
+		"verify:aot": "bun compile scripts/verify.ts --outfile ./dist/verify-run",
+		"readme:write": "galley write README.mdx",
+		"readme:check": "galley check README.mdx"
+	},
+	"dependencies": {
+		"@atom.io/spa": "workspace:*",
+		"@sinclair/typebox": "0.34.52",
+		"atom.io": "workspace:*",
+		"elysia": "1.4.31",
+		"exact-mirror": "0.2.9",
+		"file-type": "22.3.0",
+		"openapi-types": "12.1.3",
+		"three": "0.187.0"
+	},
+	"devDependencies": {
+		"@types/bun": "npm:bun-types@1.4.5",
+		"@types/three": "0.187.0",
+		"galley.md": "0.3.1",
+		"playwright": "1.65.2",
+		"typescript": "7.0.2"
+	},
+	"engines": {
+		"bun": ">=1.4.5"
+	},
+	"publishConfig": {
+		"access": "public"
+	}
+}

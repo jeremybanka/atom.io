@@ -7,6 +7,7 @@ import { stripVTControlCharacters } from "node:util"
 
 const templates = [
 	`spa-astro-ssr`,
+	`spa-bun-marble-lab`,
 	`preact-svg-editor`,
 	`react-node-backend`,
 	`react-realtime-text-editor`,

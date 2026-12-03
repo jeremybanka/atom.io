@@ -234,6 +234,35 @@ export function registerComponent<T extends Component>(
 export function refresh(id: string): void {
 	runtime?.refresh(id)
 }
+const bunModules = new Set<string>()
+const bunStateUpdates = new Set<() => void>()
+let bunUpdateTimer: ReturnType<typeof setTimeout> | undefined
+
+function scheduleBunUpdate(): void {
+	clearTimeout(bunUpdateTimer)
+	// Bun can publish adjacent file writes as separate patches. Refresh proxies
+	// before notifying observers so they never render the new state with old code.
+	bunUpdateTimer = setTimeout(() => {
+		bunUpdateTimer = undefined
+		const modules = [...bunModules]
+		const updates = [...bunStateUpdates]
+		bunModules.clear()
+		bunStateUpdates.clear()
+		for (const id of modules) refresh(id)
+		for (const flush of updates) flush()
+	}, 30)
+}
+
+export function queueBunRefresh(id: string): void {
+	bunModules.add(id)
+	scheduleBunUpdate()
+}
+
+export function queueBunState(flush: () => void): void {
+	bunStateUpdates.add(flush)
+	scheduleBunUpdate()
+}
+
 export function trackRoot(root: Root): void {
 	runtime?.track(root)
 }

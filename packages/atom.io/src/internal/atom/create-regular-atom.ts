@@ -7,6 +7,9 @@ import type {
 } from "atom.io"
 import type { Canonical } from "atom.io/foundations/canonical"
 
+import { deleteCachedValue, writeToCache } from "../caching.ts"
+import { readOrComputeValue } from "../get-state/read-or-compute-value.ts"
+import { isFn } from "../is-fn.ts"
 import { eldest, newest } from "../lineage.ts"
 import { resetInStore, setIntoStore } from "../set-state/index.ts"
 import type { RegularAtom } from "../state-types.ts"
@@ -38,11 +41,23 @@ export function createRegularAtom<T, K extends Canonical, E>(
 		)
 		return deposit(existing) as RegularAtomToken<T, K, E>
 	}
-	const subject = new StateSubject<{ newValue: T; oldValue: T }>(
-		store,
-		options.key,
-	)
-	const newAtom: RegularAtom<T, E> = {
+	const atom = registerRegularAtom(store, options, family, internalRoles)
+	const token = deposit(atom) as RegularAtomToken<T, K, E>
+	startRegularAtomEffects(store, atom, token, options.effects)
+	store.on.atomCreation.next(token)
+	return token
+}
+
+export function registerRegularAtom<T, K extends Canonical, E>(
+	store: Store,
+	options: RegularAtomOptions<T, E>,
+	family?: FamilyMetadata<K>,
+	internalRoles?: InternalRole[],
+	subject: RegularAtom<T, E>[`subject`] = new StateSubject(store, options.key),
+): RegularAtom<T, E> {
+	const { key } = options
+	const type = `atom`
+	const atom: RegularAtom<T, E> = {
 		...options,
 		type,
 		install: (s: RootStore) => {
@@ -50,38 +65,79 @@ export function createRegularAtom<T, K extends Canonical, E>(
 			return createRegularAtom(s, options, family)
 		},
 		subject,
-	} as const
-	if (family) {
-		newAtom.family = family
 	}
-	if (internalRoles) {
-		newAtom.internalRoles = internalRoles
-	}
-	target.atoms.set(key, newAtom)
+	if (family) atom.family = family
+	if (internalRoles) atom.internalRoles = internalRoles
+	const target = newest(store)
+	target.atoms.set(key, atom)
 	recordStoreChange(target, `states`, key)
-	const token = deposit(newAtom) as RegularAtomToken<T, K, E>
-	if (options.effects) {
+	return atom
+}
+
+export function startRegularAtomEffects<T, K extends Canonical, E>(
+	store: Store,
+	atom: RegularAtom<T, E>,
+	token: RegularAtomToken<T, K, E>,
+	effects: RegularAtomOptions<T, E>[`effects`],
+	quietSetup = false,
+): void {
+	if (effects) {
 		let effectIndex = 0
+		let active = true
+		const subscriptions: (() => void)[] = []
 		const cleanupFunctions: (Promise<(() => void) | void> | (() => void))[] = []
-		for (const effect of options.effects) {
+		let settingUp = quietSetup
+		const invalidateReaders = () => {
+			for (const selector of store.selectorAtoms.getRelatedKeys(atom.key) ?? [])
+				deleteCachedValue(store, selector)
+		}
+		for (const effect of effects) {
+			const subscriptionKey = `effect[${effectIndex++}]`
 			const cleanup = effect({
 				resetSelf: () => {
-					resetInStore(store, token)
+					if (!active) return
+					if (settingUp) {
+						deleteCachedValue(store, atom.key)
+						invalidateReaders()
+					} else {
+						resetInStore(store, token)
+					}
 				},
 				setSelf: (next) => {
-					setIntoStore(store, token, next)
+					if (!active) return
+					if (settingUp) {
+						const value = isFn(next)
+							? next(readOrComputeValue(store, atom, `mut`) as T)
+							: next
+						writeToCache(store, atom, value)
+						invalidateReaders()
+					} else {
+						setIntoStore(store, token, next)
+					}
 				},
-				onSet: (handle: UpdateHandler<T>) =>
-					subscribeToState(store, token, `effect[${effectIndex}]`, handle),
+				onSet: (handle: UpdateHandler<T>) => {
+					if (!active) return
+					const unsubscribe = subscribeToState(
+						store,
+						token,
+						subscriptionKey,
+						handle,
+					)
+					subscriptions.push(unsubscribe)
+					return unsubscribe
+				},
 				token: token as any,
 				store: eldest(store),
 			})
 			if (cleanup) {
 				cleanupFunctions.push(cleanup)
 			}
-			++effectIndex
 		}
-		newAtom.cleanup = () => {
+		settingUp = false
+		atom.cleanup = () => {
+			if (!active) return
+			active = false
+			for (const unsubscribe of subscriptions) unsubscribe()
 			for (const cleanup of cleanupFunctions) {
 				if (cleanup instanceof Promise) {
 					void cleanup.then((loaded) => loaded?.())
@@ -91,6 +147,4 @@ export function createRegularAtom<T, K extends Canonical, E>(
 			}
 		}
 	}
-	store.on.atomCreation.next(token)
-	return token
 }

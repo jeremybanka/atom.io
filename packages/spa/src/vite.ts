@@ -1,19 +1,97 @@
-import type { Plugin } from "vite"
+import type { ModuleNode, Plugin } from "vite"
 
 import { compile } from "./compiler.ts"
-import { hotModule, requiresModuleReload } from "./compiler-hmr.ts"
+import {
+	canReplaceHotState,
+	describeHotState,
+	type HotStateBoundary,
+	prepareHotModule,
+	requiresModuleReload,
+} from "./compiler-hmr.ts"
 
 export interface SpaPluginOptions {
 	include?: RegExp
+	experimentalStateHmr?: boolean
 }
 export default function spa(options: SpaPluginOptions = {}): Plugin {
 	const include = options.include ?? /\.[jt]sx$/
 	let development = false
 	const signatures = new Map<string, string>()
+	const stateModules = new Map<string, HotStateBoundary>()
+	const canReplaceState = (id: string): boolean =>
+		development &&
+		options.experimentalStateHmr === true &&
+		!id.includes(`/node_modules/`) &&
+		/\.[cm]?[jt]sx?$/.test(id)
+	let pendingUpdate:
+		| {
+				modules: Set<ModuleNode>
+				timer: ReturnType<typeof setTimeout>
+				resolve(modules: ModuleNode[]): void
+		  }
+		| undefined
+	function batchHotUpdate(modules: ModuleNode[]): Promise<ModuleNode[]> {
+		// Vite reports one event per changed file. Send a multi-file save in one
+		// update so its new state and component code reach the browser together.
+		const affected = pendingUpdate?.modules ?? new Set<ModuleNode>()
+		for (const mod of modules) affected.add(mod)
+		if (pendingUpdate) {
+			clearTimeout(pendingUpdate.timer)
+			pendingUpdate.resolve([])
+		}
+		return new Promise((resolve) => {
+			pendingUpdate = {
+				modules: affected,
+				resolve,
+				timer: setTimeout(() => {
+					pendingUpdate = undefined
+					resolve([...affected])
+				}, 30),
+			}
+		})
+	}
 	const matches = (id: string): boolean => {
 		include.lastIndex = 0
 		return !id.includes(`/node_modules/`) && include.test(id.split(`?`)[0])
 	}
+	function prepare(source: string, id: string) {
+		const compiled = matches(id) ? compile(source, id) : undefined
+		const hot = prepareHotModule(
+			source,
+			id,
+			development ? compiled : undefined,
+			canReplaceState(id) ? stateModules.has(id) : undefined,
+		)
+		return { compiled, ...hot }
+	}
+
+	function transform(
+		code: string,
+		id: string,
+		environment?: { ssr?: boolean | undefined },
+	) {
+		if (!development || environment?.ssr)
+			return matches(id) ? compile(code, id) : undefined
+		const { compiled, component, state } = prepare(code, id)
+		const key = id.split(`?`)[0]
+		if (component) signatures.set(key, component.exports.join(`\0`))
+		else if (id === key) signatures.delete(key)
+		if (!state)
+			return component ? { code: component.code, map: component.map } : compiled
+
+		stateModules.set(key, describeHotState(state, component?.exports))
+		const result = component ?? state
+		return {
+			code: `${result.code}
+if (import.meta.hot) {
+${component ? `` : `import.meta.hot.accept();`}
+import.meta.hot.on("vite:afterUpdate", ${state.flush});
+}
+`,
+			map: result.map,
+		}
+	}
+
 	return {
 		name: `spa`,
 		enforce: `pre`,
@@ -39,47 +117,47 @@ export default function spa(options: SpaPluginOptions = {}): Plugin {
 				}
 			},
 		},
-		transform(code, id, environment) {
-			if (!matches(id)) return
-			const compiled = compile(code, id)
-			if (development && !environment?.ssr) {
-				const key = id.split(`?`)[0]
-				const hot = hotModule(compiled.code, id, compiled.map)
-				if (hot) {
-					signatures.set(key, hot.exports.join(`\0`))
-					return { code: hot.code, map: hot.map }
-				}
-				if (id === key) signatures.delete(key)
-			}
-			return compiled
-		},
-		async handleHotUpdate({ server, file, read }) {
-			if (matches(file)) {
-				try {
-					const compiled = compile(await read(), file)
-					const hot = development
-						? hotModule(compiled.code, file, compiled.map)
-						: undefined
-					if (hot && signatures.get(file) === hot.exports.join(`\0`)) return
-				} catch (error) {
-					server.ws.send({
-						type: `error`,
-						err: {
-							message: String(error),
-							stack: error instanceof Error ? (error.stack ?? ``) : ``,
-							id: file,
-						},
-					})
-					return []
-				}
-				server.ws.send({ type: `full-reload` })
+		transform: options.experimentalStateHmr
+			? { order: `pre`, handler: transform }
+			: transform,
+		async handleHotUpdate({ server, file, read, modules }) {
+			const jsx = matches(file)
+			if (
+				!jsx &&
+				(file.includes(`/node_modules/`) || !/\.[cm]?[jt]sx?$/.test(file))
+			)
+				return
+			let source: string
+			let next: ReturnType<typeof prepare>
+			try {
+				source = await read()
+				next = prepare(source, file)
+			} catch (error) {
+				server.ws.send({
+					type: `error`,
+					err: {
+						message: String(error),
+						stack: error instanceof Error ? (error.stack ?? ``) : ``,
+						id: file,
+					},
+				})
 				return []
 			}
+			const { component, state } = next
+			// Let Vite show a syntax error without navigating away.
+			if (state === null) return
+			const previous = stateModules.get(file)
+			const sameComponents =
+				component && signatures.get(file) === component.exports.join(`\0`)
 			if (
-				!file.includes(`/node_modules/`) &&
-				/\.[cm]?[jt]sx?$/.test(file) &&
-				requiresModuleReload(await read(), file)
-			) {
+				state &&
+				previous &&
+				canReplaceHotState(previous, describeHotState(state, component?.exports))
+			)
+				return batchHotUpdate(modules)
+			if (!state && !previous && sameComponents)
+				return options.experimentalStateHmr ? batchHotUpdate(modules) : undefined
+			if (jsx || state || previous || requiresModuleReload(source, file)) {
 				server.ws.send({ type: `full-reload` })
 				return []
 			}

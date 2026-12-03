@@ -161,8 +161,8 @@
 		"test:browser:floating": "node scripts/floating-browser-test.ts",
 		"test:browser:resumption": "node scripts/resumption-browser-test.ts && node scripts/resumption-browser-test.ts --dev",
 		"test:browser:layout": "node scripts/layout-browser-test.ts",
-		"test:browser:hmr": "node scripts/hmr-browser-test.ts && node scripts/hmr-astro-browser-test.ts && pnpm test:browser:hmr:bun",
-		"test:browser:hmr:bun": "bun scripts/hmr-bun-browser-test.ts",
+		"test:browser:hmr": "node scripts/hmr-browser-test.ts && node scripts/hmr-state-browser-test.ts && node scripts/hmr-astro-browser-test.ts && pnpm test:browser:hmr:bun",
+		"test:browser:hmr:bun": "bun scripts/hmr-bun-browser-test.ts && bun scripts/hmr-state-browser-test.ts --bun",
 		"test:browser:install": "playwright install --only-shell chromium",
 		"build:browser": "astro build --root __tests__/astro",
 		"build:browser:resumption": "astro build --root __tests__/resumption"

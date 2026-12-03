@@ -22,6 +22,13 @@ import LoadableExample from "./exhibits/loadable.tsx" with { type: "code" };
 import Point from "./exhibits/point.tsx" with { type: "code" };
 import ViteConfig from "./exhibits/vite.config.ts" with { type: "code" };
 import BunConfig from "./exhibits/bunfig.toml" with { type: "code" };
+import BunStateHmr from "./exhibits/bun-state-hmr.ts" with { type: "code" };
+import BunStateConfig from "./exhibits/bunfig-state-hmr.toml" with {
+  type: "code",
+};
+import CreateBunTemplate from "./exhibits/create-bun-template.sh" with {
+  type: "code",
+};
 import RunBun from "./exhibits/run-bun.sh" with { type: "code" };
 import Main from "./exhibits/main.tsx" with { type: "code" };
 import Types from "./exhibits/tsconfig.json" with { type: "code" };
@@ -107,7 +114,9 @@ The development plugin keeps SPA and atom.io outside dependency prebundling so r
 
 Hot updates rerun affected roots, including scene roots and independent Astro islands, with the same store and props source. Old scopes release subscriptions, listeners, refs, and onCleanup callbacks before replacement. Atoms, persistent family members, and timeline history remain; DOM-local values and component-owned family members disposed by cleanup reset. A failed hot setup displays an error while keeping its store available for the next edit.
 
-Keep state definitions and Astro store factories in separate modules from component-only views. State declarations, mixed runtime exports, re-exports, changed export boundaries, and top-level side effects use full reloads. Type-only exports are allowed. A component-only edit inside a mounted scene rebuilds the scene children under the existing host. The enclosing DOM, its focus, and the store survive. Shared components refresh each consuming scene. An edit also used by the enclosing view refreshes that view. A failed scene setup releases the partial scene and can recover under the same host on the next edit.
+By default, state declarations, mixed runtime exports, re-exports, changed export boundaries, and top-level side effects use full reloads. Type-only exports are allowed. A component-only edit inside a mounted scene rebuilds the scene children under the existing host. The enclosing DOM, its focus, and the store survive. Shared components refresh each consuming scene. An edit also used by the enclosing view refreshes that view. A failed scene setup releases the partial scene and can recover under the same host on the next edit.
+
+The Vite plugin's experimentalStateHmr option enables per-definition hot replacement for ordinary atoms, atom families, readonly pure selectors, and readonly pure selector families in the implicit store. Direct factory calls with literal keys can share a module with components, other state definitions, and ordinary exports. An edited definition replaces its cached value and live family members, clears timelines that own the replaced atoms, and refreshes dependent reads. Unrelated definitions and timelines keep their values. Removed declarations stay registered until a full reload. Fingerprints track the factory call, including inline type arguments. The plugin uses the existing reload fallback for edits to unsupported runtime code.
 
 Define persistent tokens in their own state module:
 
@@ -127,7 +136,17 @@ Use the HTML and main.tsx entrypoints from the Vite example to start Bun's front
 
 <RunBun />
 
-The plugin also works with HTML routes served by Bun.serve in development mode. Keep state definitions in a separate module as in the hot-update example above. Editing a component-only module keeps existing atom values. Editing a state definition or changing a component's runtime exports reloads the page.
+The plugin also works with HTML routes served by Bun.serve in development mode. By default, component-only edits keep existing atom values, and edits to state definitions or the component's runtime exports reload the page.
+
+For experimental per-definition replacement, add a bun-state-hmr.ts plugin module and register that file in bunfig.toml. It supports the same state definitions and shared modules as the Vite option.
+
+<BunStateHmr />
+
+<BunStateConfig />
+
+The Marble Lab starter uses per-definition HMR in a Three.js track editor. It includes an Elysia API and exports replays as standalone HTML files.
+
+<CreateBunTemplate />
 
 ## Hooks
 

@@ -22,6 +22,9 @@ export function createRegularAtomFamily<T, K extends Canonical, E>(
 	store: RootStore,
 	options: RegularAtomFamilyOptions<T, K, E>,
 	internalRoles?: string[],
+	subject: Subject<
+		AtomLifecycleEvent<RegularAtomToken<T, K, E>>
+	> = new Subject(),
 ): RegularAtomFamilyToken<T, K, E> {
 	const familyToken: RegularAtomFamilyToken<T, K, E> = {
 		key: options.key,
@@ -38,27 +41,15 @@ export function createRegularAtomFamily<T, K extends Canonical, E>(
 		)
 	}
 
-	const subject = new Subject<AtomLifecycleEvent<RegularAtomToken<T, K, E>>>()
-
 	const create = <Key extends K>(key: Key): RegularAtomToken<T, Key, E> => {
 		const subKey = stringifyJson(key)
 		const family: FamilyMetadata<Key> = { key: options.key, subKey }
-		const fullKey = `${options.key}(${subKey})`
 		const target = newest(store)
-
-		const def = options.default
-		const individualOptions: RegularAtomOptions<T, E> = {
-			key: fullKey,
-			default: isFn(def) ? () => def(key) : def,
-		}
-		if (options.effects) {
-			individualOptions.effects = options.effects(key)
-		}
-		if (options.catch) {
-			individualOptions.catch = options.catch
-		}
-
-		return createRegularAtom(target, individualOptions, family)
+		return createRegularAtom(
+			target,
+			regularAtomFamilyMemberOptions(options, key, subKey),
+			family,
+		)
 	}
 
 	const atomFamily: RegularAtomFamily<T, K, E> = {
@@ -76,4 +67,19 @@ export function createRegularAtomFamily<T, K extends Canonical, E>(
 		store.defaults.set(options.key, options.default)
 	}
 	return familyToken
+}
+
+export function regularAtomFamilyMemberOptions<T, K extends Canonical, E>(
+	options: RegularAtomFamilyOptions<T, K, E>,
+	key: K,
+	subKey: string,
+): RegularAtomOptions<T, E> {
+	const def = options.default
+	const member: RegularAtomOptions<T, E> = {
+		key: `${options.key}(${subKey})`,
+		default: isFn(def) ? () => def(key) : def,
+	}
+	if (options.effects) member.effects = options.effects(key)
+	if (options.catch) member.catch = options.catch
+	return member
 }

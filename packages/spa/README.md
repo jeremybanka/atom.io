@@ -213,6 +213,39 @@ export default defineConfig({ plugins: [spa()] })
 
 ```
 
+With exactOptionalPropertyTypes enabled, giving an optional prop the value undefined is different from omitting it. Use ForwardableProps on a component's props type to accept explicit undefined for all its optional props, or include undefined on the specific optional props you want to forward. Required props keep their declared types. If the receiving component checks whether an optional key is present, omit the key with a conditional spread instead.
+
+```tsx
+import type { ForwardableProps, SpaElement } from "@atom.io/spa"
+
+function Button(
+	props: ForwardableProps<{ label: string; disabled?: boolean }>,
+): SpaElement {
+	return <button disabled={props.disabled}>{props.label}</button>
+}
+
+export function SubmitButton(props: { busy?: boolean }): SpaElement {
+	return <Button label="Submit" disabled={props.busy} />
+}
+
+```
+
+Projects that treat omitted props and explicit undefined alike can opt in for all SPA JSX call sites. Include the following module augmentation in the consuming project's TypeScript configuration.
+
+```ts
+import type { ForwardableProps } from "@atom.io/spa"
+
+// eslint-disable-next-line quotes -- TypeScript module augmentation requires a string literal.
+declare module "@atom.io/spa/jsx-runtime" {
+	namespace JSX {
+		type LibraryManagedAttributes<_Component, Props> = ForwardableProps<Props>
+	}
+}
+
+```
+
+This augmentation widens JSX call sites across the project. SPA still preserves explicitly present keys. If a component uses a property-presence check to narrow an optional prop, check its value instead or use the per-component approach above.
+
 Add a host element in index.html, then mount the same counter from main.tsx:
 
 ```html

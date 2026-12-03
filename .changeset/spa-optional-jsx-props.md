@@ -2,4 +2,4 @@
 "@atom.io/spa": patch
 ---
 
-Allow JSX to forward undefined to optional component props with exactOptionalPropertyTypes enabled while preserving required props and generic callback inference.
+Export the ForwardableProps utility type so components can opt into accepting explicit undefined for their optional props when used with exactOptionalPropertyTypes.

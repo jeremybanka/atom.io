@@ -156,7 +156,20 @@ export default defineConfig({ plugins: [spa()] })
 
 ```
 
-With exactOptionalPropertyTypes enabled, JSX accepts explicit undefined for optional component props so wrappers can forward them directly. Required props stay required, and the component's declared props type still applies when calling it as a function.
+With exactOptionalPropertyTypes enabled, giving an optional prop the value undefined is different from omitting it. Use ForwardableProps on a component's props type to accept explicit undefined for all its optional props, or include undefined on the specific optional props you want to forward. Required props keep their declared types. If the receiving component checks whether an optional key is present, omit the key with a conditional spread instead.
+
+```tsx
+import type { ForwardableProps } from "@atom.io/spa"
+
+function Button(props: ForwardableProps<{ label: string; disabled?: boolean }>) {
+	return <button disabled={props.disabled}>{props.label}</button>
+}
+
+export function SubmitButton(props: { busy?: boolean }) {
+	return <Button label="Submit" disabled={props.busy} />
+}
+
+```
 
 Add a host element in index.html, then mount the same counter from main.tsx:
 

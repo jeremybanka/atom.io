@@ -2,6 +2,7 @@ import type {
 	Accessor,
 	Children,
 	Component,
+	ForwardableProps,
 	Fragment,
 	SpaElement,
 } from "@atom.io/spa"
@@ -20,15 +21,32 @@ export type FragmentOutput = Expect<Equal<ReturnType<typeof Fragment>, Children>
 
 export const descriptor: SpaElement = <span>content</span>
 
-function Button(props: { label: string; disabled?: boolean }): SpaElement {
+function Button(
+	props: ForwardableProps<{ label: string; disabled?: boolean }>,
+): SpaElement {
+	if (`disabled` in props) {
+		// @ts-expect-error An explicitly forwarded undefined still has a key.
+		const flag: boolean = props.disabled
+		void flag
+	}
 	return <button disabled={props.disabled}>{props.label}</button>
 }
 
-function Picker<Value extends string>(props: {
-	value: Value
-	onPick?: (value: Value) => void
-}): SpaElement {
+function Picker<Value extends string>(
+	props: ForwardableProps<{
+		value: Value
+		onPick?: (value: Value) => void
+	}>,
+): SpaElement {
 	return <button onClick={() => props.onPick?.(props.value)} />
+}
+
+function PresenceSensitive(props: { disabled?: boolean }): SpaElement {
+	return `disabled` in props ? (
+		<span>{props.disabled.toString()}</span>
+	) : (
+		<span />
+	)
 }
 
 export function forwardOptionalProps(props: {
@@ -41,12 +59,15 @@ export function forwardOptionalProps(props: {
 	const wrong = <Button label="Open" disabled="yes" />
 	// @ts-expect-error A generic callback must accept the selected value.
 	const wrongCallback = <Picker value="second" onPick={props.onPick} />
-	// @ts-expect-error The component's own prop type still distinguishes omission.
-	const direct = Button({ label: `Open`, disabled: undefined })
-	void [missing, wrong, wrongCallback, direct]
+	// @ts-expect-error A presence-sensitive prop can still reject explicit undefined.
+	const strict = <PresenceSensitive disabled={props.disabled} />
+	void [missing, wrong, wrongCallback, strict]
 	return (
 		<>
 			<Button label="Open" disabled={props.disabled} />
+			<PresenceSensitive
+				{...(props.disabled === undefined ? {} : { disabled: props.disabled })}
+			/>
 			<Picker value="first" onPick={props.onPick} />
 			<Picker
 				value="first"

@@ -23,6 +23,7 @@ import Point from "./exhibits/point.tsx" with { type: "code" };
 import ViteConfig from "./exhibits/vite.config.ts" with { type: "code" };
 import Main from "./exhibits/main.tsx" with { type: "code" };
 import Types from "./exhibits/tsconfig.json" with { type: "code" };
+import OptionalProps from "./exhibits/optional-props.tsx" with { type: "code" };
 import AstroConfig from "./exhibits/astro.config.ts" with { type: "code" };
 import AsyncAstro from "./exhibits/async-astro.tsx" with { type: "code" };
 import Counter from "./exhibits/Counter.tsx" with { type: "code" };
@@ -95,7 +96,9 @@ Add @atom.io/spa and atom.io to the application's dependencies. The spa plugin i
 
 <Types />
 
-With exactOptionalPropertyTypes enabled, JSX accepts explicit undefined for optional component props so wrappers can forward them directly. Required props stay required, and the component's declared props type still applies when calling it as a function.
+With exactOptionalPropertyTypes enabled, giving an optional prop the value undefined is different from omitting it. Use ForwardableProps on a component's props type to accept explicit undefined for all its optional props, or include undefined on the specific optional props you want to forward. Required props keep their declared types. If the receiving component checks whether an optional key is present, omit the key with a conditional spread instead.
+
+<OptionalProps />
 
 Add a host element in index.html, then mount the same counter from main.tsx:
 

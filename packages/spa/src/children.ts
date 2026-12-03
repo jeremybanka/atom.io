@@ -12,8 +12,13 @@ export function mapChildren(
 ): Accessor<Children[]> {
 	return () => {
 		const mapped: Children[] = []
+		let index = 0
 		function append(value: Children): void {
-			if (value == null || typeof value === `boolean`) return
+			if (value == null || typeof value === `boolean`) {
+				// Keep the renderer's positional slot without advancing the item index.
+				mapped.push(value)
+				return
+			}
 			if (typeof value === `function`) {
 				append(value())
 				return
@@ -31,7 +36,7 @@ export function mapChildren(
 				(!element.type || element.type === Fragment)
 			)
 				append(element.props[`children`])
-			else mapped.push(map(child, mapped.length, key))
+			else mapped.push(map(child, index++, key))
 		}
 		append(read())
 		return mapped

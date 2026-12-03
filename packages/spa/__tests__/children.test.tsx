@@ -117,13 +117,66 @@ it(`maps lazy renderable text leaves only when the returned accessor is read`, (
 	const map = vi.fn((child: Children) => child)
 	const items = mapChildren(read, map)
 	expect(read).not.toHaveBeenCalled()
-	expect(items()).toEqual([0, `x`, 2n, ``])
+	expect(items()).toEqual([0, `x`, 2n, true, undefined, ``])
 	expect(map.mock.calls.map((call) => [...call])).toEqual([
 		[0, 0, undefined],
 		[`x`, 1, undefined],
 		[2n, 2, undefined],
 		[``, 3, undefined],
 	])
+})
+
+it(`preserves unkeyed wrappers after a conditional toggles between one item and a hole`, () => {
+	const silo = new Silo({
+		name: `positional children`,
+		lifespan: `ephemeral`,
+		isProduction: true,
+	})
+	const showAtom = silo.atom<boolean>({ key: `show`, default: false })
+	const setup = vi.fn<(title: string) => void>()
+	function Row(props: { title: string }) {
+		setup(props.title)
+		return <input defaultValue={props.title} />
+	}
+	function List(props: { children: Children }) {
+		const items = mapChildren(
+			() => props.children,
+			(child, index) => <li data-index={index}>{child}</li>,
+		)
+		return <ul>{items()}</ul>
+	}
+	function App() {
+		const show = useGetter(showAtom)
+		return (
+			<List>
+				<Row title="Mail" />
+				{show() && <Row title="Calendar" />}
+				<Row title="Contacts" />
+			</List>
+		)
+	}
+
+	const host = document.createElement(`div`)
+	const root = render(App, host, { store: silo.store })
+	try {
+		const contacts = host.querySelectorAll(`li`)[1]
+		const input = contacts.querySelector(`input`)!
+		input.value = `My contacts`
+		for (const shown of [true, false]) {
+			silo.setState(showAtom, shown)
+			root.flush()
+			const rows = [...host.querySelectorAll(`li`)]
+			expect(rows.at(-1)).toBe(contacts)
+			expect(contacts.querySelector(`input`)).toBe(input)
+			expect(input.value).toBe(`My contacts`)
+			expect(rows.map((row) => Number(row.dataset[`index`]))).toEqual(
+				shown ? [0, 1, 2] : [0, 1],
+			)
+		}
+		expect(setup.mock.calls).toEqual([[`Mail`], [`Contacts`], [`Calendar`]])
+	} finally {
+		root.dispose()
+	}
 })
 
 it(`maps through an explicitly named unkeyed Fragment`, () => {

@@ -78,6 +78,63 @@ Name the getter and setter after the atom: pointAtom uses getPoint and setPoint.
 
 Component children follow the same getter contract as named props. A component declaring string children reads a string for both literal text and expression children, including an explicit children attribute. Read props.children inside compiled JSX or a tracked binding for reactive updates; setup reads capture a snapshot. Deliberately function-valued children remain functions, including render callbacks.
 
+### Wrap individual children
+
+Import mapChildren from @atom.io/spa/children when a component needs to wrap or number the children it receives. Pass a function that reads props.children, then call the returned accessor from JSX to track the list and its changing children.
+
+```tsx
+import type { Children, SpaElement } from "@atom.io/spa"
+import { mapChildren } from "@atom.io/spa/children"
+
+export function ItemList(props: { children?: Children }): SpaElement {
+	let list: HTMLUListElement | null = null
+	const items = mapChildren(
+		() => props.children,
+		(child, index, key) => (
+			<li key={key} data-index={index}>
+				{child}
+			</li>
+		),
+	)
+
+	return (
+		<>
+			<button
+				type="button"
+				onClick={() => list?.children.item(0)?.scrollIntoView()}
+			>
+				Scroll to first item
+			</button>
+			<ul
+				ref={(element) => {
+					list = element
+				}}
+			>
+				{items()}
+			</ul>
+		</>
+	)
+}
+
+export function Accounts(props: { showCalendar: boolean }): SpaElement {
+	return (
+		<ItemList>
+			<span key="mail">Mail</span>
+			{props.showCalendar && <span key="calendar">Calendar</span>}
+		</ItemList>
+	)
+}
+
+```
+
+The mapper receives each renderable child, its zero-based item index, and its key. Nested arrays, rendering accessors, and unkeyed fragments are flattened. Booleans, null, and undefined reserve their positions without calling the mapper or advancing its index. A zero-length string is a text child and receives a wrapper. Components remain single descriptors regardless of their output, and keyed fragments keep their contents together in one item.
+
+The helper calls functions in its input as zero-argument rendering accessors, as the renderer does. When a component takes a render callback with arguments, call it according to that component's contract before passing its resulting renderable children to mapChildren.
+
+Pass each child's key to its wrapper to preserve identity during reordering or when a nested collection changes length. Keyed wrappers share one sibling list and need unique Canonical keys. Unkeyed wrappers use positional identity, so toggling a conditional between an empty value and a single item leaves later sibling positions intact.
+
+To work with mounted elements, attach a ref to the parent you own and read its element children from a mounted callback or event handler. You can use the same DOM pattern without adding wrappers. It reads the elements actually mounted under that parent, including multiple elements from a component and excluding text nodes. In this example each rendered list item provides one element to measure or animate.
+
 ## Astro
 
 Register the Astro integration, which compiles .tsx and .jsx components by default:

@@ -218,6 +218,49 @@ export default function HotCounter(): SpaElement {
 
 ```
 
+### Storybook
+
+Use Storybook 11's HTML/Vite framework to run SPA stories in the HTML preview. Add storybook, @storybook/html-vite, and @storybook/addon-docs as development dependencies. Register the SPA compiler in .storybook/main.ts so the same JSX syntax works in components and stories.
+
+```ts
+import spa from "@atom.io/spa/vite"
+import type { UserConfig } from "vite"
+import { mergeConfig } from "vite"
+
+export default {
+	stories: [`../src/**/*.stories.tsx`],
+	framework: `@storybook/html-vite`,
+	addons: [`@storybook/addon-docs`],
+	viteFinal: (config: UserConfig): UserConfig =>
+		mergeConfig(config, { plugins: [spa()] }),
+}
+
+```
+
+Pass the SPA component to stage from @atom.io/spa/storybook and use the result as the story's render function. Declare argTypes to provide Controls and describe props in Autodocs. The HTML preview reads these definitions directly.
+
+```tsx
+import { stage } from "@atom.io/spa/storybook"
+
+function Welcome(props: { label: string }) {
+	return <button type="button">{props.label}</button>
+}
+
+export default {
+	title: "Components/Welcome",
+	render: stage(Welcome),
+	tags: ["autodocs"],
+	argTypes: {
+		label: { control: "text", description: "Label shown on the button" },
+	},
+}
+
+export const Default = { args: { label: "Welcome" } }
+
+```
+
+Storybook arg updates flow through SPA's reactive props and preserve the mounted component and its state. Storybook's remount action gives the story a fresh SPA root. Removing the host disposes the root and its subscriptions. Pass SPA root options as the second argument to stage when a story needs capabilities or a store.
+
 ## Hooks
 
 | API                           | Contract                                                                                                                 |

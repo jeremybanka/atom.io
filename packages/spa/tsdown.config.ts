@@ -17,6 +17,7 @@ const config: UserConfig[] = defineConfig(
 			`src/jsx-runtime.ts`,
 			`src/server.ts`,
 			`src/vite.ts`,
+			`src/storybook.ts`,
 			`src/hot.ts`,
 			`src/astro.ts`,
 			`src/astro-client.ts`,

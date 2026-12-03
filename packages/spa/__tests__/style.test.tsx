@@ -5,6 +5,15 @@ import { expect, it } from "vitest"
 
 import { styleCapability } from "../src/style.ts"
 
+it.each([`dom`, `konva`])(
+	`rejects a target without a styleable DOM node (%s)`,
+	(kind) => {
+		expect(() => styleCapability().attach({ kind, node: {} })).toThrow(
+			`spa/style: expected a styleable DOM element`,
+		)
+	},
+)
+
 it(`updates, clears, and removes individual bindings without erasing script-owned declarations`, () => {
 	const silo = new Silo({
 		name: `style-bindings`,
@@ -20,6 +29,7 @@ it(`updates, clears, and removes individual bindings without erasing script-owne
 		return (
 			<input
 				type="range"
+				style:opacity={0.5}
 				{...(getBound() ? { "style:--fill": getWidth() } : {})}
 			/>
 		)
@@ -47,6 +57,7 @@ it(`updates, clears, and removes individual bindings without erasing script-owne
 		root.flush()
 		expect(style.getPropertyValue(`--fill`)).toBe(``)
 		expect(style.getPropertyValue(`--pan`)).toBe(`12px`)
+		expect(style.opacity).toBe(`0.5`)
 	} finally {
 		root.dispose()
 	}

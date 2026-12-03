@@ -29,7 +29,7 @@
 		"@atom.io/react": "workspace:*",
 		"@atom.io/realtime": "workspace:*",
 		"@lexical/react": "0.53.0",
-		"@lexical/selection": "0.53.0",
+		"@lexical/selection": "0.54.0",
 		"atom.io": "workspace:*",
 		"lexical": "0.53.0",
 		"react": "19.3.1",

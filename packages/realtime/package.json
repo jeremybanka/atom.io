@@ -83,7 +83,7 @@
 		"@atom.io/react": "workspace:*",
 		"@atom.io/solid": "workspace:*",
 		"@atom.io/spa": "workspace:*",
-		"@lexical/react": "0.53.0",
+		"@lexical/react": "0.54.0",
 		"@lexical/selection": "0.53.0",
 		"@testing-library/dom": "10.4.2",
 		"@testing-library/react": "16.3.3",

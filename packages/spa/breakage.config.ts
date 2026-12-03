@@ -3,7 +3,10 @@ import type { BreakageConfig } from "breakage"
 import { defineConfig, semverPolicy } from "breakage"
 
 const suite = {
-	files: [`__tests__/fixtures/consumer/*`],
+	files: [
+		`__tests__/fixtures/consumer/**/*`,
+		`exhibits/optional-props-project.ts`,
+	],
 	command: `node __tests__/fixtures/consumer/check.ts`,
 }
 const graphicsSuite = {

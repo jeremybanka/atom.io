@@ -7,6 +7,7 @@ const config: UserConfig[] = defineConfig(
 	[false, true].map((development): UserConfig => ({
 		entry: [
 			`src/index.ts`,
+			`src/capability-boundary.ts`,
 			`src/renderer.ts`,
 			`src/konva.ts`,
 			`src/three.ts`,

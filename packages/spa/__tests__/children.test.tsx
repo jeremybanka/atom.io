@@ -125,3 +125,18 @@ it(`maps lazy renderable text leaves only when the returned accessor is read`, (
 		[``, 3, undefined],
 	])
 })
+
+it(`maps through an explicitly named unkeyed Fragment`, () => {
+	const first = <span key="first" />
+	const last = <span key="last" />
+	const items = mapChildren(
+		() => (
+			<Fragment>
+				{first}
+				{last}
+			</Fragment>
+		),
+		(child) => child,
+	)
+	expect(items()).toEqual([first, last])
+})

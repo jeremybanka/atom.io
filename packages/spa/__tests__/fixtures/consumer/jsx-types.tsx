@@ -2,6 +2,7 @@ import type {
 	Accessor,
 	Children,
 	Component,
+	ForwardableProps,
 	Fragment,
 	SpaElement,
 } from "@atom.io/spa"
@@ -19,6 +20,67 @@ export type ComponentOutput = Expect<Equal<ReturnType<Component>, Children>>
 export type FragmentOutput = Expect<Equal<ReturnType<typeof Fragment>, Children>>
 
 export const descriptor: SpaElement = <span>content</span>
+
+function Button(
+	props: ForwardableProps<{ label: string; disabled?: boolean }>,
+): SpaElement {
+	if (`disabled` in props) {
+		// @ts-expect-error An explicitly forwarded undefined still has a key.
+		props.disabled.valueOf()
+	}
+	return <button disabled={props.disabled}>{props.label}</button>
+}
+
+function Picker<Value extends string>(
+	props: ForwardableProps<{
+		value: Value
+		onPick?: (value: Value) => void
+	}>,
+): SpaElement {
+	return <button onClick={() => props.onPick?.(props.value)} />
+}
+
+function PresenceSensitive(props: { disabled?: boolean }): SpaElement {
+	return `disabled` in props ? (
+		<span>{props.disabled.toString()}</span>
+	) : (
+		<span />
+	)
+}
+
+export function forwardOptionalProps(props: {
+	disabled?: boolean
+	onPick?: (value: `first`) => void
+}): SpaElement {
+	// @ts-expect-error Required props stay required.
+	const missing = <Button disabled={props.disabled} />
+	// @ts-expect-error Optional props retain their value type.
+	const wrong = <Button label="Open" disabled="yes" />
+	// @ts-expect-error A generic callback must accept the selected value.
+	const wrongCallback = <Picker value="second" onPick={props.onPick} />
+	// @ts-expect-error A presence-sensitive prop can still reject explicit undefined.
+	const strict = <PresenceSensitive disabled={props.disabled} />
+	return (
+		<>
+			{missing}
+			{wrong}
+			{wrongCallback}
+			{strict}
+			<Button label="Open" disabled={props.disabled} />
+			<PresenceSensitive
+				{...(props.disabled === undefined ? {} : { disabled: props.disabled })}
+			/>
+			<Picker value="first" onPick={props.onPick} />
+			<Picker
+				value="first"
+				onPick={(value) => {
+					const inferred: Expect<Equal<typeof value, `first`>> = true
+					return inferred
+				}}
+			/>
+		</>
+	)
+}
 
 type PointId = readonly [`point`, number]
 function PointRow(props: {

@@ -1,0 +1,7 @@
+{
+	"extends": "../tsconfig.json",
+	"include": [
+		"../../../../exhibits/optional-props-project.ts",
+		"jsx.tsx"
+	]
+}

@@ -5,6 +5,13 @@ import type { SpaElement } from "./core.ts"
 type Props = SpaElement[`props`]
 type FixedKey = { value: Canonical | undefined; present: boolean }
 
+/** Let a component accept explicitly forwarded undefined for its optional props. */
+export type ForwardableProps<ComponentProps> = {
+	[Key in keyof ComponentProps]:
+		| ComponentProps[Key]
+		| ({} extends Pick<ComponentProps, Key> ? undefined : never)
+}
+
 function liveProps(values: () => Props[], fixedKey?: FixedKey): Props {
 	const source = (name: PropertyKey) =>
 		values()

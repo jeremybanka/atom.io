@@ -17,10 +17,12 @@ const config = defineOurVitestConfig({
 config.root = import.meta.dirname
 config.plugins = [spa()]
 config.resolve!.alias = [
-	...[`floating`, `motion`, `three`, `konva`, `hot`, `brand`].map((name) => ({
-		find: `@atom.io/spa/${name}`,
-		replacement: resolve(import.meta.dirname, `src/${name}.ts`),
-	})),
+	...[`floating`, `motion`, `three`, `konva`, `hot`, `brand`, `children`].map(
+		(name) => ({
+			find: `@atom.io/spa/${name}`,
+			replacement: resolve(import.meta.dirname, `src/${name}.ts`),
+		}),
+	),
 	{
 		find: /^@atom\.io\/spa\/renderer$/,
 		replacement: resolve(import.meta.dirname, `src/renderer.ts`),

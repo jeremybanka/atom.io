@@ -390,6 +390,45 @@ HTML and SVG tags have element-specific attribute, event, and ref types. Event h
 
 Non-null value and checked props control form state: rejected edits are restored after native handlers run, and select values are reapplied after option updates. Use defaultValue/defaultChecked for uncontrolled fields. In development, SPA warns once per editable field when it reverts an edit and the controlling prop has stayed the same since mount. This can also happen when the field is designed to reject its first edit. onChange follows native input events for text, number, range inputs and textareas; selects, checkboxes, radios, and file inputs use native change events. Handlers still receive native events. onFocus/onBlur bubble through focusin/focusout, including Capture variants; explicit onFocusIn/onFocusOut names remain available. autoFocus focuses newly mounted elements. Null or undefined reflected attributes are removed.
 
+### Inline style bindings
+
+A reactive style string replaces the entire inline style attribute. Use classes or per-property bindings for reactive styling on an element whose inline style is also updated by script.
+
+Register styleCapability from @atom.io/spa/style to bind individual DOM declarations. Use CSS property names in kebab case. For a custom property, use the var- prefix in JSX, as shown with track height below. A null or undefined value removes the bound declaration. Keep a single writer per property, including shorthand properties that modify the same declarations.
+
+Numeric values are passed to CSS as written. Use a string with units for lengths such as width. Per-property bindings use the default CSS priority. Put important declarations in a stylesheet or in the full style string.
+
+```tsx
+import { render, useGetter } from "@atom.io/spa"
+import { styleCapability } from "@atom.io/spa/style"
+import { atom } from "atom.io"
+
+const accentAtom = atom<string>({ key: `accent`, default: `royalblue` })
+
+function Slider() {
+	const getAccent = useGetter(accentAtom)
+	return (
+		<input
+			type="range"
+			defaultValue={0}
+			style:accent-color={getAccent()}
+			style:var-track-height="4px"
+			onInput={(event) => {
+				const slider = event.currentTarget
+				slider.style.setProperty(`--fill`, `${slider.value}%`)
+			}}
+		/>
+	)
+}
+
+render(() => <Slider />, document.getElementById(`app`)!, {
+	capabilities: [styleCapability()],
+})
+
+```
+
+The accent binding leaves the slider's script-written fill alone. A full style string still replaces the attribute when it changes, after which SPA reapplies the per-property bindings. With SSR, register the capability on the server and client. The server omits the bindings and hydration applies them. Use ordinary stylesheet rules for any initial styling that needs to be visible before hydration.
+
 ## Component identity
 
 Keys accept the same Canonical values as atom.io families, including nested tuples, booleans, and null. Sibling keys must be unique by canonical serialization. A fresh tuple with the same contents preserves the instance, and a number and its string representation identify separate instances. Only undefined uses positional identity. Reordering preserves keyed instances and nodes. Changing a key replaces the instance in both DOM and scene trees, including when the element stands alone.

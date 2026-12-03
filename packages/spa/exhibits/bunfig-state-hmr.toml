@@ -1,0 +1,2 @@
+[serve.static]
+plugins = ["./bun-state-hmr.ts"]

@@ -261,7 +261,9 @@ The development plugin keeps SPA and atom.io outside dependency prebundling so r
 
 Hot updates rerun affected roots, including scene roots and independent Astro islands, with the same store and props source. Old scopes release subscriptions, listeners, refs, and onCleanup callbacks before replacement. Atoms, persistent family members, and timeline history remain; DOM-local values and component-owned family members disposed by cleanup reset. A failed hot setup displays an error while keeping its store available for the next edit.
 
-Keep state definitions and Astro store factories in separate modules from component-only views. State declarations, mixed runtime exports, re-exports, changed export boundaries, and top-level side effects use full reloads. Type-only exports are allowed. A component-only edit inside a mounted scene rebuilds the scene children under the existing host. The enclosing DOM, its focus, and the store survive. Shared components refresh each consuming scene. An edit also used by the enclosing view refreshes that view. A failed scene setup releases the partial scene and can recover under the same host on the next edit.
+By default, state declarations, mixed runtime exports, re-exports, changed export boundaries, and top-level side effects use full reloads. Type-only exports are allowed. A component-only edit inside a mounted scene rebuilds the scene children under the existing host. The enclosing DOM, its focus, and the store survive. Shared components refresh each consuming scene. An edit also used by the enclosing view refreshes that view. A failed scene setup releases the partial scene and can recover under the same host on the next edit.
+
+The Vite plugin's experimentalStateHmr option enables per-definition hot replacement for ordinary atoms, atom families, readonly pure selectors, and readonly pure selector families in the implicit store. Direct factory calls with literal keys can share a module with components, other state definitions, and ordinary exports. An edited definition replaces its cached value and live family members, clears timelines that own the replaced atoms, and refreshes dependent reads. Unrelated definitions and timelines keep their values. Removed declarations stay registered until a full reload. Fingerprints track the factory call, including inline type arguments. The plugin uses the existing reload fallback for edits to unsupported runtime code.
 
 Define persistent tokens in their own state module:
 
@@ -368,7 +370,31 @@ bun ./index.html
 
 ```
 
-The plugin also works with HTML routes served by Bun.serve in development mode. Keep state definitions in a separate module as in the hot-update example above. Editing a component-only module keeps existing atom values. Editing a state definition or changing a component's runtime exports reloads the page.
+The plugin also works with HTML routes served by Bun.serve in development mode. By default, component-only edits keep existing atom values, and edits to state definitions or the component's runtime exports reload the page.
+
+For experimental per-definition replacement, add a bun-state-hmr.ts plugin module and register that file in bunfig.toml. It supports the same state definitions and shared modules as the Vite option.
+
+```ts
+import { createSpaBunPlugin } from "@atom.io/spa/bun"
+
+export default createSpaBunPlugin({ experimentalStateHmr: true })
+
+```
+
+```toml
+[serve.static]
+plugins = ["./bun-state-hmr.ts"]
+
+```
+
+The Marble Lab starter uses per-definition HMR in a Three.js track editor. It includes an Elysia API and exports replays as standalone HTML files.
+
+```sh
+bun create atom.io@latest marble-lab --templateName=spa-bun-marble-lab --packageManager=bun
+cd marble-lab
+bun run dev
+
+```
 
 ## Hooks
 

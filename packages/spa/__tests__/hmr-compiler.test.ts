@@ -203,3 +203,38 @@ it(`lets Vite self-accept safe client edits while reloading state or changed exp
 		`@atom.io/spa/hot`,
 	)
 })
+
+it(`tracks colocated state edits independently from other runtime edits`, async () => {
+	const plugin = spa({ experimentalStateHmr: true })
+	const configure = plugin.configResolved as Function
+	const transform = (plugin.transform as { handler: Function }).handler
+	const update = plugin.handleHotUpdate as Function
+	configure({ command: `serve`, mode: `development` })
+	const file = `/src/state.ts`
+	const source = `
+import { atom, selectorFamily, timeline } from 'atom.io'
+export const labels = ['hello']
+export const count = atom({ key: 'count', default: 0 })
+export const rulers = selectorFamily({ key: 'rulers', get: () => ({ get }) => get(count) + 1 })
+export const history = timeline({ key: 'history', scope: [count] })
+`
+	const code = transform(source, file).code
+	expect(code).toContain(`hotReadonlySelectorFamily`)
+	expect(parseSync(file, code).errors).toEqual([])
+	const send = vi.fn()
+	const modules = [{}]
+	const edit = (next: string) =>
+		update({
+			modules,
+			file,
+			server: { ws: { send } },
+			read: () => Promise.resolve(next),
+		})
+	expect(await edit(source.replace(`default: 0`, `default: 7`))).toEqual(modules)
+	expect(await edit(source.replace(`get(count) + 1`, `get(count) + 2`))).toEqual(
+		modules,
+	)
+	expect(send).not.toHaveBeenCalled()
+	expect(await edit(source.replace(`['hello']`, `['goodbye']`))).toEqual([])
+	expect(send).toHaveBeenCalledWith({ type: `full-reload` })
+})

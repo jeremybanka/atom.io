@@ -1,55 +1,19 @@
 import assert from "node:assert/strict"
-import {
-	copyFile,
-	cp,
-	mkdir,
-	mkdtemp,
-	readFile,
-	rm,
-	symlink,
-	writeFile,
-} from "node:fs/promises"
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { type Browser, chromium } from "playwright"
 
+import { startBunHmrServer } from "./bun-hmr-test-server.ts"
+
 const packageRoot = join(import.meta.dirname, `..`)
 const fixture = await mkdtemp(join(tmpdir(), `spa-hmr-bun-`))
-let server: ReturnType<typeof Bun.spawn> | undefined
+let server: Awaited<ReturnType<typeof startBunHmrServer>> | undefined
 let browser: Browser | undefined
 try {
 	await cp(join(packageRoot, `__tests__/hmr-bun`), fixture, { recursive: true })
-	await copyFile(
-		join(packageRoot, `exhibits/bunfig.toml`),
-		join(fixture, `bunfig.toml`),
-	)
-	const modules = join(fixture, `node_modules`)
-	await mkdir(join(modules, `@atom.io`), { recursive: true })
-	await Promise.all([
-		symlink(packageRoot, join(modules, `@atom.io/spa`), `junction`),
-		symlink(
-			join(packageRoot, `node_modules/atom.io`),
-			join(modules, `atom.io`),
-			`junction`,
-		),
-	])
-	const listening = Promise.withResolvers<string>()
-	server = Bun.spawn([process.execPath, `server.ts`], {
-		cwd: fixture,
-		ipc(message) {
-			assert.ok(typeof message === `string`)
-			listening.resolve(message)
-		},
-		stdout: `inherit`,
-		stderr: `inherit`,
-	})
-	const url = await Promise.race([
-		listening.promise,
-		server.exited.then((code) => {
-			throw new Error(`Bun dev server exited during startup with code ${code}`)
-		}),
-	])
+	server = await startBunHmrServer(fixture)
 	const executablePath = process.env[`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`]
 	browser = await chromium.launch(executablePath ? { executablePath } : {})
 	const page = await browser.newPage()
@@ -57,7 +21,7 @@ try {
 	const errors: string[] = []
 	page.on(`pageerror`, (error) => errors.push(error.message))
 	const connected = page.waitForEvent(`websocket`)
-	await page.goto(url)
+	await page.goto(server.url)
 	await connected
 	const button = page.getByRole(`button`)
 	await page.getByRole(`button`, { name: `Count: 0`, exact: true }).click()
@@ -109,7 +73,6 @@ try {
 	)
 } finally {
 	await browser?.close()
-	server?.kill()
-	await server?.exited
+	await server?.close()
 	await rm(fixture, { recursive: true, force: true })
 }

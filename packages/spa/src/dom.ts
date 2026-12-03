@@ -401,7 +401,7 @@ function mount(
 	let previous: Record<string, any> = {}
 	const nativeProps = capabilityProps(
 		owner,
-		{ kind: `dom`, node: element },
+		{ kind: `dom`, node: element, initialMount: !owner._root._mounted },
 		() => ({ ...props }),
 		(next) => {
 			const previousStyle =
@@ -493,6 +493,7 @@ function start(
 		comment(`/w`, host, before, root, cursor)
 		finish(cursor)
 		root.flush()
+		root._mounted = true
 	} catch (error) {
 		fail(root, error)
 	}

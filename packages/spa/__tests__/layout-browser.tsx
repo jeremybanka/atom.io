@@ -1,8 +1,10 @@
 import { atom, setState } from "atom.io"
 
+import { cssPresenceCapability } from "../src/css-presence.ts"
 import { floatingCapability } from "../src/floating.ts"
 import { render, useGetter } from "../src/index.ts"
 import { motionCapability } from "../src/motion.ts"
+import { cssPresenceBehavior } from "./css-presence.browser.tsx"
 import { formBehavior } from "./form-browser.tsx"
 import { layoutRegressions } from "./layout-regressions-browser.tsx"
 import { sceneClockRegression } from "./scene-clock-browser.tsx"
@@ -102,7 +104,7 @@ function App() {
 	)
 }
 const root = render(() => <App />, host, {
-	capabilities: [capability, floatingCapability()],
+	capabilities: [capability, floatingCapability(), cssPresenceCapability()],
 })
 const otherHost = document.createElement(`section`)
 otherHost.style.cssText = `position:absolute;top:600px;left:20px`
@@ -135,6 +137,7 @@ const bounds = (id: string) => {
 }
 const browserFixture0 = {
 	layoutTest: {
+		cssPresence: cssPresenceBehavior,
 		forms: formBehavior,
 		regressions: layoutRegressions,
 		sceneClock: sceneClockRegression,

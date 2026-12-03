@@ -432,6 +432,31 @@ try {
 	await page.evaluate(() => {
 		window.forms.dispose()
 	})
+	await page.emulateMedia({ reducedMotion: `no-preference` })
+	for (const hydrating of [false, true])
+		assert.deepEqual(
+			await page.evaluate(
+				(hydrate) => window.layoutTest.cssPresence(hydrate),
+				hydrating,
+			),
+			{
+				firstPaint: { reused: hydrating, plain: true },
+				retained: true,
+				waitsForTransition: true,
+				revived: true,
+				released: true,
+				entered: true,
+				disposed: true,
+			},
+		)
+	await page.emulateMedia({ reducedMotion: `reduce` })
+	assert.deepEqual(
+		await page.evaluate(() => window.layoutTest.cssPresence(true)),
+		{
+			firstPaint: { reused: true, plain: true },
+			removedImmediately: true,
+		},
+	)
 	await page.reload()
 	await page.waitForTimeout(100)
 	assert.ok(
@@ -441,7 +466,7 @@ try {
 	await page.waitForTimeout(400)
 	assert.deepEqual(errors, [])
 	console.log(
-		`DOM layout projection, shared identity, nested transforms, independent Floating UI translate, interruption, reduced motion, scene clock cadence/timing, and teardown passed.`,
+		`DOM layout projection, shared identity, nested transforms, independent Floating UI translate, interruption, reduced motion, CSS presence, scene clock cadence/timing, and teardown passed.`,
 	)
 } finally {
 	await browser?.close()

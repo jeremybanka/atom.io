@@ -571,7 +571,11 @@ it(`reports async exit failures, ignores cancelled rejection, and completes tear
 		createRoot({
 			capabilities: [
 				fixture().capability,
-				{ ...fixture().capability, namespace: `second` },
+				{
+					...fixture().capability,
+					namespace: `second`,
+					presence: (otherRoot) => createPresence(otherRoot),
+				},
 			],
 		}),
 	).toThrow(`multiple presence`)

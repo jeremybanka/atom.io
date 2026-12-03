@@ -760,11 +760,11 @@ Sizes are exact minified and level-9 gzip JavaScript byte counts. Declarations, 
 
 | Recipe                           | Entry                             | Minified JS |  Gzip JS |
 | -------------------------------- | --------------------------------- | ----------: | -------: |
-| Family app with refs and history | `tonnage-recipes/family-app.ts`   |    71,933 B | 21,854 B |
-| Async interactive client app     | `tonnage-recipes/async-app.ts`    |    49,510 B | 15,852 B |
-| Interactive client app           | `tonnage-recipes/client-app.ts`   |    49,182 B | 15,692 B |
-| Hydrated interactive app         | `tonnage-recipes/hydrated-app.ts` |    49,183 B | 15,691 B |
-| Interactive Astro island         | `tonnage-recipes/astro-island.ts` |    56,359 B | 17,932 B |
+| Family app with refs and history | `tonnage-recipes/family-app.ts`   |    71,969 B | 21,865 B |
+| Async interactive client app     | `tonnage-recipes/async-app.ts`    |    49,546 B | 15,863 B |
+| Interactive client app           | `tonnage-recipes/client-app.ts`   |    49,218 B | 15,703 B |
+| Hydrated interactive app         | `tonnage-recipes/hydrated-app.ts` |    49,219 B | 15,702 B |
+| Interactive Astro island         | `tonnage-recipes/astro-island.ts` |    56,395 B | 17,944 B |
 
 Report maintained with [tonnage](https://github.com/jeremybanka/tonnage).
 
@@ -1012,7 +1012,7 @@ export function SpringCube(): SpaElement {
 
 ```
 
-When the motion capability is installed, Canvas draws in Motion's post-render phase after animated scene values update. Without it, Canvas uses requestAnimationFrame. Both drawing subscriptions and animations end with their owners. The base runtime imports no motion engine or retention coordinator. The optional Motion entrypoint owns the retention machinery. The client budget includes controlled form restoration and native event normalization. The full client budget is 5,500 bytes.
+When the motion capability is installed, Canvas draws in Motion's post-render phase after animated scene values update. Without it, Canvas uses requestAnimationFrame. Both drawing subscriptions and animations end with their owners. The base runtime imports no motion engine or retention coordinator. Motion and CSS presence share an optional retention coordinator. The client budget includes controlled form restoration and native event normalization. The full client budget is 6,250 bytes.
 
 ### Exit animations and re-entry
 
@@ -1071,6 +1071,76 @@ During exit, reactive attributes, child reconciliation, user events, gestures, a
 Exit props and transition settings are read at logical removal; later state changes do not retarget an exiting subtree. Exits use the same transition as animate, defaulting to a spring. Explicit durations, visualDuration, and delays must be finite and nonnegative; velocity must be finite, bounce must be in the range \[0, 1), and stiffness, damping, mass, restDelta, and restSpeed must be finite and positive so exits can settle. Reduced motion skips retention; enabling it during an exit completes that exit. Server rendering omits capability attributes and never starts exits; hydration attaches them for later removals.
 
 Root disposal and fatal errors bypass exits, stop active work, and release resources immediately. Stale animation completions cannot dispose a revived instance. This API covers exit retention and cancellation; pop-layout positioning, variants, presence wrappers, and automatic reparenting remain outside its scope.
+
+### CSS entrance and exit animations
+
+Register cssPresenceCapability from @atom.io/spa/css-presence in render, hydrate, or the Astro component's capabilities. This entrypoint has no Motion dependency. CSS supplies all timing, keyframes, transitions, and reduced-motion rules.
+
+```tsx
+import "./css-presence.css"
+
+import type { SpaElement } from "@atom.io/spa"
+import { useGetter, useSetter } from "@atom.io/spa"
+import { cssPresenceCapability } from "@atom.io/spa/css-presence"
+import { atom } from "atom.io"
+
+const cssPanelVisibleAtom = atom<boolean>({
+	key: `cssPanelVisible`,
+	default: true,
+})
+
+export default function DismissiblePanel(): SpaElement {
+	const getCssPanelVisible = useGetter(cssPanelVisibleAtom)
+	const setCssPanelVisible = useSetter(cssPanelVisibleAtom)
+	return (
+		<section>
+			<button
+				onClick={() => {
+					setCssPanelVisible((visible) => !visible)
+				}}
+			>
+				Toggle panel
+			</button>
+			{getCssPanelVisible() && (
+				<aside class="css-panel" key="panel" css:enter css:exit>
+					Style the entrance and exit with CSS.
+				</aside>
+			)}
+		</section>
+	)
+}
+
+DismissiblePanel.capabilities = [cssPresenceCapability()]
+
+```
+
+```css
+@keyframes panel-fade-in {
+	from {
+		opacity: 0;
+	}
+}
+
+@keyframes panel-fade-out {
+	to {
+		opacity: 0;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.css-panel[data-spa-enter] {
+		animation: panel-fade-in 160ms ease-out both;
+	}
+	.css-panel[data-spa-exit] {
+		animation: panel-fade-out 120ms ease-in both;
+	}
+}
+
+```
+
+The css:enter prop adds data-spa-enter on later insertions. The initial render, server markup, and hydration leave it absent, so styles can skip the initial entrance. The marker stays on the element until it leaves or the prop is disabled. The css:exit prop adds data-spa-exit at removal and keeps the subtree mounted and inert while the target's newly started, finite CSS animations and transitions settle. Descendant effects have their own opt-in. Completed or canceled animations allow removal. When the exit starts no eligible animations, removal is immediate.
+
+Returning the same key and element or component type during an exit clears the exit marker and restores the existing instance without replaying the entrance. Disposing the root releases the subtree immediately. The capability owns both data-spa markers. When using it alongside Motion in one root, assign each animated CSS property to one integration.
 
 ### Layout and shared identity
 

@@ -115,6 +115,7 @@ export interface Root extends Scope {
 	_queue: Set<Cleanup>
 	_enqueueCount?: number
 	_mounts: Cleanup[] | undefined
+	_mounted?: boolean
 	_commits?: Set<CommitJob>
 	_flushing?: boolean
 	_forms?: Set<() => boolean>
@@ -295,15 +296,11 @@ function capabilityMap(list: readonly Capability[] | undefined) {
 	}
 	return capabilities
 }
-function registerPresence(
-	root: Root,
-	capability: Capability,
-	shared = false,
-): void {
+function registerPresence(root: Root, capability: Capability): void {
 	const create = capability.presence
 	if (!create) return
 	if (root._presence) {
-		if (!shared || root._presenceFactory !== create)
+		if (root._presenceFactory !== create)
 			throw new Error(`spa: multiple presence coordinators`)
 	} else {
 		root._presence = create(root)
@@ -338,7 +335,7 @@ export function RootBoundary(
 		const root = scope._root
 		const active = (root._boundaryCapabilities ??= new Map())
 		for (const capability of options._capabilities.values()) {
-			registerPresence(root, capability, true)
+			registerPresence(root, capability)
 			active.set(capability, (active.get(capability) ?? 0) + 1)
 			scope._cleanups.add(() => {
 				const remaining = active.get(capability)! - 1

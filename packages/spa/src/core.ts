@@ -115,8 +115,10 @@ export interface Root extends Scope {
 	_queue: Set<Cleanup>
 	_enqueueCount?: number
 	_mounts: Cleanup[] | undefined
+	_mounted?: boolean
 	_commits?: Set<CommitJob>
-	_flushing?: boolean
+	/** The outer flush tracks native insertions when a DOM node mounts. */
+	_flushing?: Set<Node> | undefined
 	_forms?: Set<() => boolean>
 	_host?: Element
 	flush: Cleanup
@@ -295,15 +297,11 @@ function capabilityMap(list: readonly Capability[] | undefined) {
 	}
 	return capabilities
 }
-function registerPresence(
-	root: Root,
-	capability: Capability,
-	shared = false,
-): void {
+function registerPresence(root: Root, capability: Capability): void {
 	const create = capability.presence
 	if (!create) return
 	if (root._presence) {
-		if (!shared || root._presenceFactory !== create)
+		if (root._presenceFactory !== create)
 			throw new Error(`spa: multiple presence coordinators`)
 	} else {
 		root._presence = create(root)
@@ -338,7 +336,7 @@ export function RootBoundary(
 		const root = scope._root
 		const active = (root._boundaryCapabilities ??= new Map())
 		for (const capability of options._capabilities.values()) {
-			registerPresence(root, capability, true)
+			registerPresence(root, capability)
 			active.set(capability, (active.get(capability) ?? 0) + 1)
 			scope._cleanups.add(() => {
 				const remaining = active.get(capability)! - 1
@@ -377,7 +375,7 @@ export function createRoot(options: RootOptions = {}, server = false): Root {
 	const flush = (recoveryScope?: Scope) => {
 		const nested = root._flushing
 		if (!(nested ? hasWrites() : hasWork()) && !root._forms?.size) return
-		root._flushing = true
+		root._flushing ??= new Set()
 		try {
 			if (nested) {
 				// The outer flush owns commit dispatch. Mount callbacks can drain writes.
@@ -434,7 +432,7 @@ export function createRoot(options: RootOptions = {}, server = false): Root {
 			flushPendingWrites = undefined
 			fail(import.meta.env.DEV && recoveryScope ? recoveryScope : root, error)
 		} finally {
-			if (!nested) root._flushing = false
+			if (!nested) root._flushing = undefined
 		}
 	}
 	root.flush = import.meta.env.DEV

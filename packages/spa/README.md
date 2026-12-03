@@ -78,6 +78,63 @@ Name the getter and setter after the atom: pointAtom uses getPoint and setPoint.
 
 Component children follow the same getter contract as named props. A component declaring string children reads a string for both literal text and expression children, including an explicit children attribute. Read props.children inside compiled JSX or a tracked binding for reactive updates; setup reads capture a snapshot. Deliberately function-valued children remain functions, including render callbacks.
 
+### Wrap individual children
+
+Import mapChildren from @atom.io/spa/children when a component needs to wrap or number the children it receives. Pass a function that reads props.children, then call the returned accessor from JSX to track the list and its changing children.
+
+```tsx
+import type { Children, SpaElement } from "@atom.io/spa"
+import { mapChildren } from "@atom.io/spa/children"
+
+export function ItemList(props: { children?: Children }): SpaElement {
+	let list: HTMLUListElement | null = null
+	const items = mapChildren(
+		() => props.children,
+		(child, index, key) => (
+			<li key={key} data-index={index}>
+				{child}
+			</li>
+		),
+	)
+
+	return (
+		<>
+			<button
+				type="button"
+				onClick={() => list?.children.item(0)?.scrollIntoView()}
+			>
+				Scroll to first item
+			</button>
+			<ul
+				ref={(element) => {
+					list = element
+				}}
+			>
+				{items()}
+			</ul>
+		</>
+	)
+}
+
+export function Accounts(props: { showCalendar: boolean }): SpaElement {
+	return (
+		<ItemList>
+			<span key="mail">Mail</span>
+			{props.showCalendar && <span key="calendar">Calendar</span>}
+		</ItemList>
+	)
+}
+
+```
+
+The mapper receives each renderable child, its zero-based item index, and its key. Nested arrays, rendering accessors, and unkeyed fragments are flattened. Booleans, null, and undefined reserve their positions without calling the mapper or advancing its index. A zero-length string is a text child and receives a wrapper. Components remain single descriptors regardless of their output, and keyed fragments keep their contents together in one item.
+
+The helper calls functions in its input as zero-argument rendering accessors, as the renderer does. When a component takes a render callback with arguments, call it according to that component's contract before passing its resulting renderable children to mapChildren.
+
+Pass each child's key to its wrapper to preserve identity during reordering or when a nested collection changes length. Keyed wrappers share one sibling list and need unique Canonical keys. Unkeyed wrappers use positional identity, so toggling a conditional between an empty value and a single item leaves later sibling positions intact.
+
+To work with mounted elements, attach a ref to the parent you own and read its element children from a mounted callback or event handler. You can use the same DOM pattern without adding wrappers. It reads the elements actually mounted under that parent, including multiple elements from a component and excluding text nodes. In this example each rendered list item provides one element to measure or animate.
+
 ## Astro
 
 Register the Astro integration, which compiles .tsx and .jsx components by default:
@@ -155,6 +212,39 @@ export default defineConfig({ plugins: [spa()] })
 }
 
 ```
+
+With exactOptionalPropertyTypes enabled, giving an optional prop the value undefined is different from omitting it. Use ForwardableProps on a component's props type to accept explicit undefined for all its optional props, or include undefined on the specific optional props you want to forward. Required props keep their declared types. If the receiving component checks whether an optional key is present, omit the key with a conditional spread instead.
+
+```tsx
+import type { ForwardableProps, SpaElement } from "@atom.io/spa"
+
+function Button(
+	props: ForwardableProps<{ label: string; disabled?: boolean }>,
+): SpaElement {
+	return <button disabled={props.disabled}>{props.label}</button>
+}
+
+export function SubmitButton(props: { busy?: boolean }): SpaElement {
+	return <Button label="Submit" disabled={props.busy} />
+}
+
+```
+
+Projects that treat omitted props and explicit undefined alike can opt in for all SPA JSX call sites. Include the following module augmentation in the consuming project's TypeScript configuration.
+
+```ts
+import type { ForwardableProps } from "@atom.io/spa"
+
+// eslint-disable-next-line quotes -- TypeScript module augmentation requires a string literal.
+declare module "@atom.io/spa/jsx-runtime" {
+	namespace JSX {
+		type LibraryManagedAttributes<_Component, Props> = ForwardableProps<Props>
+	}
+}
+
+```
+
+This augmentation widens JSX call sites across the project. SPA still preserves explicitly present keys. If a component uses a property-presence check to narrow an optional prop, check its value instead or use the per-component approach above.
 
 Add a host element in index.html, then mount the same counter from main.tsx:
 
@@ -390,7 +480,46 @@ HTML and SVG use native DOM properties and attributes, plus className/htmlFor al
 
 HTML and SVG tags have element-specific attribute, event, and ref types. Event handlers receive native events with currentTarget typed as the attached element; target remains EventTarget because events can bubble from descendants. Ref callbacks receive the element on attachment and null on cleanup. Hyphenated custom tags use generic HTML attributes and HTMLElement refs and event targets. SVG presentation attributes use their literal markup spellings. Shared HTML/SVG tag names use HTML types because JSX cannot infer a namespace from parent elements.
 
-Non-null value and checked props control form state: rejected edits are restored after native handlers run, and select values are reapplied after option updates. Use defaultValue/defaultChecked for uncontrolled fields. onChange follows native input events for text, number, range inputs and textareas; selects, checkboxes, radios, and file inputs use native change events. Handlers still receive native events. onFocus/onBlur bubble through focusin/focusout, including Capture variants; explicit onFocusIn/onFocusOut names remain available. autoFocus focuses newly mounted elements. Null or undefined reflected attributes are removed.
+Non-null value and checked props control form state: rejected edits are restored after native handlers run, and select values are reapplied after option updates. Use defaultValue/defaultChecked for uncontrolled fields. In development, SPA warns once per editable field when it reverts an edit and the controlling prop has stayed the same since mount. This can also happen when the field is designed to reject its first edit. onChange follows native input events for text, number, range inputs and textareas; selects, checkboxes, radios, and file inputs use native change events. Handlers still receive native events. onFocus/onBlur bubble through focusin/focusout, including Capture variants; explicit onFocusIn/onFocusOut names remain available. autoFocus focuses newly mounted elements. Null or undefined reflected attributes are removed.
+
+### Inline style bindings
+
+A reactive style string replaces the entire inline style attribute. Use classes or per-property bindings for reactive styling on an element whose inline style is also updated by script.
+
+Register styleCapability from @atom.io/spa/style to bind individual DOM declarations. Use CSS property names in kebab case. For a custom property, use the var- prefix in JSX, as shown with track height below. A null or undefined value removes the bound declaration. Keep a single writer per property, including shorthand properties that modify the same declarations.
+
+Numeric values are passed to CSS as written. Use a string with units for lengths such as width. Per-property bindings use the default CSS priority. Put important declarations in a stylesheet or in the full style string.
+
+```tsx
+import { render, useGetter } from "@atom.io/spa"
+import { styleCapability } from "@atom.io/spa/style"
+import { atom } from "atom.io"
+
+const accentAtom = atom<string>({ key: `accent`, default: `royalblue` })
+
+function Slider() {
+	const getAccent = useGetter(accentAtom)
+	return (
+		<input
+			type="range"
+			defaultValue={0}
+			style:accent-color={getAccent()}
+			style:var-track-height="4px"
+			onInput={(event) => {
+				const slider = event.currentTarget
+				slider.style.setProperty(`--fill`, `${slider.value}%`)
+			}}
+		/>
+	)
+}
+
+render(() => <Slider />, document.getElementById(`app`)!, {
+	capabilities: [styleCapability()],
+})
+
+```
+
+The accent binding leaves the slider's script-written fill alone. A full style string still replaces the attribute when it changes, after which SPA reapplies the per-property bindings. With SSR, register the capability on the server and client. The server omits the bindings and hydration applies them. Use ordinary stylesheet rules for any initial styling that needs to be visible before hydration.
 
 ## Component identity
 
@@ -819,11 +948,11 @@ Sizes are exact minified and level-9 gzip JavaScript byte counts. Declarations, 
 
 | Recipe                           | Entry                             | Minified JS |  Gzip JS |
 | -------------------------------- | --------------------------------- | ----------: | -------: |
-| Family app with refs and history | `tonnage-recipes/family-app.ts`   |    71,933 B | 21,854 B |
-| Async interactive client app     | `tonnage-recipes/async-app.ts`    |    49,510 B | 15,852 B |
-| Interactive client app           | `tonnage-recipes/client-app.ts`   |    49,182 B | 15,692 B |
-| Hydrated interactive app         | `tonnage-recipes/hydrated-app.ts` |    49,183 B | 15,691 B |
-| Interactive Astro island         | `tonnage-recipes/astro-island.ts` |    56,359 B | 17,932 B |
+| Family app with refs and history | `tonnage-recipes/family-app.ts`   |    72,019 B | 21,903 B |
+| Async interactive client app     | `tonnage-recipes/async-app.ts`    |    49,596 B | 15,886 B |
+| Interactive client app           | `tonnage-recipes/client-app.ts`   |    49,268 B | 15,746 B |
+| Hydrated interactive app         | `tonnage-recipes/hydrated-app.ts` |    49,269 B | 15,744 B |
+| Interactive Astro island         | `tonnage-recipes/astro-island.ts` |    56,445 B | 17,983 B |
 
 Report maintained with [tonnage](https://github.com/jeremybanka/tonnage).
 
@@ -1071,7 +1200,7 @@ export function SpringCube(): SpaElement {
 
 ```
 
-When the motion capability is installed, Canvas draws in Motion's post-render phase after animated scene values update. Without it, Canvas uses requestAnimationFrame. Both drawing subscriptions and animations end with their owners. The base runtime imports no motion engine or retention coordinator. The optional Motion entrypoint owns the retention machinery. The client budget includes controlled form restoration and native event normalization. The full client budget is 5,500 bytes.
+When the motion capability is installed, Canvas draws in Motion's post-render phase after animated scene values update. Without it, Canvas uses requestAnimationFrame. Both drawing subscriptions and animations end with their owners. The base runtime imports no motion engine or retention coordinator. Motion and CSS presence share an optional retention coordinator. The client budget includes controlled form restoration and native event normalization. The full client budget is 6,250 bytes.
 
 ### Exit animations and re-entry
 
@@ -1130,6 +1259,78 @@ During exit, reactive attributes, child reconciliation, user events, gestures, a
 Exit props and transition settings are read at logical removal; later state changes do not retarget an exiting subtree. Exits use the same transition as animate, defaulting to a spring. Explicit durations, visualDuration, and delays must be finite and nonnegative; velocity must be finite, bounce must be in the range \[0, 1), and stiffness, damping, mass, restDelta, and restSpeed must be finite and positive so exits can settle. Reduced motion skips retention; enabling it during an exit completes that exit. Server rendering omits capability attributes and never starts exits; hydration attaches them for later removals.
 
 Root disposal and fatal errors bypass exits, stop active work, and release resources immediately. Stale animation completions cannot dispose a revived instance. This API covers exit retention and cancellation; pop-layout positioning, variants, presence wrappers, and automatic reparenting remain outside its scope.
+
+### CSS entrance and exit animations
+
+Register cssPresenceCapability from @atom.io/spa/css-presence in render, hydrate, or the Astro component's capabilities. This entrypoint has no Motion dependency. CSS supplies all timing, keyframes, transitions, and reduced-motion rules.
+
+```tsx
+import "./css-presence.css"
+
+import type { SpaElement } from "@atom.io/spa"
+import { useGetter, useSetter } from "@atom.io/spa"
+import { cssPresenceCapability } from "@atom.io/spa/css-presence"
+import { atom } from "atom.io"
+
+const cssPanelVisibleAtom = atom<boolean>({
+	key: `cssPanelVisible`,
+	default: true,
+})
+
+export default function DismissiblePanel(): SpaElement {
+	const getCssPanelVisible = useGetter(cssPanelVisibleAtom)
+	const setCssPanelVisible = useSetter(cssPanelVisibleAtom)
+	return (
+		<section>
+			<button
+				onClick={() => {
+					setCssPanelVisible((visible) => !visible)
+				}}
+			>
+				Toggle panel
+			</button>
+			{getCssPanelVisible() && (
+				<aside class="css-panel" key="panel" css:enter css:exit>
+					Style the entrance and exit with CSS.
+				</aside>
+			)}
+		</section>
+	)
+}
+
+DismissiblePanel.capabilities = [cssPresenceCapability()]
+
+```
+
+```css
+@keyframes panel-fade-in {
+	from {
+		opacity: 0;
+	}
+}
+
+@keyframes panel-fade-out {
+	to {
+		opacity: 0;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.css-panel[data-spa-enter] {
+		animation: panel-fade-in 160ms ease-out both;
+	}
+	.css-panel[data-spa-exit] {
+		animation: panel-fade-out 120ms ease-in both;
+	}
+}
+
+```
+
+The css:enter prop adds data-spa-enter when an element is inserted into a parent that was already mounted. Children that mount with their parent skip the entrance, including children created during mount callbacks in the same flush. The root's initial render, server markup, and hydration also leave the marker absent. It stays on the element until it leaves or the prop is disabled.
+
+The css:exit prop adds data-spa-exit at removal and keeps the subtree mounted and inert while the target's newly started, finite CSS animations and transitions settle. Set css:exit to subtree on the container to also wait for effects on descendants, such as staggered rows authored by the caller. Completed or canceled animations allow removal. Use distinct keyframe names for entrance and exit effects so the browser starts a new animation. When the exit starts no eligible animations, removal is immediate.
+
+Returning the same key and element or component type during an exit clears the exit marker and restores the existing instance without replaying the entrance. Disposing the root releases the subtree immediately. The capability owns both data-spa markers. When using it alongside Motion in one root, assign each animated CSS property to one integration.
 
 ### Layout and shared identity
 

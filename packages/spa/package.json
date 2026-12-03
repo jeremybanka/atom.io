@@ -35,6 +35,11 @@
 			"development": "./dist/development/server.js",
 			"import": "./dist/server.js"
 		},
+		"./children": {
+			"types": "./dist/children.d.ts",
+			"development": "./dist/development/children.js",
+			"import": "./dist/children.js"
+		},
 		"./vite": {
 			"types": "./dist/vite.d.ts",
 			"development": "./dist/development/vite.js",
@@ -96,6 +101,11 @@
 			"development": "./dist/development/motion.js",
 			"import": "./dist/motion.js"
 		},
+		"./css-presence": {
+			"types": "./dist/css-presence.d.ts",
+			"development": "./dist/development/css-presence.js",
+			"import": "./dist/css-presence.js"
+		},
 		"./floating": {
 			"types": "./dist/floating.d.ts",
 			"development": "./dist/development/floating.js",
@@ -124,6 +134,11 @@
 		"./brand/css": {
 			"types": "./dist/brand-css.d.ts",
 			"default": "./dist/brand.css"
+		},
+		"./style": {
+			"types": "./dist/style.d.ts",
+			"development": "./dist/development/style.js",
+			"import": "./dist/style.js"
 		}
 	},
 	"main": "./dist/index.js",

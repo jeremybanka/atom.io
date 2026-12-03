@@ -268,6 +268,7 @@ export default {
 			entry: [
 				"src/index.ts!",
 				"src/jsx-runtime.ts!",
+				"src/children.ts!",
 				"src/server.ts!",
 				"src/vite.ts!",
 				"src/hot.ts!",
@@ -281,6 +282,7 @@ export default {
 				"src/three.ts!",
 				"src/motion.ts!",
 				"src/floating.ts!",
+				"src/style.ts!",
 				"src/astro-resumability-client.ts!",
 				"src/astro-resumability-server.ts!",
 				"src/storybook.ts!",

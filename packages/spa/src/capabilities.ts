@@ -6,6 +6,8 @@ import type { ExitHandle, PresenceCoordinator } from "./presence.ts"
 export interface CapabilityTarget {
 	kind: string
 	node: unknown
+	/** This DOM element mounted with its parent or during the root’s initial render or hydration. */
+	initialMount?: boolean | undefined
 	suspend?(): Cleanup
 	read?(key: string): unknown
 	write?(key: string, value: unknown): void

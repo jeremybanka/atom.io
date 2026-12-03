@@ -29,5 +29,6 @@ export {
 export type { SpaRoot } from "./dom.ts"
 export { hydrate, render } from "./dom.ts"
 export { Fragment } from "./jsx-runtime.ts"
+export type { ForwardableProps } from "./props.ts"
 export type { LoadableValue } from "./use-loadable.ts"
 export { useLoadable } from "./use-loadable.ts"

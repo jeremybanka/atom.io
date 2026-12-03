@@ -356,10 +356,13 @@ function mount(
 		owner,
 		cursor,
 	) as Element
+	const root = owner._root
+	const mounts = root._flushing
+	mounts?.add(element)
 	if (ns === HTML && /^(input|textarea|select)$/.test(vnode.type))
 		bindForm(element as HTMLInputElement, props, owner)
 	if (ns === HTML && (props[`autoFocus`] || props[`autofocus`])) {
-		owner._root._mounts!.push(() => {
+		root._mounts!.push(() => {
 			if (!owner._dead) (element as HTMLElement).focus()
 		})
 	}
@@ -401,7 +404,11 @@ function mount(
 	let previous: Record<string, any> = {}
 	const nativeProps = capabilityProps(
 		owner,
-		{ kind: `dom`, node: element },
+		{
+			kind: `dom`,
+			node: element,
+			initialMount: !root._mounted || mounts?.has(parent),
+		},
 		() => ({ ...props }),
 		(next) => {
 			const previousStyle =
@@ -427,7 +434,7 @@ function mount(
 	observe(owner, () => ({ ...props }), nativeProps)
 	const ref = untrack(() => props[`ref`])
 	if (ref) {
-		owner._root._mounts!.unshift(() => {
+		root._mounts!.unshift(() => {
 			if (!owner._dead) {
 				owner._cleanups.add(() => ref(null))
 				within(owner, () => ref(element))
@@ -493,6 +500,7 @@ function start(
 		comment(`/w`, host, before, root, cursor)
 		finish(cursor)
 		root.flush()
+		root._mounted = true
 	} catch (error) {
 		fail(root, error)
 	}

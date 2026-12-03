@@ -104,21 +104,17 @@ export function compile(
 						options.properties = (
 							options.properties as (t.ObjectMethod | t.ObjectProperty)[]
 						).filter((property) => {
-							if (
-								!(
-									t.isIdentifier(property.key, { name: `server` }) ||
-									t.isStringLiteral(property.key, { value: `server` })
-								)
-							)
+							if (!(
+								t.isIdentifier(property.key, { name: `server` }) ||
+								t.isStringLiteral(property.key, { value: `server` })
+							))
 								return true
-							if (
-								!(
-									t.isObjectMethod(property, { kind: `method` }) ||
-									(t.isObjectProperty(property) &&
-										(t.isArrowFunctionExpression(property.value) ||
-											t.isFunctionExpression(property.value)))
-								)
-							)
+							if (!(
+								t.isObjectMethod(property, { kind: `method` }) ||
+								(t.isObjectProperty(property) &&
+									(t.isArrowFunctionExpression(property.value) ||
+										t.isFunctionExpression(property.value)))
+							))
 								throw path.buildCodeFrameError(
 									`resumable server must be an inline closure; put server-only imports inside it`,
 								)

@@ -4,6 +4,84 @@ import { expect, it, vi } from "vitest"
 import { dispose, owner } from "../src/core.ts"
 import { onMount, render, useGetter, useSetter } from "../src/index.ts"
 
+it(`warns once when a wrapper leaves a controlled checkbox frozen`, () => {
+	const warn = vi.spyOn(console, `warn`).mockImplementation(() => {})
+	const host = document.createElement(`main`)
+	document.body.append(host)
+	function Checkbox(props: {
+		checked: boolean
+		onChange?: (checked: boolean) => void
+	}) {
+		return (
+			<input
+				type="checkbox"
+				checked={props.checked}
+				onChange={(event) => props.onChange?.(event.currentTarget.checked)}
+			/>
+		)
+	}
+	const root = render(() => <Checkbox checked />, host)
+	const checkbox = host.querySelector(`input`)!
+	try {
+		expect(warn).not.toHaveBeenCalled()
+		for (let i = 0; i < 2; i++) {
+			checkbox.click()
+			root.flush()
+			expect(checkbox.checked).toBe(true)
+		}
+		expect(warn).toHaveBeenCalledExactlyOnceWith(
+			expect.stringContaining(`defaultChecked`),
+		)
+	} finally {
+		root.dispose()
+		host.remove()
+		warn.mockRestore()
+	}
+})
+
+it(`stays quiet after a controlling value has changed and for read-only or uncontrolled edits`, () => {
+	const warn = vi.spyOn(console, `warn`).mockImplementation(() => {})
+	const silo = new Silo({
+		name: `controlled-field-warning`,
+		lifespan: `ephemeral`,
+		isProduction: true,
+	})
+	const valueAtom = silo.atom<string>({ key: `value`, default: `start` })
+	const host = document.createElement(`main`)
+	document.body.append(host)
+	function App() {
+		const getValue = useGetter(valueAtom)
+		return (
+			<>
+				<input value={getValue()} />
+				<input value="read-only" readOnly />
+				<input defaultValue="uncontrolled" />
+			</>
+		)
+	}
+	const root = render(() => <App />, host, { store: silo.store })
+	try {
+		silo.setState(valueAtom, `updated`)
+		root.flush()
+		const fields = [...host.querySelectorAll(`input`)]
+		for (const field of fields) {
+			field.value = `edit`
+			field.dispatchEvent(new Event(`input`, { bubbles: true }))
+			root.flush()
+		}
+		expect(fields.map((field) => field.value)).toEqual([
+			`updated`,
+			`read-only`,
+			`edit`,
+		])
+		expect(warn).not.toHaveBeenCalled()
+	} finally {
+		root.dispose()
+		host.remove()
+		warn.mockRestore()
+	}
+})
+
 it(`restores rejected edits after handlers and supports per-edit change on text, textarea, and range`, () => {
 	const silo = new Silo({
 		name: `forms`,

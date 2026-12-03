@@ -69,19 +69,62 @@ export function bindForm(
 ): void {
 	let active: Event | undefined
 	let timer: ReturnType<typeof setTimeout> | undefined
+	let edited = false
+	let initial: { value: unknown; checked: unknown } | undefined
+	let valueChanged = false
+	let checkedChanged = false
+	let warned = false
 	const restore = () => {
 		if (!isPresent(scope)) return true
 		const value = props[`value`]
 		const checked = control.localName === `input` ? props[`checked`] : undefined
 		if (active?.eventPhase) return value == null && checked == null
+		const inputForDiagnostic = control as HTMLInputElement
+		const checkEdit = import.meta.env.DEV && edited && !warned
+		const beforeValue = checkEdit ? control.value : undefined
+		const beforeChecked = checkEdit ? inputForDiagnostic.checked : undefined
 		if (value != null) controlValue(control, value)
 		if (checked != null) {
 			const input = control as HTMLInputElement
 			if (input.checked !== Boolean(checked)) input.checked = Boolean(checked)
 		}
+		if (import.meta.env.DEV) {
+			initial ??= { value, checked }
+			valueChanged ||= !Object.is(initial.value, value)
+			checkedChanged ||= !Object.is(initial.checked, checked)
+			edited = false
+			if (
+				checkEdit &&
+				!control.matches(`:disabled`) &&
+				!(`readOnly` in control && control.readOnly)
+			) {
+				const prop =
+					checked != null &&
+					!checkedChanged &&
+					inputForDiagnostic.checked !== beforeChecked
+						? `checked`
+						: value != null && !valueChanged && control.value !== beforeValue
+							? `value`
+							: undefined
+				if (prop) {
+					warned = true
+					const tag =
+						control.localName === `input`
+							? `input type="${inputForDiagnostic.type}"`
+							: control.localName
+					const initialProp =
+						prop === `checked` ? `defaultChecked` : `defaultValue`
+					// eslint-disable-next-line no-console -- Surface a development diagnostic beside the control.
+					console.warn(
+						`spa: <${tag}> restored an edit and its controlled ${prop} has never changed. Use ${initialProp} for an uncontrolled field, or update ${prop} in response to edits.`,
+					)
+				}
+			}
+		}
 		return true
 	}
 	const finish = () => {
+		if (import.meta.env.DEV) edited ||= active !== undefined
 		active = undefined
 		clearTimeout(timer)
 		enqueue(scope, wake)

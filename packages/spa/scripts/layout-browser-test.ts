@@ -13,9 +13,43 @@ import type { AddressInfo } from "node:net"
 import { resolve } from "node:path"
 
 import { build } from "esbuild"
-import { type Browser, chromium } from "playwright"
+import { type Browser, chromium, type Page, webkit } from "playwright"
 
 import { compile } from "../src/compiler.ts"
+
+async function checkCssPresence(page: Page): Promise<void> {
+	await page.emulateMedia({ reducedMotion: `no-preference` })
+	for (const [hydrating, subtree] of [
+		[false, false],
+		[true, false],
+		[true, true],
+	] as const)
+		assert.deepEqual(
+			await page.evaluate(
+				(options) =>
+					window.layoutTest.cssPresence(options.hydrating, options.subtree),
+				{ hydrating, subtree },
+			),
+			{
+				firstPaint: { reused: hydrating, plain: true },
+				retained: true,
+				waitsForTransition: true,
+				revived: true,
+				released: true,
+				entered: true,
+				childSkippedEntrance: true,
+				disposed: true,
+			},
+		)
+	await page.emulateMedia({ reducedMotion: `reduce` })
+	assert.deepEqual(
+		await page.evaluate(() => window.layoutTest.cssPresence(true)),
+		{
+			firstPaint: { reused: true, plain: true },
+			removedImmediately: true,
+		},
+	)
+}
 
 const bundle = await build({
 	entryPoints: [resolve(import.meta.dirname, `../__tests__/layout-browser.tsx`)],
@@ -67,7 +101,8 @@ try {
 		errors.push(error.message)
 		console.error(error.stack)
 	})
-	await page.goto(`http://127.0.0.1:${(server.address() as AddressInfo).port}`)
+	const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+	await page.goto(url)
 	await page.waitForTimeout(100)
 	const before = await page.evaluate(() => window.layoutTest.inspect())
 
@@ -432,31 +467,7 @@ try {
 	await page.evaluate(() => {
 		window.forms.dispose()
 	})
-	await page.emulateMedia({ reducedMotion: `no-preference` })
-	for (const hydrating of [false, true])
-		assert.deepEqual(
-			await page.evaluate(
-				(hydrate) => window.layoutTest.cssPresence(hydrate),
-				hydrating,
-			),
-			{
-				firstPaint: { reused: hydrating, plain: true },
-				retained: true,
-				waitsForTransition: true,
-				revived: true,
-				released: true,
-				entered: true,
-				disposed: true,
-			},
-		)
-	await page.emulateMedia({ reducedMotion: `reduce` })
-	assert.deepEqual(
-		await page.evaluate(() => window.layoutTest.cssPresence(true)),
-		{
-			firstPaint: { reused: true, plain: true },
-			removedImmediately: true,
-		},
-	)
+	await checkCssPresence(page)
 	await page.reload()
 	await page.waitForTimeout(100)
 	assert.ok(
@@ -468,6 +479,21 @@ try {
 	console.log(
 		`DOM layout projection, shared identity, nested transforms, independent Floating UI translate, interruption, reduced motion, CSS presence, scene clock cadence/timing, and teardown passed.`,
 	)
+	if (process.argv.includes(`--webkit-css-presence`)) {
+		const executablePath = process.env[`PLAYWRIGHT_WEBKIT_EXECUTABLE_PATH`]
+		const webKit = await webkit.launch(executablePath ? { executablePath } : {})
+		try {
+			const webkitPage = await webKit.newPage()
+			await webkitPage.goto(url)
+			await webkitPage.waitForFunction(
+				() => typeof window.layoutTest === `object`,
+			)
+			await checkCssPresence(webkitPage)
+			console.log(`CSS presence checks passed in WebKit.`)
+		} finally {
+			await webKit.close()
+		}
+	}
 } finally {
 	await browser?.close()
 	await new Promise<void>((done) =>

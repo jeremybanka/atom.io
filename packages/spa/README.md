@@ -760,11 +760,11 @@ Sizes are exact minified and level-9 gzip JavaScript byte counts. Declarations, 
 
 | Recipe                           | Entry                             | Minified JS |  Gzip JS |
 | -------------------------------- | --------------------------------- | ----------: | -------: |
-| Family app with refs and history | `tonnage-recipes/family-app.ts`   |    71,969 B | 21,865 B |
-| Async interactive client app     | `tonnage-recipes/async-app.ts`    |    49,546 B | 15,863 B |
-| Interactive client app           | `tonnage-recipes/client-app.ts`   |    49,218 B | 15,703 B |
-| Hydrated interactive app         | `tonnage-recipes/hydrated-app.ts` |    49,219 B | 15,702 B |
-| Interactive Astro island         | `tonnage-recipes/astro-island.ts` |    56,395 B | 17,944 B |
+| Family app with refs and history | `tonnage-recipes/family-app.ts`   |    72,019 B | 21,903 B |
+| Async interactive client app     | `tonnage-recipes/async-app.ts`    |    49,596 B | 15,886 B |
+| Interactive client app           | `tonnage-recipes/client-app.ts`   |    49,268 B | 15,746 B |
+| Hydrated interactive app         | `tonnage-recipes/hydrated-app.ts` |    49,269 B | 15,744 B |
+| Interactive Astro island         | `tonnage-recipes/astro-island.ts` |    56,445 B | 17,983 B |
 
 Report maintained with [tonnage](https://github.com/jeremybanka/tonnage).
 
@@ -1138,7 +1138,9 @@ DismissiblePanel.capabilities = [cssPresenceCapability()]
 
 ```
 
-The css:enter prop adds data-spa-enter on later insertions. The initial render, server markup, and hydration leave it absent, so styles can skip the initial entrance. The marker stays on the element until it leaves or the prop is disabled. The css:exit prop adds data-spa-exit at removal and keeps the subtree mounted and inert while the target's newly started, finite CSS animations and transitions settle. Descendant effects have their own opt-in. Completed or canceled animations allow removal. When the exit starts no eligible animations, removal is immediate.
+The css:enter prop adds data-spa-enter when an element is inserted into a parent that was already mounted. Children that mount with their parent skip the entrance, including children created during mount callbacks in the same flush. The root's initial render, server markup, and hydration also leave the marker absent. It stays on the element until it leaves or the prop is disabled.
+
+The css:exit prop adds data-spa-exit at removal and keeps the subtree mounted and inert while the target's newly started, finite CSS animations and transitions settle. Set css:exit to subtree on the container to also wait for effects on descendants, such as staggered rows authored by the caller. Completed or canceled animations allow removal. Use distinct keyframe names for entrance and exit effects so the browser starts a new animation. When the exit starts no eligible animations, removal is immediate.
 
 Returning the same key and element or component type during an exit clears the exit marker and restores the existing instance without replaying the entrance. Disposing the root releases the subtree immediately. The capability owns both data-spa markers. When using it alongside Motion in one root, assign each animated CSS property to one integration.
 

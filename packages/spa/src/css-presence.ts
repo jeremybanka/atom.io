@@ -5,7 +5,7 @@ import { createPresence } from "./presence.ts"
 declare module "@atom.io/spa/jsx-runtime" {
 	interface CapabilityAttributes<Kind extends string> {
 		[`css:enter`]?: Kind extends `dom` ? boolean | undefined : never
-		[`css:exit`]?: Kind extends `dom` ? boolean | undefined : never
+		[`css:exit`]?: Kind extends `dom` ? boolean | `subtree` | undefined : never
 	}
 }
 
@@ -44,28 +44,30 @@ export function cssPresenceCapability(): Capability {
 				},
 				exit(props) {
 					hasExited = true
-					const view = element.ownerDocument.defaultView
-					if (props[`exit`] !== true || !view || !element.getAnimations) {
-						removeEnter()
-						return
-					}
-					// Establish the pre-exit style so the attribute can start CSS transitions.
-					const before = new Set(element.getAnimations())
 					removeEnter()
+					const view = element.ownerDocument.defaultView
+					const mode = props[`exit`]
+					const subtree = mode === `subtree`
+					if ((!subtree && mode !== true) || !view || !element.getAnimations)
+						return
+					// Establish the pre-exit style so the attribute can start CSS transitions.
+					const before = new Set(element.getAnimations({ subtree }))
 					element.setAttribute(exit, ``)
-					const animations = element.getAnimations().filter((animation) => {
-						const end = animation.effect?.getComputedTiming().endTime
-						return (
-							!before.has(animation) &&
-							((view.CSSAnimation && animation instanceof view.CSSAnimation) ||
-								(view.CSSTransition &&
-									animation instanceof view.CSSTransition)) &&
-							animation.playState === `running` &&
-							typeof end === `number` &&
-							Number.isFinite(end) &&
-							end > 0
-						)
-					})
+					const animations = element
+						.getAnimations({ subtree })
+						.filter((animation) => {
+							const end = animation.effect?.getComputedTiming().endTime
+							return (
+								!before.has(animation) &&
+								((view.CSSAnimation && animation instanceof view.CSSAnimation) ||
+									(view.CSSTransition &&
+										animation instanceof view.CSSTransition)) &&
+								animation.playState === `running` &&
+								typeof end === `number` &&
+								Number.isFinite(end) &&
+								end > 0
+							)
+						})
 					if (!animations.length) {
 						removeExit()
 						return

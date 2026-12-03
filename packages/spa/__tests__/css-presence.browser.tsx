@@ -16,12 +16,14 @@ type CssPresenceResult = {
 			revived: boolean
 			released: boolean
 			entered: boolean
+			childSkippedEntrance: boolean
 			disposed: boolean
 	  }
 )
 
 export async function cssPresenceBehavior(
 	hydrating: boolean,
+	subtree = false,
 ): Promise<CssPresenceResult> {
 	const silo = new Silo({
 		name: `css-presence`,
@@ -29,6 +31,7 @@ export async function cssPresenceBehavior(
 		isProduction: true,
 	})
 	const visibleAtom = silo.atom<boolean>({ key: `visible`, default: true })
+	const selection = { subtree }
 	const options = {
 		store: silo.store,
 		capabilities: [cssPresenceCapability()],
@@ -45,7 +48,8 @@ export async function cssPresenceBehavior(
 			.css-presence-panel[data-spa-enter] {
 				animation: spa-css-spin 30s infinite, spa-css-enter 3600s;
 			}
-			.css-presence-panel[data-spa-exit] {
+			.css-presence-panel[data-spa-exit]:not(.css-presence-subtree),
+			.css-presence-subtree[data-spa-exit] > i {
 				opacity: 0;
 				transition: opacity 3600s;
 				animation: spa-css-spin 30s infinite, spa-css-exit 3600s, spa-css-infinite 30s infinite;
@@ -58,7 +62,18 @@ export async function cssPresenceBehavior(
 		return (
 			<main>
 				{getVisible() && (
-					<article class="css-presence-panel" key="panel" css:enter css:exit />
+					<article
+						class={
+							subtree
+								? `css-presence-panel css-presence-subtree`
+								: `css-presence-panel`
+						}
+						key="panel"
+						css:enter
+						css:exit={subtree ? `subtree` : true}
+					>
+						<i css:enter />
+					</article>
 				)}
 			</main>
 		)
@@ -86,16 +101,16 @@ export async function cssPresenceBehavior(
 		show(false)
 		if (reduced) return { firstPaint, removedImmediately: !initial.isConnected }
 
-		const end = initial.getAnimations()
+		const end = initial.getAnimations(selection)
 		const retained =
 			initial.hasAttribute(`data-spa-exit`) && initial.hasAttribute(`inert`)
-		end
-			.find(
-				(animation) =>
-					animation instanceof CSSAnimation &&
-					animation.animationName === `spa-css-exit`,
-			)!
-			.finish()
+		const exitAnimation = end.find(
+			(animation) =>
+				animation instanceof CSSAnimation &&
+				animation.animationName === `spa-css-exit`,
+		)
+		if (!exitAnimation) throw new Error(`The CSS exit did not start`)
+		exitAnimation.finish()
 		await nextTask()
 		const waitsForTransition = initial.isConnected
 		show(true)
@@ -107,7 +122,7 @@ export async function cssPresenceBehavior(
 			!initial.hasAttribute(`inert`)
 
 		show(false)
-		for (const animation of initial.getAnimations()) {
+		for (const animation of initial.getAnimations(selection)) {
 			if (animation instanceof CSSTransition) animation.finish()
 			else if (
 				animation instanceof CSSAnimation &&
@@ -129,6 +144,9 @@ export async function cssPresenceBehavior(
 						animation instanceof CSSAnimation &&
 						animation.animationName === `spa-css-enter`,
 				)
+		const childSkippedEntrance = !next
+			.querySelector(`i`)!
+			.hasAttribute(`data-spa-enter`)
 		show(false)
 		const leaving = next.isConnected
 		root.dispose()
@@ -139,6 +157,7 @@ export async function cssPresenceBehavior(
 			revived,
 			released,
 			entered,
+			childSkippedEntrance,
 			disposed:
 				leaving && !next.isConnected && !next.hasAttribute(`data-spa-exit`),
 		}

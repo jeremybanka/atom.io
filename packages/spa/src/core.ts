@@ -117,7 +117,8 @@ export interface Root extends Scope {
 	_mounts: Cleanup[] | undefined
 	_mounted?: boolean
 	_commits?: Set<CommitJob>
-	_flushing?: boolean
+	/** The outer flush tracks native insertions when a DOM node mounts. */
+	_flushing?: Set<Node> | undefined
 	_forms?: Set<() => boolean>
 	_host?: Element
 	flush: Cleanup
@@ -374,7 +375,7 @@ export function createRoot(options: RootOptions = {}, server = false): Root {
 	const flush = (recoveryScope?: Scope) => {
 		const nested = root._flushing
 		if (!(nested ? hasWrites() : hasWork()) && !root._forms?.size) return
-		root._flushing = true
+		root._flushing ??= new Set()
 		try {
 			if (nested) {
 				// The outer flush owns commit dispatch. Mount callbacks can drain writes.
@@ -431,7 +432,7 @@ export function createRoot(options: RootOptions = {}, server = false): Root {
 			flushPendingWrites = undefined
 			fail(import.meta.env.DEV && recoveryScope ? recoveryScope : root, error)
 		} finally {
-			if (!nested) root._flushing = false
+			if (!nested) root._flushing = undefined
 		}
 	}
 	root.flush = import.meta.env.DEV

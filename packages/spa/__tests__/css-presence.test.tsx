@@ -1,6 +1,8 @@
+import { Silo } from "atom.io"
 import { afterEach, expect, it, vi } from "vitest"
 
 import { cssPresenceCapability } from "../src/css-presence.ts"
+import { onMount, render, useGetter } from "../src/index.ts"
 
 const enter = `data-spa-enter`
 const exit = `data-spa-exit`
@@ -138,4 +140,93 @@ it(`waits for newly started finite CSS effects to finish or cancel`, async () =>
 	binding.update({ enter: true })
 	expect(element.hasAttribute(enter)).toBe(false)
 	binding.dispose()
+})
+
+it(`suppresses first entrances for an entire parent mount, including nested flushes`, () => {
+	const silo = new Silo({
+		name: `css-parent-mount`,
+		lifespan: `ephemeral`,
+		isProduction: true,
+	})
+	const openAtom = silo.atom<boolean>({ key: `open`, default: false })
+	const duringMountAtom = silo.atom<boolean>({
+		key: `duringMount`,
+		default: false,
+	})
+	const laterAtom = silo.atom<boolean>({ key: `later`, default: false })
+	const host = document.createElement(`div`)
+	function Dialog() {
+		const readDuringMount = useGetter(duringMountAtom)
+		const readLater = useGetter(laterAtom)
+		onMount(() => {
+			silo.setState(duringMountAtom, true)
+			root.flush()
+		})
+		return (
+			<section css:enter>
+				<p id="first" css:enter />
+				{readDuringMount() && <p id="during-mount" css:enter />}
+				{readLater() && <p id="later" css:enter />}
+			</section>
+		)
+	}
+	function App() {
+		const readOpen = useGetter(openAtom)
+		return <main>{readOpen() && <Dialog />}</main>
+	}
+	const root = render(() => <App />, host, {
+		store: silo.store,
+		capabilities: [cssPresenceCapability()],
+	})
+	silo.setState(openAtom, true)
+	root.flush()
+	expect(host.querySelector(`section`)?.hasAttribute(enter)).toBe(true)
+	expect(host.querySelector(`#first`)?.hasAttribute(enter)).toBe(false)
+	expect(host.querySelector(`#during-mount`)?.hasAttribute(enter)).toBe(false)
+
+	silo.setState(laterAtom, true)
+	root.flush()
+	expect(host.querySelector(`#later`)?.hasAttribute(enter)).toBe(true)
+	root.dispose()
+})
+
+it(`can include descendant effects when only the container opts into an exit`, async () => {
+	vi.stubGlobal(`CSSAnimation`, CssAnimationProbe)
+	const { element, binding } = fixture()
+	const child = new CssAnimationProbe(100)
+	const getAnimations = vi.fn(({ subtree }: { subtree?: boolean }) =>
+		subtree && element.hasAttribute(exit) ? [child] : [],
+	)
+	Object.defineProperty(element, `getAnimations`, { value: getAnimations })
+
+	expect(binding.exit!({ exit: true })).toBeUndefined()
+	expect(getAnimations.mock.calls).toEqual([
+		[{ subtree: false }],
+		[{ subtree: false }],
+	])
+
+	getAnimations.mockClear()
+	const handle = binding.exit!({ exit: `subtree` })!
+	expect(element.hasAttribute(exit)).toBe(true)
+	expect(getAnimations.mock.calls).toEqual([
+		[{ subtree: true }],
+		[{ subtree: true }],
+	])
+	child.done.resolve()
+	await handle.finished
+	binding.dispose()
+	expect(element.hasAttribute(exit)).toBe(false)
+})
+
+it(`ignores effects triggered by clearing the entrance marker`, () => {
+	vi.stubGlobal(`CSSTransition`, CssTransitionProbe)
+	const { element, binding } = fixture()
+	const transition = new CssTransitionProbe(100)
+	Object.defineProperty(element, `getAnimations`, {
+		value: () => (element.hasAttribute(enter) ? [] : [transition]),
+	})
+	binding.update({ enter: true })
+	expect(binding.exit!({ exit: true })).toBeUndefined()
+	expect(element.hasAttribute(enter)).toBe(false)
+	expect(element.hasAttribute(exit)).toBe(false)
 })

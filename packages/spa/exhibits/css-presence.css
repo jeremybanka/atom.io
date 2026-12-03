@@ -1,0 +1,20 @@
+@keyframes panel-fade-in {
+	from {
+		opacity: 0;
+	}
+}
+
+@keyframes panel-fade-out {
+	to {
+		opacity: 0;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.css-panel[data-spa-enter] {
+		animation: panel-fade-in 160ms ease-out both;
+	}
+	.css-panel[data-spa-exit] {
+		animation: panel-fade-out 120ms ease-in both;
+	}
+}

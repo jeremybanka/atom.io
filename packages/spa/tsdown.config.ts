@@ -13,6 +13,7 @@ const config: UserConfig[] = defineConfig(
 			`src/brand.ts`,
 			`src/brand-model.ts`,
 			`src/motion.ts`,
+			`src/css-presence.ts`,
 			`src/floating.ts`,
 			`src/jsx-runtime.ts`,
 			`src/server.ts`,

@@ -96,6 +96,11 @@
 			"development": "./dist/development/motion.js",
 			"import": "./dist/motion.js"
 		},
+		"./css-presence": {
+			"types": "./dist/css-presence.d.ts",
+			"development": "./dist/development/css-presence.js",
+			"import": "./dist/css-presence.js"
+		},
 		"./floating": {
 			"types": "./dist/floating.d.ts",
 			"development": "./dist/development/floating.js",

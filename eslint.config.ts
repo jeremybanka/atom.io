@@ -113,7 +113,10 @@ const PUBLIC_TESTS: Linter.Config = {
 }
 
 const STORYBOOK: Linter.Config = {
-	files: [`packages/atom.io/**/*.stories.ts{,x}`],
+	files: [
+		`packages/atom.io/**/*.stories.ts{,x}`,
+		`packages/spa/exhibits/storybook/**/*.stories.tsx`,
+	],
 	plugins: { storybook: StorybookPlugin as any as ESLint.Plugin },
 	rules: {
 		quotes: [ERROR, `double`],

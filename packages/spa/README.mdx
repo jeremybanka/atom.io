@@ -24,6 +24,12 @@ import TimelineExample from "./exhibits/timeline.tsx" with { type: "code" };
 import LoadableExample from "./exhibits/loadable.tsx" with { type: "code" };
 import Point from "./exhibits/point.tsx" with { type: "code" };
 import ViteConfig from "./exhibits/vite.config.ts" with { type: "code" };
+import StorybookConfig from "./exhibits/storybook/.storybook/main.ts" with {
+  type: "code",
+};
+import StorybookStory from "./exhibits/storybook/src/Welcome.stories.tsx" with {
+  type: "code",
+};
 import Main from "./exhibits/main.tsx" with { type: "code" };
 import Types from "./exhibits/tsconfig.json" with { type: "code" };
 import OptionalProps from "./exhibits/optional-props.tsx" with { type: "code" };
@@ -150,6 +156,20 @@ Define persistent tokens in their own state module:
 Import the token from a component-only view. Editing this view's JSX or handler preserves the counter value:
 
 <HotView />
+
+### Storybook
+
+Use Storybook 11's HTML/Vite framework to run SPA stories in the HTML preview. Add storybook, @storybook/html-vite, and @storybook/addon-docs as development dependencies. Register the SPA compiler in .storybook/main.ts so the same JSX syntax works in components and stories.
+
+<StorybookConfig />
+
+Pass the SPA component to stage from @atom.io/spa/storybook and use the result as the story's render function. Declare argTypes to provide Controls and describe props in Autodocs. The HTML preview reads these definitions directly.
+
+<StorybookStory />
+
+Storybook arg updates flow through SPA's reactive props and preserve the mounted component and its state, including when an HTML decorator wraps the story again. Storybook's reload action gives the story a fresh SPA root. After a host has left the document, SPA disposes the root and its subscriptions at the next microtask. SPA reserves the atom-io-spa-story custom element in the preview window.
+
+Pass SPA root options as the second argument to stage when a story needs capabilities or a store. Without a store option, roots use the implicit atom.io store. Pass a function that returns a fresh store in the root options to isolate each mount.
 
 ## Hooks
 

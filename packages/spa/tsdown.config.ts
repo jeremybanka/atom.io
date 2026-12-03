@@ -19,6 +19,7 @@ const config: UserConfig[] = defineConfig(
 			`src/server.ts`,
 			`src/children.ts`,
 			`src/vite.ts`,
+			`src/storybook.ts`,
 			`src/hot.ts`,
 			`src/astro.ts`,
 			`src/astro-client.ts`,

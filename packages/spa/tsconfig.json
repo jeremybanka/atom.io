@@ -33,6 +33,7 @@
 		"__tests__",
 		"scripts",
 		"exhibits",
+		"exhibits/storybook/.storybook/main.ts",
 		"examples",
 		"*.config.ts",
 		"tonnage-recipes"

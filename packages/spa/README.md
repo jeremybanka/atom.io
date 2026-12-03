@@ -308,6 +308,65 @@ export default function HotCounter(): SpaElement {
 
 ```
 
+### Storybook
+
+Use Storybook 11's HTML/Vite framework to run SPA stories in the HTML preview. Add storybook, @storybook/html-vite, and @storybook/addon-docs as development dependencies. Register the SPA compiler in .storybook/main.ts so the same JSX syntax works in components and stories.
+
+```ts
+import type { StorybookConfig } from "@storybook/html-vite"
+import { mergeConfig } from "vite"
+
+export default {
+	stories: [`../src/**/*.stories.tsx`],
+	framework: `@storybook/html-vite`,
+	addons: [`@storybook/addon-docs`],
+	viteFinal: async (config) => {
+		const { default: spa } = await import(`@atom.io/spa/vite`)
+		return mergeConfig(config, { plugins: [spa()] })
+	},
+} satisfies StorybookConfig
+
+```
+
+Pass the SPA component to stage from @atom.io/spa/storybook and use the result as the story's render function. Declare argTypes to provide Controls and describe props in Autodocs. The HTML preview reads these definitions directly.
+
+```tsx
+import { stage } from "@atom.io/spa/storybook"
+import type { Meta, StoryObj } from "@storybook/html-vite"
+
+function Welcome(props: { label: string }) {
+	return <button type="button">{props.label}</button>
+}
+
+type WelcomeArgs = Parameters<typeof Welcome>[0]
+const meta = {
+	title: "Components/Welcome",
+	render: stage(Welcome),
+	tags: ["autodocs"],
+	decorators: [
+		(story) => {
+			const frame = document.createElement("div")
+			frame.style.padding = "1rem"
+			frame.append(story())
+			return frame
+		},
+	],
+	argTypes: {
+		label: { control: "text", description: "Label shown on the button" },
+	},
+} satisfies Meta<WelcomeArgs>
+export default meta
+
+export const Default = {
+	args: { label: "Welcome" },
+} satisfies StoryObj<WelcomeArgs>
+
+```
+
+Storybook arg updates flow through SPA's reactive props and preserve the mounted component and its state, including when an HTML decorator wraps the story again. Storybook's reload action gives the story a fresh SPA root. After a host has left the document, SPA disposes the root and its subscriptions at the next microtask. SPA reserves the atom-io-spa-story custom element in the preview window.
+
+Pass SPA root options as the second argument to stage when a story needs capabilities or a store. Without a store option, roots use the implicit atom.io store. Pass a function that returns a fresh store in the root options to isolate each mount.
+
 ## Hooks
 
 | API                           | Contract                                                                                                                 |

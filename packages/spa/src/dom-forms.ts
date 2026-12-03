@@ -1,5 +1,5 @@
 import type { Scope } from "./core.ts"
-import { enqueue, isPresent } from "./core.ts"
+import { enqueue, isPresent, untrack } from "./core.ts"
 
 type Control = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
 const changes = new WeakMap<EventListener, EventListener>()
@@ -70,7 +70,12 @@ export function bindForm(
 	let active: Event | undefined
 	let timer: ReturnType<typeof setTimeout> | undefined
 	let edited = false
-	let initial: { value: unknown; checked: unknown } | undefined
+	const initial = import.meta.env.DEV
+		? untrack(() => ({
+				value: props[`value`],
+				checked: control.localName === `input` ? props[`checked`] : undefined,
+			}))
+		: undefined
 	let valueChanged = false
 	let checkedChanged = false
 	let warned = false
@@ -82,14 +87,14 @@ export function bindForm(
 		const inputForDiagnostic = control as HTMLInputElement
 		const checkEdit = import.meta.env.DEV && edited && !warned
 		const beforeValue = checkEdit ? control.value : undefined
-		const beforeChecked = checkEdit ? inputForDiagnostic.checked : undefined
+		const beforeChecked =
+			checkEdit && checked != null ? inputForDiagnostic.checked : undefined
 		if (value != null) controlValue(control, value)
 		if (checked != null) {
 			const input = control as HTMLInputElement
 			if (input.checked !== Boolean(checked)) input.checked = Boolean(checked)
 		}
-		if (import.meta.env.DEV) {
-			initial ??= { value, checked }
+		if (initial) {
 			valueChanged ||= !Object.is(initial.value, value)
 			checkedChanged ||= !Object.is(initial.checked, checked)
 			edited = false
@@ -124,7 +129,8 @@ export function bindForm(
 		return true
 	}
 	const finish = () => {
-		if (import.meta.env.DEV) edited ||= active !== undefined
+		// A radio edit can uncheck a peer without dispatching an event on it.
+		if (import.meta.env.DEV) edited = true
 		active = undefined
 		clearTimeout(timer)
 		enqueue(scope, wake)

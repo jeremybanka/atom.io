@@ -65,7 +65,39 @@ it.each([true, false])(
 	},
 )
 
-it(`stays quiet after a controlling value has changed and for read-only or uncontrolled edits`, () => {
+it(`warns when selecting a radio restores its constant controlled peer`, () => {
+	const warn = vi.spyOn(console, `warn`).mockImplementation(() => {})
+	const host = document.createElement(`main`)
+	document.body.append(host)
+	const root = render(
+		() => (
+			<>
+				<input type="radio" name="size" value="s" checked />
+				<input type="radio" name="size" value="m" />
+				<input type="radio" name="size" value="l" />
+			</>
+		),
+		host,
+	)
+	try {
+		const peers = [...host.querySelectorAll(`input`)]
+		expect(warn).not.toHaveBeenCalled()
+		for (const peer of peers.slice(1)) {
+			peer.click()
+			root.flush()
+			expect(peers.map((input) => input.checked)).toEqual([true, false, false])
+		}
+		expect(warn).toHaveBeenCalledExactlyOnceWith(
+			expect.stringMatching(/<input type="radio">.*defaultChecked/),
+		)
+	} finally {
+		root.dispose()
+		host.remove()
+		warn.mockRestore()
+	}
+})
+
+it(`stays quiet after a controlling value changes on mount and for read-only or uncontrolled edits`, () => {
 	const warn = vi.spyOn(console, `warn`).mockImplementation(() => {})
 	const silo = new Silo({
 		name: `controlled-field-warning`,
@@ -77,6 +109,9 @@ it(`stays quiet after a controlling value has changed and for read-only or uncon
 	document.body.append(host)
 	function App() {
 		const getValue = useGetter(valueAtom)
+		onMount(() => {
+			silo.setState(valueAtom, `updated`)
+		})
 		return (
 			<>
 				<input value={getValue()} />
@@ -87,8 +122,6 @@ it(`stays quiet after a controlling value has changed and for read-only or uncon
 	}
 	const root = render(() => <App />, host, { store: silo.store })
 	try {
-		silo.setState(valueAtom, `updated`)
-		root.flush()
 		const fields = [...host.querySelectorAll(`input`)]
 		for (const field of fields) {
 			field.value = `edit`

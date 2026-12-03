@@ -519,7 +519,7 @@ export function useId(): string {
 	return `${owner!._options?.idPrefix ?? root._prefix}-${root._id++}`
 }
 
-/** Expose values from a renderer host to SPA's tracked bindings. */
+/** Expose host values as tracked bindings. Subscribe registers invalidation and returns its cleanup. */
 export function externalAccessor<T>(
 	read: Accessor<T>,
 	subscribe: Subscribe,

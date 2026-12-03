@@ -45,13 +45,14 @@ function createHost(document: Document): StoryHost {
 /** Adapt a SPA component to Storybook HTML's story render function. */
 export function stage<Args extends object>(
 	view: (props: Args) => Children,
-	options?: RootOptions,
+	options?: RootOptions | ((context: StoryContext) => RootOptions),
 ): (args: Args, context: StoryContext) => HTMLElement {
 	const canvases = new WeakMap<
 		HTMLElement,
 		{ host: StoryHost; signal: AbortSignal; update(args: Args): void }
 	>()
-	return (args, { canvasElement, abortSignal }) => {
+	return (args, context) => {
+		const { canvasElement, abortSignal } = context
 		const current = canvases.get(canvasElement)
 		if (
 			current?.signal === abortSignal &&
@@ -72,11 +73,21 @@ export function stage<Args extends object>(
 		)
 		let root: SpaRoot | undefined
 		host[connect] = () => {
-			root = render(() => jsx(view, merge(read)), host, options)
+			root ??= render(
+				() => jsx(view, merge(read)),
+				host,
+				typeof options === `function` ? options(context) : options,
+			)
 		}
 		host[disconnect] = () => {
-			root?.dispose()
-			root = undefined
+			// An HTML decorator can wrap the same host in a new element on every render.
+			queueMicrotask(() => {
+				if (host.isConnected) return
+				root?.dispose()
+				root = undefined
+				if (canvases.get(canvasElement)?.host === host)
+					canvases.delete(canvasElement)
+			})
 		}
 		canvases.set(canvasElement, {
 			host,

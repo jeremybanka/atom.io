@@ -258,6 +258,7 @@ export default {
 			],
 		},
 		"packages/spa": {
+			storybook: { config: ["exhibits/storybook/.storybook/main.ts"] },
 			// The contributor-only BrandMark capture command uses the system WebP encoder.
 			ignoreBinaries: ["cwebp"],
 			ignoreDependencies: [
@@ -280,6 +281,7 @@ export default {
 				"src/three.ts!",
 				"src/motion.ts!",
 				"src/floating.ts!",
+				"src/storybook.ts!",
 				"src/astro-resumability-client.ts!",
 				"src/astro-resumability-server.ts!",
 				"tsdown.config.ts",

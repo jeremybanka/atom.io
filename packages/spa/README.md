@@ -224,16 +224,15 @@ Use Storybook 11's HTML/Vite framework to run SPA stories in the HTML preview. A
 
 ```ts
 import spa from "@atom.io/spa/vite"
-import type { UserConfig } from "vite"
+import type { StorybookConfig } from "@storybook/html-vite"
 import { mergeConfig } from "vite"
 
 export default {
 	stories: [`../src/**/*.stories.tsx`],
 	framework: `@storybook/html-vite`,
 	addons: [`@storybook/addon-docs`],
-	viteFinal: (config: UserConfig): UserConfig =>
-		mergeConfig(config, { plugins: [spa()] }),
-}
+	viteFinal: (config) => mergeConfig(config, { plugins: [spa()] }),
+} satisfies StorybookConfig
 
 ```
 
@@ -241,25 +240,40 @@ Pass the SPA component to stage from @atom.io/spa/storybook and use the result a
 
 ```tsx
 import { stage } from "@atom.io/spa/storybook"
+import type { Meta, StoryObj } from "@storybook/html-vite"
 
 function Welcome(props: { label: string }) {
 	return <button type="button">{props.label}</button>
 }
 
-export default {
+type WelcomeArgs = Parameters<typeof Welcome>[0]
+const meta = {
 	title: "Components/Welcome",
 	render: stage(Welcome),
 	tags: ["autodocs"],
+	decorators: [
+		(story) => {
+			const frame = document.createElement("div")
+			frame.style.padding = "1rem"
+			frame.append(story())
+			return frame
+		},
+	],
 	argTypes: {
 		label: { control: "text", description: "Label shown on the button" },
 	},
-}
+} satisfies Meta<WelcomeArgs>
+export default meta
 
-export const Default = { args: { label: "Welcome" } }
+export const Default = {
+	args: { label: "Welcome" },
+} satisfies StoryObj<WelcomeArgs>
 
 ```
 
-Storybook arg updates flow through SPA's reactive props and preserve the mounted component and its state. Storybook's remount action gives the story a fresh SPA root. Removing the host disposes the root and its subscriptions. Pass SPA root options as the second argument to stage when a story needs capabilities or a store.
+Storybook arg updates flow through SPA's reactive props and preserve the mounted component and its state, including when an HTML decorator wraps the story again. Storybook's reload action gives the story a fresh SPA root. After a host has left the document, SPA disposes the root and its subscriptions at the next microtask. SPA reserves the atom-io-spa-story custom element in the preview window.
+
+Pass SPA root options as the second argument to stage when a story needs capabilities or a store. Without a store option, roots use the implicit atom.io store. Pass a function that returns a fresh store in the root options to isolate each mount.
 
 ## Hooks
 

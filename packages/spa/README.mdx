@@ -21,8 +21,10 @@ import TimelineExample from "./exhibits/timeline.tsx" with { type: "code" };
 import LoadableExample from "./exhibits/loadable.tsx" with { type: "code" };
 import Point from "./exhibits/point.tsx" with { type: "code" };
 import ViteConfig from "./exhibits/vite.config.ts" with { type: "code" };
-import StorybookConfig from "./exhibits/storybook/main.ts" with { type: "code" };
-import StorybookStory from "./exhibits/storybook/Welcome.stories.tsx" with {
+import StorybookConfig from "./exhibits/storybook/.storybook/main.ts" with {
+  type: "code",
+};
+import StorybookStory from "./exhibits/storybook/src/Welcome.stories.tsx" with {
   type: "code",
 };
 import Main from "./exhibits/main.tsx" with { type: "code" };
@@ -129,7 +131,9 @@ Pass the SPA component to stage from @atom.io/spa/storybook and use the result a
 
 <StorybookStory />
 
-Storybook arg updates flow through SPA's reactive props and preserve the mounted component and its state. Storybook's remount action gives the story a fresh SPA root. Removing the host disposes the root and its subscriptions. Pass SPA root options as the second argument to stage when a story needs capabilities or a store.
+Storybook arg updates flow through SPA's reactive props and preserve the mounted component and its state, including when an HTML decorator wraps the story again. Storybook's reload action gives the story a fresh SPA root. After a host has left the document, SPA disposes the root and its subscriptions at the next microtask. SPA reserves the atom-io-spa-story custom element in the preview window.
+
+Pass SPA root options as the second argument to stage when a story needs capabilities or a store. Without a store option, roots use the implicit atom.io store. Pass a function that returns a fresh store in the root options to isolate each mount.
 
 ## Hooks
 

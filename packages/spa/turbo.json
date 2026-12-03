@@ -19,16 +19,37 @@
 				"__tests__/resumption/dist/**"
 			]
 		},
+		"build:browser:storybook": {
+			"dependsOn": [
+				"build"
+			],
+			"outputs": [
+				"exhibits/storybook/dist/**"
+			]
+		},
 		"test:browser": {
 			"dependsOn": [
 				"$TURBO_EXTENDS$",
 				"build:browser",
-				"build:browser:resumption"
+				"build:browser:resumption",
+				"build:browser:storybook"
 			]
 		},
 		"test:browser:resumption": {
 			"dependsOn": [
 				"build:browser:resumption"
+			],
+			"cache": false,
+			"passThroughEnv": [
+				"PLAYWRIGHT_*",
+				"LD_LIBRARY_PATH",
+				"FONTCONFIG_FILE",
+				"TMPDIR"
+			]
+		},
+		"test:browser:storybook": {
+			"dependsOn": [
+				"build:browser:storybook"
 			],
 			"cache": false,
 			"passThroughEnv": [

@@ -1,0 +1,78 @@
+import assert from "node:assert/strict"
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+
+import { type Browser, chromium } from "playwright"
+
+import { startBunHmrServer } from "./bun-hmr-test-server.ts"
+
+const packageRoot = join(import.meta.dirname, `..`)
+const fixture = await mkdtemp(join(tmpdir(), `spa-hmr-bun-`))
+let server: Awaited<ReturnType<typeof startBunHmrServer>> | undefined
+let browser: Browser | undefined
+try {
+	await cp(join(packageRoot, `__tests__/hmr-bun`), fixture, { recursive: true })
+	server = await startBunHmrServer(fixture)
+	const executablePath = process.env[`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`]
+	browser = await chromium.launch(executablePath ? { executablePath } : {})
+	const page = await browser.newPage()
+	page.setDefaultTimeout(15_000)
+	const errors: string[] = []
+	page.on(`pageerror`, (error) => errors.push(error.message))
+	const connected = page.waitForEvent(`websocket`)
+	await page.goto(server.url)
+	await connected
+	const button = page.getByRole(`button`)
+	await page.getByRole(`button`, { name: `Count: 0`, exact: true }).click()
+	await page.getByRole(`button`, { name: `Count: 1`, exact: true }).waitFor()
+	const documentTime = await page.evaluate(() => performance.timeOrigin)
+
+	const viewFile = join(fixture, `Counter.tsx`)
+	const view = await readFile(viewFile, `utf8`)
+	const updated = view
+		.replace(`Count:`, `Updated:`)
+		.replace(`count + 1`, `count + 2`)
+	await writeFile(viewFile, updated)
+	await page.getByRole(`button`, { name: `Updated: 1`, exact: true }).click()
+	await page.getByRole(`button`, { name: `Updated: 3`, exact: true }).waitFor()
+	assert.equal(await page.evaluate(() => performance.timeOrigin), documentTime)
+
+	const stateFile = join(fixture, `state.ts`)
+	const state = await readFile(stateFile, `utf8`)
+	const reconnected = page.waitForEvent(`websocket`)
+	await writeFile(stateFile, state.replace(`default: 0`, `default: 7`))
+	await page.getByRole(`button`, { name: `Updated: 7`, exact: true }).waitFor()
+	await reconnected
+	const reloadedDocument = await page.evaluate(() => performance.timeOrigin)
+	assert.notEqual(reloadedDocument, documentTime)
+
+	await button.click()
+	await page.getByRole(`button`, { name: `Updated: 9`, exact: true }).waitFor()
+	const reconnectedAfterExport = page.waitForEvent(`websocket`)
+	await writeFile(
+		viewFile,
+		updated + `\nexport function AnotherView() { return <div /> }\n`,
+	)
+	await page.getByRole(`button`, { name: `Updated: 7`, exact: true }).waitFor()
+	await reconnectedAfterExport
+	const documentAfterExport = await page.evaluate(() => performance.timeOrigin)
+	assert.notEqual(documentAfterExport, reloadedDocument)
+
+	await button.click()
+	await page.getByRole(`button`, { name: `Updated: 9`, exact: true }).waitFor()
+	await writeFile(join(fixture, `setup.ts`), `export {}\n`)
+	await page.getByRole(`button`, { name: `Updated: 7`, exact: true }).waitFor()
+	assert.notEqual(
+		await page.evaluate(() => performance.timeOrigin),
+		documentAfterExport,
+	)
+	assert.deepEqual(errors, [])
+	console.log(
+		`Bun HMR preserves atom state during component edits and reloads on state and export changes.`,
+	)
+} finally {
+	await browser?.close()
+	await server?.close()
+	await rm(fixture, { recursive: true, force: true })
+}

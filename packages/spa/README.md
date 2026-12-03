@@ -4,7 +4,7 @@
 
 An experimental JSX framework whose state engine is atom.io. Components run once per mounted instance. Calls to accessors inside compiled JSX subscribe the affected DOM computations; atom.io updates those computations without rerunning component setup.
 
-The npm package is named @atom.io/spa. Its browser runtime, Vite compiler, server renderer, and Astro integration are implemented here. State and general reactions belong to atom.io.
+The npm package is named @atom.io/spa. Its browser runtime, JSX compiler, Vite and Bun plugins, server renderer, and Astro integration are implemented here. State and general reactions belong to atom.io.
 
 ## Start with the Astro template
 
@@ -164,7 +164,7 @@ Add a host element in index.html, then mount the same counter from main.tsx:
 	<head><title>SPA counter</title></head>
 	<body>
 		<div id="app"></div>
-		<script type="module" src="/main.tsx"></script>
+		<script type="module" src="./main.tsx"></script>
 	</body>
 </html>
 
@@ -183,7 +183,9 @@ The development plugin keeps SPA and atom.io outside dependency prebundling so r
 
 Hot updates rerun affected roots, including scene roots and independent Astro islands, with the same store and props source. Old scopes release subscriptions, listeners, refs, and onCleanup callbacks before replacement. Atoms, persistent family members, and timeline history remain; DOM-local values and component-owned family members disposed by cleanup reset. A failed hot setup displays an error while keeping its store available for the next edit.
 
-Keep state definitions and Astro store factories in separate modules from component-only views. State declarations, mixed runtime exports, re-exports, changed export boundaries, and top-level side effects use full reloads. Type-only exports are allowed. A component-only edit inside a mounted scene rebuilds the scene children under the existing host. The enclosing DOM, its focus, and the store survive. Shared components refresh each consuming scene. An edit also used by the enclosing view refreshes that view. A failed scene setup releases the partial scene and can recover under the same host on the next edit.
+By default, state declarations, mixed runtime exports, re-exports, changed export boundaries, and top-level side effects use full reloads. Type-only exports are allowed. A component-only edit inside a mounted scene rebuilds the scene children under the existing host. The enclosing DOM, its focus, and the store survive. Shared components refresh each consuming scene. An edit also used by the enclosing view refreshes that view. A failed scene setup releases the partial scene and can recover under the same host on the next edit.
+
+The Vite plugin's experimentalStateHmr option enables per-definition hot replacement for ordinary atoms, atom families, readonly pure selectors, and readonly pure selector families in the implicit store. Direct factory calls with literal keys can share a module with components, other state definitions, and ordinary exports. An edited definition replaces its cached value and live family members, clears timelines that own the replaced atoms, and refreshes dependent reads. Unrelated definitions and timelines keep their values. Removed declarations stay registered until a full reload. Fingerprints track the factory call, including inline type arguments. The plugin uses the existing reload fallback for edits to unsupported runtime code.
 
 Define persistent tokens in their own state module:
 
@@ -215,6 +217,49 @@ export default function HotCounter(): SpaElement {
 		</button>
 	)
 }
+
+```
+
+## Bun
+
+On Bun 1.4.5 or later, register the SPA compiler in bunfig.toml.
+
+```toml
+[serve.static]
+plugins = ["@atom.io/spa/bun"]
+
+```
+
+Use the HTML and main.tsx entrypoints from the Vite example to start Bun's frontend dev server.
+
+```sh
+bun ./index.html
+
+```
+
+The plugin also works with HTML routes served by Bun.serve in development mode. By default, component-only edits keep existing atom values, and edits to state definitions or the component's runtime exports reload the page.
+
+For experimental per-definition replacement, add a bun-state-hmr.ts plugin module and register that file in bunfig.toml. It supports the same state definitions and shared modules as the Vite option.
+
+```ts
+import { createSpaBunPlugin } from "@atom.io/spa/bun"
+
+export default createSpaBunPlugin({ experimentalStateHmr: true })
+
+```
+
+```toml
+[serve.static]
+plugins = ["./bun-state-hmr.ts"]
+
+```
+
+The Marble Lab starter uses per-definition HMR in a Three.js track editor. It includes an Elysia API and exports replays as standalone HTML files.
+
+```sh
+bun create atom.io@latest marble-lab --templateName=spa-bun-marble-lab --packageManager=bun
+cd marble-lab
+bun run dev
 
 ```
 
@@ -760,11 +805,11 @@ Sizes are exact minified and level-9 gzip JavaScript byte counts. Declarations, 
 
 | Recipe                           | Entry                             | Minified JS |  Gzip JS |
 | -------------------------------- | --------------------------------- | ----------: | -------: |
-| Family app with refs and history | `tonnage-recipes/family-app.ts`   |    71,933 B | 21,854 B |
-| Async interactive client app     | `tonnage-recipes/async-app.ts`    |    49,510 B | 15,852 B |
-| Interactive client app           | `tonnage-recipes/client-app.ts`   |    49,182 B | 15,692 B |
-| Hydrated interactive app         | `tonnage-recipes/hydrated-app.ts` |    49,183 B | 15,691 B |
-| Interactive Astro island         | `tonnage-recipes/astro-island.ts` |    56,359 B | 17,932 B |
+| Family app with refs and history | `tonnage-recipes/family-app.ts`   |    72,296 B | 21,972 B |
+| Async interactive client app     | `tonnage-recipes/async-app.ts`    |    49,841 B | 15,998 B |
+| Interactive client app           | `tonnage-recipes/client-app.ts`   |    49,513 B | 15,830 B |
+| Hydrated interactive app         | `tonnage-recipes/hydrated-app.ts` |    49,514 B | 15,829 B |
+| Interactive Astro island         | `tonnage-recipes/astro-island.ts` |    56,722 B | 18,057 B |
 
 Report maintained with [tonnage](https://github.com/jeremybanka/tonnage).
 

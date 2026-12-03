@@ -27,6 +27,10 @@ export const TEMPLATES = {
 		label: `Solid Lossless Numbers`,
 		description: `A Solid + Vite playground for exact rational arithmetic with @atom.io/solid.`,
 	},
+	"spa-bun-marble-lab": {
+		label: `SPA Bun Marble Lab`,
+		description: `A Three.js marble-run editor with live Bun HMR, an Elysia API, and offline replay export.`,
+	},
 } as const
 
 export type TemplateName = keyof typeof TEMPLATES

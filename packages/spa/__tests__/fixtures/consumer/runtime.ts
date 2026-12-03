@@ -18,6 +18,7 @@ import type { AstroStoreContext } from "@atom.io/spa/astro"
 import astro from "@atom.io/spa/astro"
 import astroClient from "@atom.io/spa/astro-client"
 import astroServer from "@atom.io/spa/astro-server"
+import { mapChildren } from "@atom.io/spa/children"
 import { jsx, jsxDEV } from "@atom.io/spa/jsx-dev-runtime"
 import { renderToString } from "@atom.io/spa/server"
 import spa from "@atom.io/spa/vite"
@@ -88,6 +89,15 @@ await test(`Astro prepares async stores with host context and disposes their res
 await test(`public API exposes the current store without exporting untrack`, () => {
 	assert.equal(typeof Spa.useStore, `function`)
 	assert.equal(`untrack` in Spa, false)
+})
+
+await test(`the child composition entrypoint recognizes the packed Fragment`, () => {
+	const children = mapChildren(
+		() => jsx(Spa.Fragment, { children: [`one`, `two`] }),
+		(child) => jsx(`li`, { children: child }),
+	)
+	const html = renderToString(() => jsx(`ul`, { children }))
+	assert.equal(html.match(/<li>/g)?.length, 2)
 })
 
 await test(`packed runtime shares ownership across public entries, hydrates, updates, and disposes`, () => {

@@ -267,6 +267,7 @@ export default {
 			entry: [
 				"src/index.ts!",
 				"src/jsx-runtime.ts!",
+				"src/children.ts!",
 				"src/server.ts!",
 				"src/vite.ts!",
 				"src/hot.ts!",

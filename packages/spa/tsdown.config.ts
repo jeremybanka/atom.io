@@ -16,6 +16,7 @@ const config: UserConfig[] = defineConfig(
 			`src/floating.ts`,
 			`src/jsx-runtime.ts`,
 			`src/server.ts`,
+			`src/children.ts`,
 			`src/vite.ts`,
 			`src/hot.ts`,
 			`src/astro.ts`,

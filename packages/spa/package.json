@@ -35,6 +35,11 @@
 			"development": "./dist/development/server.js",
 			"import": "./dist/server.js"
 		},
+		"./children": {
+			"types": "./dist/children.d.ts",
+			"development": "./dist/development/children.js",
+			"import": "./dist/children.js"
+		},
 		"./vite": {
 			"types": "./dist/vite.d.ts",
 			"development": "./dist/development/vite.js",

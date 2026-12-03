@@ -6,7 +6,7 @@ export default {
 	framework: `@storybook/html-vite`,
 	addons: [`@storybook/addon-docs`],
 	viteFinal: async (config) => {
-		const { default: spa } = await import("@atom.io/spa/vite")
+		const { default: spa } = await import(`@atom.io/spa/vite`)
 		return mergeConfig(config, { plugins: [spa()] })
 	},
 } satisfies StorybookConfig

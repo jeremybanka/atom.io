@@ -1,6 +1,7 @@
 import { onCleanup, onMount } from "@atom.io/spa"
-import { stage } from "@atom.io/spa/storybook"
 import { afterEach, expect, it, vi } from "vitest"
+
+import { stage } from "../src/storybook.ts"
 
 function canvas() {
 	const canvasElement = document.createElement(`section`)

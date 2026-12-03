@@ -90,7 +90,7 @@
 		"@atom.io/react": "workspace:*",
 		"@atom.io/spa": "workspace:*",
 		"@breakage/changesets": "0.1.0",
-		"@tsdown/css": "0.23.7",
+		"@tsdown/css": "0.23.8",
 		"@types/node": "26.6.11",
 		"@types/react": "19.3.3",
 		"@types/react-dom": "19.3.0",
@@ -106,7 +106,7 @@
 		"playwright": "1.65.2",
 		"react": "19.3.1",
 		"react-dom": "19.3.1",
-		"tsdown": "0.23.7",
+		"tsdown": "0.23.8",
 		"typescript": "7.0.2",
 		"vitest": "5.1.2"
 	},

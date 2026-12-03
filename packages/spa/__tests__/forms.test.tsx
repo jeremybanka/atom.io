@@ -4,6 +4,143 @@ import { expect, it, vi } from "vitest"
 import { dispose, owner } from "../src/core.ts"
 import { onMount, render, useGetter, useSetter } from "../src/index.ts"
 
+it(`warns once when a wrapper leaves a controlled checkbox frozen`, () => {
+	const warn = vi.spyOn(console, `warn`).mockImplementation(() => {})
+	const host = document.createElement(`main`)
+	document.body.append(host)
+	function Checkbox(props: {
+		checked: boolean
+		onChange?: (checked: boolean) => void
+	}) {
+		return (
+			<input
+				type="checkbox"
+				checked={props.checked}
+				onChange={(event) => props.onChange?.(event.currentTarget.checked)}
+			/>
+		)
+	}
+	const root = render(() => <Checkbox checked />, host)
+	const checkbox = host.querySelector(`input`)!
+	try {
+		expect(warn).not.toHaveBeenCalled()
+		for (let i = 0; i < 2; i++) {
+			checkbox.click()
+			root.flush()
+			expect(checkbox.checked).toBe(true)
+		}
+		expect(warn).toHaveBeenCalledExactlyOnceWith(
+			expect.stringContaining(`defaultChecked`),
+		)
+	} finally {
+		root.dispose()
+		host.remove()
+		warn.mockRestore()
+	}
+})
+
+it.each([true, false])(
+	`restores a constant textarea and only warns in development (%s)`,
+	(dev) => {
+		vi.stubEnv(`DEV`, dev)
+		const warn = vi.spyOn(console, `warn`).mockImplementation(() => {})
+		const host = document.createElement(`main`)
+		const root = render(() => <textarea value="fixed" />, host)
+		try {
+			const field = host.querySelector(`textarea`)!
+			field.value = `edit`
+			field.dispatchEvent(new Event(`input`, { bubbles: true }))
+			root.flush()
+			expect(field.value).toBe(`fixed`)
+			if (dev)
+				expect(warn).toHaveBeenCalledExactlyOnceWith(
+					expect.stringMatching(/<textarea>.*defaultValue/),
+				)
+			else expect(warn).not.toHaveBeenCalled()
+		} finally {
+			root.dispose()
+			warn.mockRestore()
+			vi.unstubAllEnvs()
+		}
+	},
+)
+
+it(`warns when selecting a radio restores its constant controlled peer`, () => {
+	const warn = vi.spyOn(console, `warn`).mockImplementation(() => {})
+	const host = document.createElement(`main`)
+	document.body.append(host)
+	const root = render(
+		() => (
+			<>
+				<input type="radio" name="size" value="s" checked />
+				<input type="radio" name="size" value="m" />
+				<input type="radio" name="size" value="l" />
+			</>
+		),
+		host,
+	)
+	try {
+		const peers = [...host.querySelectorAll(`input`)]
+		expect(warn).not.toHaveBeenCalled()
+		for (const peer of peers.slice(1)) {
+			peer.click()
+			root.flush()
+			expect(peers.map((input) => input.checked)).toEqual([true, false, false])
+		}
+		expect(warn).toHaveBeenCalledExactlyOnceWith(
+			expect.stringMatching(/<input type="radio">.*defaultChecked/),
+		)
+	} finally {
+		root.dispose()
+		host.remove()
+		warn.mockRestore()
+	}
+})
+
+it(`stays quiet after a controlling value changes on mount and for read-only or uncontrolled edits`, () => {
+	const warn = vi.spyOn(console, `warn`).mockImplementation(() => {})
+	const silo = new Silo({
+		name: `controlled-field-warning`,
+		lifespan: `ephemeral`,
+		isProduction: true,
+	})
+	const valueAtom = silo.atom<string>({ key: `value`, default: `start` })
+	const host = document.createElement(`main`)
+	document.body.append(host)
+	function App() {
+		const getValue = useGetter(valueAtom)
+		onMount(() => {
+			silo.setState(valueAtom, `updated`)
+		})
+		return (
+			<>
+				<input value={getValue()} />
+				<input value="read-only" readOnly />
+				<input defaultValue="uncontrolled" />
+			</>
+		)
+	}
+	const root = render(() => <App />, host, { store: silo.store })
+	try {
+		const fields = [...host.querySelectorAll(`input`)]
+		for (const field of fields) {
+			field.value = `edit`
+			field.dispatchEvent(new Event(`input`, { bubbles: true }))
+			root.flush()
+		}
+		expect(fields.map((field) => field.value)).toEqual([
+			`updated`,
+			`read-only`,
+			`edit`,
+		])
+		expect(warn).not.toHaveBeenCalled()
+	} finally {
+		root.dispose()
+		host.remove()
+		warn.mockRestore()
+	}
+})
+
 it(`restores rejected edits after handlers and supports per-edit change on text, textarea, and range`, () => {
 	const silo = new Silo({
 		name: `forms`,

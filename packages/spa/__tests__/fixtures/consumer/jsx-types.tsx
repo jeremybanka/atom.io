@@ -20,6 +20,45 @@ export type FragmentOutput = Expect<Equal<ReturnType<typeof Fragment>, Children>
 
 export const descriptor: SpaElement = <span>content</span>
 
+function Button(props: { label: string; disabled?: boolean }): SpaElement {
+	return <button disabled={props.disabled}>{props.label}</button>
+}
+
+function Picker<Value extends string>(props: {
+	value: Value
+	onPick?: (value: Value) => void
+}): SpaElement {
+	return <button onClick={() => props.onPick?.(props.value)} />
+}
+
+export function forwardOptionalProps(props: {
+	disabled?: boolean
+	onPick?: (value: `first`) => void
+}): SpaElement {
+	// @ts-expect-error Required props stay required.
+	const missing = <Button disabled={props.disabled} />
+	// @ts-expect-error Optional props retain their value type.
+	const wrong = <Button label="Open" disabled="yes" />
+	// @ts-expect-error A generic callback must accept the selected value.
+	const wrongCallback = <Picker value="second" onPick={props.onPick} />
+	// @ts-expect-error The component's own prop type still distinguishes omission.
+	const direct = Button({ label: `Open`, disabled: undefined })
+	void [missing, wrong, wrongCallback, direct]
+	return (
+		<>
+			<Button label="Open" disabled={props.disabled} />
+			<Picker value="first" onPick={props.onPick} />
+			<Picker
+				value="first"
+				onPick={(value) => {
+					const inferred: `first` = value
+					void inferred
+				}}
+			/>
+		</>
+	)
+}
+
 type PointId = readonly [`point`, number]
 function PointRow(props: {
 	key: PointId

@@ -38,6 +38,12 @@ export const jsxDEV = jsx
 export namespace JSX {
 	export type Element = SpaElement
 	export type ElementType = keyof IntrinsicElements | Component
+	/** Let JSX forward undefined to optional props under exactOptionalPropertyTypes. */
+	export type LibraryManagedAttributes<_Component, Props> = {
+		[Key in keyof Props]:
+			| Props[Key]
+			| ({} extends Pick<Props, Key> ? undefined : never)
+	}
 	export interface ElementChildrenAttribute {
 		children: {}
 	}

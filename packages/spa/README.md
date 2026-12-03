@@ -156,6 +156,8 @@ export default defineConfig({ plugins: [spa()] })
 
 ```
 
+With exactOptionalPropertyTypes enabled, JSX accepts explicit undefined for optional component props so wrappers can forward them directly. Required props stay required, and the component's declared props type still applies when calling it as a function.
+
 Add a host element in index.html, then mount the same counter from main.tsx:
 
 ```html

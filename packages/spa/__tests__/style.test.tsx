@@ -14,6 +14,15 @@ it.each([`dom`, `konva`])(
 	},
 )
 
+it(`rejects non-CSS values before writing any binding`, () => {
+	const node = document.createElement(`div`)
+	const binding = styleCapability().attach({ kind: `dom`, node })
+	expect(() => {
+		binding.update({ color: `red`, width: {} })
+	}).toThrow(`spa/style: expected a CSS value for style:width`)
+	expect(node.style.color).toBe(``)
+})
+
 it(`updates, clears, and removes individual bindings without erasing script-owned declarations`, () => {
 	const silo = new Silo({
 		name: `style-bindings`,

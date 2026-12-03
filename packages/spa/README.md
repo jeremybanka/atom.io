@@ -339,6 +339,8 @@ A reactive style string replaces the entire inline style attribute. Use classes 
 
 Register styleCapability from @atom.io/spa/style to bind individual DOM declarations. Use CSS property names in kebab case. For a custom property, use the var- prefix in JSX, as shown with track height below. A null or undefined value removes the bound declaration. Keep a single writer per property, including shorthand properties that modify the same declarations.
 
+Numeric values are passed to CSS as written. Use a string with units for lengths such as width. Per-property bindings use the default CSS priority. Put important declarations in a stylesheet or in the full style string.
+
 ```tsx
 import { render, useGetter } from "@atom.io/spa"
 import { styleCapability } from "@atom.io/spa/style"

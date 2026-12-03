@@ -1,9 +1,9 @@
 import type { Capability } from "./capabilities.ts"
 
+type StyleValue = string | number | null | undefined
+
 interface StyleAttributes<Kind extends string> {
-	[property: `style:${string}`]: Kind extends `dom`
-		? string | number | null | undefined
-		: never
+	[property: `style:${string}`]: Kind extends `dom` ? StyleValue : never
 }
 
 function declarationName(binding: string): string {
@@ -23,18 +23,29 @@ export function styleCapability(): Capability {
 	return {
 		namespace: `style`,
 		attach(target) {
-			if (target.kind !== `dom` || !(`style` in (target.node as Element)))
+			const style = (target.node as ElementCSSInlineStyle | null | undefined)
+				?.style
+			if (
+				target.kind !== `dom` ||
+				typeof style?.setProperty !== `function` ||
+				typeof style.removeProperty !== `function`
+			)
 				throw new Error(`spa/style: expected a styleable DOM element`)
-			const { style } = target.node as HTMLElement | SVGElement
-			let previous = new Map<string, unknown>()
+			let previous = new Map<string, StyleValue>()
 			return {
 				update(props, previousStyle) {
-					const next = new Map(
-						Object.entries(props).map(([name, value]) => [
-							declarationName(name),
-							value,
-						]),
-					)
+					const next = new Map<string, StyleValue>()
+					for (const [binding, value] of Object.entries(props)) {
+						if (
+							value != null &&
+							typeof value !== `string` &&
+							typeof value !== `number`
+						)
+							throw new TypeError(
+								`spa/style: expected a CSS value for style:${binding}`,
+							)
+						next.set(declarationName(binding), value)
+					}
 					for (const name of previous.keys())
 						if (!next.has(name)) style.removeProperty(name)
 					for (const [name, value] of next) {

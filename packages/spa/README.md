@@ -223,7 +223,6 @@ export default function HotCounter(): SpaElement {
 Use Storybook 11's HTML/Vite framework to run SPA stories in the HTML preview. Add storybook, @storybook/html-vite, and @storybook/addon-docs as development dependencies. Register the SPA compiler in .storybook/main.ts so the same JSX syntax works in components and stories.
 
 ```ts
-import spa from "@atom.io/spa/vite"
 import type { StorybookConfig } from "@storybook/html-vite"
 import { mergeConfig } from "vite"
 
@@ -231,7 +230,10 @@ export default {
 	stories: [`../src/**/*.stories.tsx`],
 	framework: `@storybook/html-vite`,
 	addons: [`@storybook/addon-docs`],
-	viteFinal: (config) => mergeConfig(config, { plugins: [spa()] }),
+	viteFinal: async (config) => {
+		const { default: spa } = await import("@atom.io/spa/vite")
+		return mergeConfig(config, { plugins: [spa()] })
+	},
 } satisfies StorybookConfig
 
 ```

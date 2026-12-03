@@ -39,6 +39,32 @@ it(`warns once when a wrapper leaves a controlled checkbox frozen`, () => {
 	}
 })
 
+it.each([true, false])(
+	`restores a constant textarea and only warns in development (%s)`,
+	(dev) => {
+		vi.stubEnv(`DEV`, dev)
+		const warn = vi.spyOn(console, `warn`).mockImplementation(() => {})
+		const host = document.createElement(`main`)
+		const root = render(() => <textarea value="fixed" />, host)
+		try {
+			const field = host.querySelector(`textarea`)!
+			field.value = `edit`
+			field.dispatchEvent(new Event(`input`, { bubbles: true }))
+			root.flush()
+			expect(field.value).toBe(`fixed`)
+			if (dev)
+				expect(warn).toHaveBeenCalledExactlyOnceWith(
+					expect.stringMatching(/<textarea>.*defaultValue/),
+				)
+			else expect(warn).not.toHaveBeenCalled()
+		} finally {
+			root.dispose()
+			warn.mockRestore()
+			vi.unstubAllEnvs()
+		}
+	},
+)
+
 it(`stays quiet after a controlling value has changed and for read-only or uncontrolled edits`, () => {
 	const warn = vi.spyOn(console, `warn`).mockImplementation(() => {})
 	const silo = new Silo({

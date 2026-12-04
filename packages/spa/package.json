@@ -35,6 +35,11 @@
 			"development": "./dist/development/server.js",
 			"import": "./dist/server.js"
 		},
+		"./capability-boundary": {
+			"types": "./dist/capability-boundary.d.ts",
+			"development": "./dist/development/capability-boundary.js",
+			"import": "./dist/capability-boundary.js"
+		},
 		"./children": {
 			"types": "./dist/children.d.ts",
 			"development": "./dist/development/children.js",

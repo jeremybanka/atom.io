@@ -1,5 +1,16 @@
 # @atom.io/spa
 
+## 0.0.15
+
+### Patch Changes
+
+- b8bc610: Add an optional CSS presence capability for skipping initial entrance animations and retaining keyed DOM subtrees through CSS exits without the Motion peer.
+- 9a934fe: Warn in development when a controlled field restores an edit and its controlling prop has stayed constant, including when a component wrapper always attaches a change handler.
+- c2edf82: Add an HTML/Vite Storybook host that mounts SPA components, updates reactive props from Storybook Controls, and disposes the root when the story leaves the preview.
+- 185e602: Add optional per-property inline style bindings for SPA DOM elements so reactive styles can coexist with script-owned declarations.
+- ea319ff: Add a reactive mapChildren helper under @atom.io/spa/children for wrapping and indexing children while preserving keyed identity. Document how component libraries can reach their own mounted wrapper elements through refs.
+- 8260e36: Export the ForwardableProps utility type so components can opt into accepting explicit undefined for their optional props when used with exactOptionalPropertyTypes.
+
 ## 0.0.14
 
 ### Patch Changes

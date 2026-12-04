@@ -1,5 +1,6 @@
 import type { SpaElement } from "@atom.io/spa"
 import { onCleanup, onMount, useGetter, useSetter } from "@atom.io/spa"
+import { styleCapability } from "@atom.io/spa/style"
 import { atom } from "atom.io"
 
 const orderAtom = atom<string[]>({ key: `order`, default: [`a`, `b`] })
@@ -22,6 +23,18 @@ export default function Probe(): SpaElement {
 		<section id="probe">
 			<textarea data-lines>{`\nfirst line`}</textarea>
 			<div data-enumerated draggable spellcheck={false} />
+			<input
+				data-styled-slider
+				type="range"
+				defaultValue={64}
+				style="color: red !important; --clear: 3; --unrelated: keep; width: 10px"
+				style:color="blue"
+				style:width={10}
+				style:var-clear={null}
+				style:var-fill="64%"
+				style:var-label={`"Bright; <red> & gold"`}
+				style:var-rejected="bad; position: fixed"
+			/>
 			<form data-defaults>
 				<input defaultValue={`hello <&"`} />
 				<input type="checkbox" defaultChecked />
@@ -64,3 +77,5 @@ export default function Probe(): SpaElement {
 		</section>
 	)
 }
+
+Probe.capabilities = [styleCapability()]

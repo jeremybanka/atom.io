@@ -64,6 +64,9 @@ import LayoutMain from "./exhibits/layout-main.tsx" with { type: "code" };
 import FloatingMain from "./exhibits/floating-main.tsx" with { type: "code" };
 import FloatingExample from "./exhibits/floating.tsx" with { type: "code" };
 import StyleBindings from "./exhibits/style-bindings.tsx" with { type: "code" };
+import StyleHydration from "./exhibits/style-hydration.tsx" with {
+  type: "code",
+};
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/jeremybanka/atom.io/main/apps/atom.io.fyi/public/spa/icon-512.png" alt="SPA logo" width="160" height="160" />
@@ -220,7 +223,11 @@ Numeric values are passed to CSS as written. Use a string with units for lengths
 
 <StyleBindings />
 
-The accent binding leaves the slider's script-written fill alone. A full style string still replaces the attribute when it changes, after which SPA reapplies the per-property bindings. With SSR, register the capability on the server and client. The server omits the bindings and hydration applies them. Use ordinary stylesheet rules for any initial styling that needs to be visible before hydration.
+The accent binding leaves the slider's script-written fill alone. A full style string still replaces the attribute when it changes, after which SPA reapplies the per-property bindings.
+
+For SSR, register the capability on the server and client. The server combines bindings with the ordinary style string in one HTML-escaped attribute, so each instance has its initial style before hydration. A binding takes precedence over a declaration of the same name in the string, including one marked important. When a shorthand and a longhand overlap across the style string and a binding, an important declaration in the string can win on first paint and hydration can change the result. Null, undefined, and the empty string clear a declaration of the same name. Provide valid values for the corresponding CSS properties so server styling and browser updates agree.
+
+<StyleHydration />
 
 ## Component identity
 

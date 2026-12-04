@@ -254,11 +254,11 @@ plugins = ["./bun-state-hmr.ts"]
 
 ```
 
-The Marble Lab starter uses per-definition HMR in a Three.js track editor. It includes an Elysia API and exports replays as standalone HTML files.
+The Switchback starter uses per-definition HMR in a multiplayer Three.js racer. Bun runs the simulation and atom.io realtime streams the race to each driver.
 
 ```sh
-bun create atom.io@latest marble-lab --templateName=spa-bun-marble-lab --packageManager=bun
-cd marble-lab
+bun create atom.io@latest switchback --templateName=spa-bun-switchback --packageManager=bun
+cd switchback
 bun run dev
 
 ```

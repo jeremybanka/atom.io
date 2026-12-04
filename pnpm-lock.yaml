@@ -573,9 +573,9 @@ importers:
       '@atom.io/template-spa-astro-ssr':
         specifier: workspace:*
         version: link:../../templates/spa-astro-ssr
-      '@atom.io/template-spa-bun-marble-lab':
+      '@atom.io/template-spa-bun-switchback':
         specifier: workspace:*
-        version: link:../../templates/spa-bun-marble-lab
+        version: link:../../templates/spa-bun-switchback
       '@clack/prompts':
         specifier: 1.9.0
         version: 1.9.0
@@ -1547,8 +1547,11 @@ importers:
         specifier: 8.4.0
         version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
 
-  templates/spa-bun-marble-lab:
+  templates/spa-bun-switchback:
     dependencies:
+      '@atom.io/realtime':
+        specifier: workspace:*
+        version: link:../../packages/realtime
       '@atom.io/spa':
         specifier: workspace:*
         version: link:../../packages/spa

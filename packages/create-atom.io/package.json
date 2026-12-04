@@ -34,7 +34,7 @@
 		"@atom.io/template-react-realtime-text-editor": "workspace:*",
 		"@atom.io/template-solid-lossless-numbers": "workspace:*",
 		"@atom.io/template-spa-astro-ssr": "workspace:*",
-		"@atom.io/template-spa-bun-marble-lab": "workspace:*",
+		"@atom.io/template-spa-bun-switchback": "workspace:*",
 		"@clack/prompts": "1.9.0",
 		"arktype": "2.2.10",
 		"comline": "0.9.3",

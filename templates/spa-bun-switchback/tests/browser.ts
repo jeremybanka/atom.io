@@ -1,0 +1,239 @@
+import assert from "node:assert/strict"
+import {
+	cp,
+	mkdtemp,
+	readFile,
+	rename,
+	rm,
+	symlink,
+	writeFile,
+} from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join, resolve } from "node:path"
+
+import { chromium, type Page } from "playwright"
+
+const source = resolve(import.meta.dirname, "..")
+const directory = await mkdtemp(join(tmpdir(), "switchback-"))
+const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
+
+const state = (page: Page) => page.locator(".shell")
+const tick = async (page: Page) =>
+	Number(await state(page).getAttribute("data-tick"))
+const lane = async (page: Page) =>
+	Number(await state(page).getAttribute("data-own-lane"))
+const phase = (page: Page, name: string) =>
+	page.locator(`.shell[data-phase="${name}"]`).waitFor()
+const order = (page: Page) =>
+	page
+		.locator("[data-kart]")
+		.evaluateAll((rows) => rows.map((row) => row.getAttribute("data-kart")))
+
+try {
+	await Promise.all([
+		...["src", "index.html", "bunfig.toml"].map((file) =>
+			cp(join(source, file), join(directory, file), { recursive: true }),
+		),
+		symlink(
+			join(source, "node_modules"),
+			join(directory, "node_modules"),
+			"dir",
+		),
+	])
+	const { promise: listening, resolve: serve } = Promise.withResolvers<string>()
+	const server = Bun.spawn([process.execPath, "src/server.ts"], {
+		cwd: directory,
+		env: {
+			...process.env,
+			NODE_ENV: "development",
+			PORT: "0",
+			SWITCHBACK_DB: ":memory:",
+		},
+		stdout: "inherit",
+		stderr: "inherit",
+		ipc(message) {
+			if (typeof message === "string") serve(message)
+		},
+	})
+	try {
+		const url = await Promise.race([
+			listening,
+			server.exited.then((code) => {
+				throw new Error(`Switchback exited (${code})`)
+			}),
+			Bun.sleep(10_000).then(() => {
+				throw new Error("Switchback did not start")
+			}),
+		])
+		const browser = await chromium.launch({
+			...(executablePath ? { executablePath } : {}),
+			args: ["--enable-unsafe-swiftshader"],
+		})
+		try {
+			const host = await browser.newPage({
+				viewport: { width: 1180, height: 820 },
+			})
+			const guest = await browser.newPage({
+				viewport: { width: 420, height: 850 },
+				hasTouch: true,
+				isMobile: true,
+			})
+			const errors: string[] = []
+			for (const page of [host, guest]) {
+				page.on("pageerror", (error) => {
+					errors.push(error.message)
+					console.error(error)
+				})
+				page.setDefaultTimeout(12_000)
+			}
+			await host.goto(url)
+			await host.getByText("Connected", { exact: true }).waitFor()
+			await host.getByRole("button", { name: "New room" }).click()
+			await host.waitForURL(/\?room=[a-f0-9]{8}$/)
+			await host.getByText("Connected", { exact: true }).waitFor()
+			await guest.goto(host.url())
+			await guest.getByText("Connected", { exact: true }).waitFor()
+			for (const page of [host, guest]) {
+				await page.getByText("2 / 4 drivers", { exact: true }).waitFor()
+				await page.locator("canvas[data-renderer=webgl]").waitFor()
+				assert.equal(await page.locator("[data-bot=true]").count(), 2)
+			}
+			await host.getByRole("button", { name: "Start race" }).click()
+			await Promise.all([phase(host, "racing"), phase(guest, "racing")])
+
+			const track = await host
+				.getByRole("region", { name: "Racing view" })
+				.boundingBox()
+			assert.ok(track)
+			const startLane = await lane(host)
+			await host.mouse.move(
+				track.x + track.width * 0.45,
+				track.y + track.height * 0.55,
+			)
+			await host.mouse.down()
+			await host.mouse.move(
+				track.x + track.width * 0.51,
+				track.y + track.height * 0.55,
+			)
+			await host.waitForFunction(
+				(before) =>
+					Number(
+						document.querySelector(".shell")?.getAttribute("data-own-lane"),
+					) >
+					before + 0.35,
+				startLane,
+			)
+			await host.mouse.up()
+
+			const guestBefore = await lane(guest)
+			const guestTrack = await guest
+				.getByRole("region", { name: "Racing view" })
+				.boundingBox()
+			assert.ok(guestTrack)
+			const touch = await guest.context().newCDPSession(guest)
+			const touchPoint = {
+				x: guestTrack.x + guestTrack.width * 0.52,
+				y: guestTrack.y + guestTrack.height * 0.55,
+			}
+			await touch.send("Input.dispatchTouchEvent", {
+				type: "touchStart",
+				touchPoints: [touchPoint],
+			})
+			await touch.send("Input.dispatchTouchEvent", {
+				type: "touchMove",
+				touchPoints: [{ ...touchPoint, x: touchPoint.x - 81 }],
+			})
+			await guest.waitForFunction(
+				(before) =>
+					Number(
+						document.querySelector(".shell")?.getAttribute("data-own-lane"),
+					) <
+					before - 0.2,
+				guestBefore,
+			)
+			await guest.locator(".drift[data-active=true]").waitFor()
+			// Return toward center without ending the same one-thumb gesture.
+			await touch.send("Input.dispatchTouchEvent", {
+				type: "touchMove",
+				touchPoints: [{ ...touchPoint, x: touchPoint.x - 18 }],
+			})
+			await guest.locator(".drift[data-ready=true]").waitFor()
+			await touch.send("Input.dispatchTouchEvent", {
+				type: "touchEnd",
+				touchPoints: [],
+			})
+			await guest.locator("[data-boost=true]").waitFor()
+
+			const startTimes = await Promise.all(
+				[host, guest].map((page) => page.evaluate(() => performance.timeOrigin)),
+			)
+			const previousTick = await tick(host)
+			const file = join(directory, "src", "state.ts")
+			await writeFile(
+				file + ".next",
+				(await readFile(file, "utf8")).replace("#ffd166", "#55e9ff"),
+			)
+			await rename(file + ".next", file)
+			await host.waitForFunction(() =>
+				document
+					.querySelector("[data-kart='0']")
+					?.getAttribute("style")
+					?.includes("#55e9ff"),
+			)
+			await guest.waitForFunction(() =>
+				document
+					.querySelector("[data-kart='0']")
+					?.getAttribute("style")
+					?.includes("#55e9ff"),
+			)
+			assert.deepEqual(
+				await Promise.all(
+					[host, guest].map((page) =>
+						page.evaluate(() => performance.timeOrigin),
+					),
+				),
+				startTimes,
+			)
+			assert.ok((await tick(host)) >= previousTick)
+			await phase(host, "racing")
+			await phase(guest, "racing")
+			const guestTick = await tick(guest)
+			await guest.reload()
+			await guest.getByText("Connected", { exact: true }).waitFor()
+			await phase(guest, "racing")
+			assert.ok((await tick(guest)) >= guestTick)
+			await guest.locator("[data-kart='1'][data-bot='false']").waitFor()
+
+			await host
+				.locator('.shell[data-phase="finished"]')
+				.waitFor({ timeout: 100_000 })
+			await phase(guest, "finished")
+			assert.deepEqual(await order(host), await order(guest))
+			const code = new URL(host.url()).searchParams.get("room")
+			const response = await host.request.get(
+				new URL(`/api/rooms/${code}/results`, url).href,
+			)
+			assert.ok(response.ok())
+			const persisted = (await response.json()) as {
+				id: number
+				finished: number
+			}[]
+			assert.deepEqual(
+				persisted.map(({ id }) => String(id)),
+				await order(host),
+			)
+			assert.ok(persisted.every(({ finished }) => finished > 0))
+			assert.deepEqual(errors, [])
+			console.log(
+				"Two Chromium clients raced with bots. Both inputs changed server state, HMR preserved both documents, a refreshed tab reclaimed its seat, and SQLite recorded the agreed finish order.",
+			)
+		} finally {
+			await browser.close()
+		}
+	} finally {
+		server.kill()
+		await server.exited
+	}
+} finally {
+	await rm(directory, { recursive: true, force: true })
+}

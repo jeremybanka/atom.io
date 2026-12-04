@@ -1,11 +1,11 @@
 {
-	"name": "@atom.io/template-spa-bun-marble-lab",
+	"name": "@atom.io/template-spa-bun-switchback",
 	"version": "0.0.1",
-	"description": "A Three.js marble-run editor with SPA, Bun HMR, and Elysia.",
+	"description": "A multiplayer Three.js racer with SPA, atom.io realtime, and Bun HMR.",
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/jeremybanka/atom.io.git",
-		"directory": "templates/spa-bun-marble-lab"
+		"directory": "templates/spa-bun-switchback"
 	},
 	"license": "MPL-2.0",
 	"type": "module",
@@ -15,7 +15,6 @@
 		"tests",
 		"exhibits",
 		"index.html",
-		"replay.html",
 		"bunfig.toml",
 		"mise.toml",
 		"tsconfig.json",
@@ -26,7 +25,7 @@
 		"dev": "bun src/server.ts",
 		"build": "bun scripts/build.ts",
 		"lint:types": "tsc --noEmit",
-		"test:once": "bun test tests/track.test.ts",
+		"test:once": "bun test tests/race.test.ts",
 		"test:browser": "bun tests/browser.ts",
 		"test:browser:install": "playwright install --only-shell chromium",
 		"verify": "bun scripts/verify.ts",
@@ -35,6 +34,7 @@
 		"readme:check": "galley check README.mdx"
 	},
 	"dependencies": {
+		"@atom.io/realtime": "workspace:*",
 		"@atom.io/spa": "workspace:*",
 		"@sinclair/typebox": "0.34.52",
 		"atom.io": "workspace:*",

@@ -112,7 +112,7 @@ export default {
 				"@atom.io/template-react-realtime-text-editor",
 				"@atom.io/template-solid-lossless-numbers",
 				"@atom.io/template-spa-astro-ssr",
-				"@atom.io/template-spa-bun-marble-lab",
+				"@atom.io/template-spa-bun-switchback",
 			],
 		},
 		"packages/eslint-plugin": {
@@ -358,14 +358,9 @@ export default {
 				"{tests,__tests__,__scripts__,examples,docs,__exhibits__}/**/*.{ts,tsx,js,cjs,mjs,mdx}",
 			],
 		},
-		"templates/spa-bun-marble-lab": {
+		"templates/spa-bun-switchback": {
 			ignoreBinaries: ["compile"], // Bun's experimental AoT subcommand.
-			entry: [
-				"src/{server,bun-plugin}.ts!",
-				"src/{main,replay}.tsx!",
-				"scripts/*.ts",
-				"tests/*.ts",
-			],
+			entry: ["src/{server,bun-plugin}.ts!", "scripts/*.ts", "tests/*.ts"],
 			project: ["src/**/*.{ts,tsx}", "scripts/*.ts", "tests/*.ts"],
 		},
 		"templates/spa-astro-ssr": {

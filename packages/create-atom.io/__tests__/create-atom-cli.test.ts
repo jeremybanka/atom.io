@@ -39,7 +39,7 @@ const suppliedOptions = [
 describe(`one-shot CLI`, () => {
 	it.each([
 		{
-			template: `spa-bun-marble-lab`,
+			template: `spa-bun-switchback`,
 			manager: `bun`,
 			flags: [`--template`, `--package-manager`, `--skip-hints`, `--use-mise`],
 		},

@@ -1,5 +1,5 @@
 {
-	"extends": ["config:recommended"],
+	"extends": ["config:recommended", "group:nodeJsWithTypes"],
 	"automerge": true,
 	"branchConcurrentLimit": 9,
 	"ignoreScripts": true,
@@ -46,6 +46,47 @@
 		}
 	],
 	"packageRules": [
+		{
+			"description": "Group Lexical by package name so changes to its source URL do not split releases.",
+			"matchManagers": ["npm"],
+			"matchPackageNames": ["lexical", "@lexical/*"],
+			"groupName": "lexical monorepo"
+		},
+		{
+			"matchManagers": ["mise", "npm"],
+			"matchPackageNames": ["oven-sh/bun", "bun", "bun-types", "@types/bun"],
+			"groupName": "Bun runtime and types"
+		},
+		{
+			"matchManagers": ["npm"],
+			"matchPackageNames": ["preact", "@preact/*"],
+			"groupName": "Preact ecosystem"
+		},
+		{
+			"matchManagers": ["npm"],
+			"matchPackageNames": ["three", "@types/three"],
+			"groupName": "Three.js"
+		},
+		{
+			"matchManagers": ["npm"],
+			"matchPackageNames": ["ws", "@types/ws"],
+			"groupName": "ws"
+		},
+		{
+			"matchManagers": ["npm"],
+			"matchPackageNames": ["vite", "@vitejs/plugin-*"],
+			"groupName": "Vite"
+		},
+		{
+			"matchManagers": ["npm"],
+			"matchPackageNames": ["@testing-library/*"],
+			"groupName": "Testing Library"
+		},
+		{
+			"matchManagers": ["npm"],
+			"matchPackageNames": ["@jridgewell/*"],
+			"groupName": "jridgewell sourcemaps"
+		},
 		{
 			"description": "Pin the mixed-version test fixture to the last release before observer tracking.",
 			"matchDepNames": ["atom-io-0.54.16"],

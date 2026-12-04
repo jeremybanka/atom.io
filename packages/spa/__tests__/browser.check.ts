@@ -3,6 +3,7 @@ import type { Page, Route } from "playwright"
 declare global {
 	interface Window {
 		__formFields?: [HTMLInputElement, HTMLInputElement, HTMLTextAreaElement]
+		__styledSlider?: HTMLInputElement
 		__spaNavigation?: boolean
 		hmrSentinel?: number
 	}
@@ -59,6 +60,23 @@ export async function check(
 		)
 			throw new Error(`hydration replaced form controls`)
 		window.__formFields = fields
+		const slider =
+			document.querySelector<HTMLInputElement>(`[data-styled-slider]`)!
+		const { style } = slider
+		if (
+			style.color !== `blue` ||
+			style.getPropertyPriority(`color`) !== `` ||
+			style.width !== `10px` ||
+			style.position !== `` ||
+			style.getPropertyValue(`--clear`) !== `` ||
+			style.getPropertyValue(`--unrelated`) !== `keep` ||
+			style.getPropertyValue(`--fill`) !== `64%` ||
+			style.getPropertyValue(`--label`) !== `"Bright; <red> & gold"`
+		)
+			throw new Error(`inline style bindings differ before and after hydration`)
+		if (window.__styledSlider && slider !== window.__styledSlider)
+			throw new Error(`hydration replaced the styled slider`)
+		window.__styledSlider = slider
 	}
 	await page.evaluate(checkForm)
 	gate.resolve()

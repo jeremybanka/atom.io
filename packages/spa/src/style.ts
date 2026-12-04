@@ -1,13 +1,21 @@
 import type { Capability } from "./capabilities.ts"
-
-type StyleValue = string | number | null | undefined
+import { styleDeclarationName, type StyleValue } from "./style-declarations.ts"
 
 interface StyleAttributes<Kind extends string> {
 	[property: `style:${string}`]: Kind extends `dom` ? StyleValue : never
 }
 
-function declarationName(binding: string): string {
-	return binding.startsWith(`var-`) ? `--${binding.slice(4)}` : binding
+function readBindings(props: Record<string, unknown>): Map<string, StyleValue> {
+	const declarations = new Map<string, StyleValue>()
+	for (const [binding, value] of Object.entries(props)) {
+		if (value != null && typeof value !== `string` && typeof value !== `number`)
+			throw new TypeError(`spa/style: expected a CSS value for style:${binding}`)
+		const name = styleDeclarationName(
+			binding.startsWith(`var-`) ? `--${binding.slice(4)}` : binding,
+		)
+		if (name !== undefined) declarations.set(name, value)
+	}
+	return declarations
 }
 
 // eslint-disable-next-line quotes -- TypeScript module augmentation requires a string literal.
@@ -22,6 +30,7 @@ declare module "@atom.io/spa/jsx-runtime" {
 export function styleCapability(): Capability {
 	return {
 		namespace: `style`,
+		serverStyle: readBindings,
 		attach(target) {
 			const style = (target.node as ElementCSSInlineStyle | null | undefined)
 				?.style
@@ -34,18 +43,7 @@ export function styleCapability(): Capability {
 			let previous = new Map<string, StyleValue>()
 			return {
 				update(props, previousStyle) {
-					const next = new Map<string, StyleValue>()
-					for (const [binding, value] of Object.entries(props)) {
-						if (
-							value != null &&
-							typeof value !== `string` &&
-							typeof value !== `number`
-						)
-							throw new TypeError(
-								`spa/style: expected a CSS value for style:${binding}`,
-							)
-						next.set(declarationName(binding), value)
-					}
+					const next = readBindings(props)
 					for (const name of previous.keys())
 						if (!next.has(name)) style.removeProperty(name)
 					for (const [name, value] of next) {

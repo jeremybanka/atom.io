@@ -2,7 +2,7 @@ import type { ReadableToken } from "atom.io"
 import type { Canonical } from "atom.io/foundations/canonical"
 import type { RootStore } from "atom.io/internal"
 
-import { capabilityNamespace, validateCapabilities } from "./capabilities.ts"
+import { capabilityNamespace, readCapabilityStyles } from "./capabilities.ts"
 import type { Children, RootOptions, Scope } from "./core.ts"
 import {
 	createRoot,
@@ -15,6 +15,7 @@ import {
 import { identifyChildren, trackKeys } from "./identity.ts"
 import { Fragment } from "./jsx-runtime.ts"
 import { instanceProps } from "./props.ts"
+import { serializeBoundStyle } from "./style-serialization.ts"
 
 const escape = (value: unknown): string =>
 	String(value).replace(
@@ -77,10 +78,19 @@ function stringify(
 	if (type === `astro-slot`)
 		return `<astro-slot${props[`name`] ? ` name="${escape(props[`name`])}"` : ``}>${props[`innerHTML`] ?? ``}</astro-slot>`
 	const ns = type === `svg` ? `svg` : namespace
-	validateCapabilities(owner, props)
+	const keys = Object.keys(props)
+	const hasStyle = keys.includes(`style`)
+	const style = hasStyle ? props[`style`] : undefined
+	if (style != null && typeof style !== `string`)
+		throw new TypeError(`spa: CSS string required`)
+	const declarations = readCapabilityStyles(owner, props, keys)
+	const inlineStyle = declarations
+		? serializeBoundStyle(style ?? undefined, declarations)
+		: (style ?? undefined)
+	if (!hasStyle && inlineStyle !== undefined) keys.push(`style`)
 	let attrs = ``
 	let textValue: string | number | undefined
-	for (let key of Object.keys(props)) {
+	for (let key of keys) {
 		if (
 			capabilityNamespace(key) !== undefined ||
 			key === `children` ||
@@ -95,7 +105,7 @@ function stringify(
 			)
 		)
 			throw new Error(`spa: owned content`)
-		let attribute = props[key]
+		let attribute = key === `style` ? inlineStyle : props[key]
 		if (ns === `html`) {
 			if (key === `defaultValue` && (type === `input` || type === `textarea`)) {
 				if (props[`value`] != null) continue
@@ -112,8 +122,6 @@ function stringify(
 			textValue = attribute ?? textValue
 			continue
 		}
-		if (key === `style` && attribute != null && typeof attribute !== `string`)
-			throw new TypeError(`spa: CSS string required`)
 		const boolean =
 			ns === `html` &&
 			(booleans.has(key.toLowerCase()) ||

@@ -1,6 +1,7 @@
 import type { Cleanup, Root, Scope } from "./core.ts"
 import { isPresent, scopeCapabilities } from "./core.ts"
 import type { ExitHandle, PresenceCoordinator } from "./presence.ts"
+import type { StyleValue } from "./style-declarations.ts"
 
 /** Native renderers expose property access without importing capability engines. */
 export interface CapabilityTarget {
@@ -26,6 +27,8 @@ export interface Capability {
 	beforeUpdate?(root: Root): Cleanup
 	presence?(root: Root): PresenceCoordinator
 	scheduleFrame?(callback: (time: number) => void): Cleanup
+	/** Return inline CSS declarations for SSR using CSSOM property names. */
+	serverStyle?(props: Record<string, unknown>): ReadonlyMap<string, StyleValue>
 	/** SPA supplies ownership for integrations that measure after mount or report async errors. */
 	attach(target: CapabilityTarget, scope?: Scope): CapabilityBinding
 }
@@ -48,15 +51,29 @@ function requireCapability(
 		)
 	return capability
 }
-export function validateCapabilities(
+export function readCapabilityStyles(
 	scope: Scope,
 	props: Record<string, unknown>,
-): void {
+	keys: readonly string[],
+): Map<string, StyleValue> | undefined {
 	const capabilities = scopeCapabilities(scope)
-	for (const key of Object.keys(props)) {
+	let groups: Map<Capability, Record<string, unknown>> | undefined
+	for (const key of keys) {
 		const namespace = capabilityNamespace(key)
-		if (namespace) requireCapability(capabilities, namespace)
+		if (!namespace) continue
+		const capability = requireCapability(capabilities, namespace)
+		if (!capability.serverStyle) continue
+		const styleGroups = (groups ??= new Map())
+		const group = styleGroups.get(capability) ?? Object.create(null)
+		group[key.slice(namespace.length + 1)] = props[key]
+		styleGroups.set(capability, group)
 	}
+	if (!groups) return undefined
+	const declarations = new Map<string, StyleValue>()
+	for (const [capability, values] of groups)
+		for (const [name, value] of capability.serverStyle!(values))
+			declarations.set(name, value)
+	return declarations
 }
 
 /** Separate framework properties from native attributes and own their bindings. */

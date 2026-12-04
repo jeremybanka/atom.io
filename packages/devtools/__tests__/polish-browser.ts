@@ -629,13 +629,11 @@ async function checkLongField(
 			inner.right <= outer.right + 0.75 &&
 			inner.top >= outer.top - 0.75 &&
 			inner.bottom <= outer.bottom + 0.75
-		if (
-			!(
-				fits(measurement.input, measurement.wrapper) &&
-				fits(measurement.input, measurement.row) &&
-				fits(measurement.input, measurement.panel)
-			)
-		)
+		if (!(
+			fits(measurement.input, measurement.wrapper) &&
+			fits(measurement.input, measurement.row) &&
+			fits(measurement.input, measurement.panel)
+		))
 			await page.screenshot({
 				path: resolve(artifacts, `clipped-${theme}-${name}-${sizing}.png`),
 			})

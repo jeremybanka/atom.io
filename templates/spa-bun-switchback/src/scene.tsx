@@ -1,0 +1,345 @@
+import {
+	onCleanup,
+	onMount,
+	useGetter,
+	useSetter,
+	type SpaElement,
+} from "@atom.io/spa"
+import {
+	AmbientLight,
+	BoxGeometry,
+	Canvas,
+	DirectionalLight,
+	Group,
+	Mesh,
+	MeshStandardMaterial,
+} from "@atom.io/spa/three"
+import {
+	BoxGeometry as ThreeBox,
+	BufferGeometry,
+	Color,
+	DoubleSide,
+	Float32BufferAttribute,
+	Fog,
+	GridHelper,
+	Group as ThreeGroup,
+	InstancedMesh,
+	Matrix4,
+	Mesh as ThreeMesh,
+	MeshBasicMaterial,
+	MeshStandardMaterial as StandardMaterial,
+	PerspectiveCamera,
+	Vector3,
+	type Object3D,
+	type Scene,
+} from "three"
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js"
+
+import { connectionAtom, displayDrivers } from "./client.ts"
+import { COURSE_LENGTH, HALF_WIDTH, roadAt, SHOULDER_WIDTH } from "./course.ts"
+import { GRID } from "./race.ts"
+import { cameraAtom, kartColorSelectors, viewportAtom } from "./state.ts"
+
+function ribbon(
+	from: number,
+	to: number,
+	left: number,
+	right: number,
+	y: number,
+): BufferGeometry {
+	const count = Math.max(1, Math.ceil((to - from) * 3))
+	const vertices: number[] = []
+	const index: number[] = []
+	for (let i = 0; i <= count; i++) {
+		const progress = from + ((to - from) * i) / count
+		for (const lane of [left, right]) {
+			const { x, z } = roadAt(progress, lane)
+			vertices.push(x, y, z)
+		}
+		if (i < count) {
+			const a = 2 * i
+			index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2)
+		}
+	}
+	const geometry = new BufferGeometry()
+	geometry.setAttribute("position", new Float32BufferAttribute(vertices, 3))
+	geometry.setIndex(index)
+	geometry.computeVertexNormals()
+	return geometry
+}
+
+function installCourse(scene: Scene): () => void {
+	scene.background = new Color("#101521")
+	scene.fog = new Fog("#101521", 48, 104)
+	const group = new ThreeGroup()
+	const asphalt = new StandardMaterial({
+		color: "#353946",
+		side: DoubleSide,
+		roughness: 0.97,
+	})
+	const shoulder = new MeshBasicMaterial({ color: "#7b8395", side: DoubleSide })
+	const marking = {
+		side: DoubleSide,
+		polygonOffset: true,
+		polygonOffsetFactor: -1,
+		polygonOffsetUnits: -2,
+	}
+	const painted = new MeshBasicMaterial({ color: "#788396", ...marking })
+	const yellow = new MeshBasicMaterial({ color: "#e2af58", ...marking })
+	const pale = new MeshBasicMaterial({ color: "#ded8b7", ...marking })
+	const block = new StandardMaterial({ color: "#27354a", roughness: 0.95 })
+	const geometries = new Set<BufferGeometry>()
+	const strips = new Map<
+		MeshBasicMaterial | StandardMaterial,
+		BufferGeometry[]
+	>()
+	const strip = (
+		from: number,
+		to: number,
+		left: number,
+		right: number,
+		y: number,
+		material: MeshBasicMaterial | StandardMaterial,
+	) => {
+		const pieces = strips.get(material) ?? []
+		pieces.push(ribbon(from, to, left, right, y))
+		strips.set(material, pieces)
+	}
+	strip(
+		0,
+		COURSE_LENGTH,
+		-HALF_WIDTH - SHOULDER_WIDTH,
+		-HALF_WIDTH,
+		0.055,
+		shoulder,
+	)
+	strip(
+		0,
+		COURSE_LENGTH,
+		HALF_WIDTH,
+		HALF_WIDTH + SHOULDER_WIDTH,
+		0.055,
+		shoulder,
+	)
+	strip(0, COURSE_LENGTH, -HALF_WIDTH, HALF_WIDTH, 0.055, asphalt)
+	for (const side of [-1, 1]) {
+		const edge = side * (HALF_WIDTH - 0.26)
+		strip(0, COURSE_LENGTH, edge - 0.035, edge + 0.035, 0.062, yellow)
+	}
+	for (let to = 2; to < COURSE_LENGTH - 0.8; to += 3.5)
+		strip(to - 0.8, to, -0.045, 0.045, 0.063, painted)
+	for (let i = 0; i < 12; i++) {
+		const left = -HALF_WIDTH + (i * HALF_WIDTH) / 6
+		strip(
+			i % 2 ? 0 : -0.28,
+			i % 2 ? 0.28 : 0,
+			left,
+			left + HALF_WIDTH / 6,
+			0.067,
+			pale,
+		)
+	}
+	for (const [material, pieces] of strips) {
+		const geometry = mergeGeometries(pieces)
+		for (const piece of pieces) piece.dispose()
+		geometries.add(geometry)
+		group.add(new ThreeMesh(geometry, material))
+	}
+	const tower = new ThreeBox(1, 1, 1)
+	geometries.add(tower)
+	const towers = new InstancedMesh(tower, block, 26)
+	const transform = new Matrix4()
+	for (let i = 0; i < towers.count; i++) {
+		const angle = (i / towers.count) * Math.PI * 2
+		const radius = 32 + (i % 4) * 2
+		const height = 2.2 + ((i * 13) % 7) * 0.65
+		transform
+			.makeScale(2 + (i % 3), height, 2.5)
+			.setPosition(
+				Math.cos(angle) * radius,
+				height / 2 - 0.25,
+				Math.sin(angle) * radius,
+			)
+		towers.setMatrixAt(i, transform)
+	}
+	group.add(towers)
+	const ground = new GridHelper(180, 72, "#30374a", "#263043")
+	ground.position.y = -0.018
+	group.add(ground)
+	scene.add(group)
+	return () => {
+		group.removeFromParent()
+		towers.dispose()
+		for (const geometry of geometries) geometry.dispose()
+		for (const material of [
+			asphalt,
+			shoulder,
+			painted,
+			yellow,
+			pale,
+			block,
+			ground.material,
+		])
+			material.dispose()
+		ground.geometry.dispose()
+	}
+}
+
+function Kart(props: {
+	id: number
+	bind: (id: number, node: Object3D | null) => void
+}): SpaElement {
+	const color = useGetter(kartColorSelectors, props.id)
+	return (
+		<Group
+			ref={(node) => {
+				props.bind(props.id, node)
+			}}
+			visible={false}
+		>
+			<Mesh position={[0, 0.27, 0]}>
+				<BoxGeometry args={[0.79, 0.37, 1.3]} />
+				<MeshStandardMaterial color={color()} roughness={0.38} />
+			</Mesh>
+			<Mesh position={[0, 0.505, -0.095]}>
+				<BoxGeometry args={[0.49, 0.235, 0.56]} />
+				<MeshStandardMaterial color="#141d2a" roughness={0.29} />
+			</Mesh>
+			{[-1, 1].map((side) => (
+				<Mesh key={side} position={[side * 0.25, 0.38, -0.668]}>
+					<BoxGeometry args={[0.18, 0.078, 0.024]} />
+					<MeshStandardMaterial
+						color="#ff6663"
+						emissive="#e5212d"
+						emissiveIntensity={1.1}
+					/>
+				</Mesh>
+			))}
+			{[-1, 1].flatMap((side) =>
+				[-1, 1].map((end) => (
+					<Mesh
+						key={`${side}:${end}`}
+						position={[side * 0.44, 0.16, end * 0.43]}
+					>
+						<BoxGeometry args={[0.21, 0.31, 0.35]} />
+						<MeshStandardMaterial color="#151822" roughness={0.87} />
+					</Mesh>
+				)),
+			)}
+		</Group>
+	)
+}
+
+export function RaceScene(): SpaElement {
+	const pose = useGetter(cameraAtom)
+	const player = useGetter(connectionAtom)
+	const karts = new Map<number, Object3D>()
+	let host: HTMLElement
+	let resize: ResizeObserver
+	const size = useGetter(viewportAtom)
+	const resizeViewport = useSetter(viewportAtom)
+	let initial = true
+	let viewAzimuth = 0
+	const goal = new Vector3()
+	const aim = new Vector3()
+	const look = new Vector3()
+	onMount(() => {
+		resize = new ResizeObserver(([entry]) => {
+			const { width, height } = entry.contentRect
+			if (width && height)
+				resizeViewport({ width: Math.round(width), height: Math.round(height) })
+		})
+		resize.observe(host)
+		onCleanup(() => resize.disconnect())
+	})
+	return (
+		<div
+			class="scene"
+			ref={(element) => {
+				if (element) host = element
+			}}
+		>
+			<Canvas
+				width={size().width}
+				height={size().height}
+				dpr={[1, 1.5]}
+				onError={() => {
+					host.setAttribute("data-webgl", "unavailable")
+				}}
+				onCreated={({ scene, renderer, camera }) => {
+					if (camera instanceof PerspectiveCamera) {
+						camera.near = 0.45
+						camera.far = 145
+						camera.updateProjectionMatrix()
+					}
+					renderer.domElement.dataset.renderer = "webgl"
+					renderer.domElement.setAttribute(
+						"aria-label",
+						"Three-dimensional race",
+					)
+					return installCourse(scene)
+				}}
+				onFrame={({ camera, delta }) => {
+					const id = player().id
+					const drivers = displayDrivers(id)
+					for (const [driverId, kart] of karts) {
+						const driver = drivers.find((entry) => entry.id === driverId)
+						kart.visible = !!driver
+						if (!driver) continue
+						const point = roadAt(driver.distance, driver.lane)
+						kart.position.set(point.x, 0.07, point.z)
+						kart.rotation.set(
+							0,
+							point.heading + driver.yaw + driver.slip,
+							-driver.lateral * 0.018,
+							"YXZ",
+						)
+					}
+					const own = drivers.find((driver) => driver.id === id)
+					const { follow, height } = pose()
+					const distance = own?.distance ?? -0.25
+					const point = roadAt(distance, (own?.lane ?? 0) * 0.68)
+					const ahead = roadAt(distance + 7, (own?.lane ?? 0) * 0.36)
+					const turn = Math.atan2(
+						Math.sin(point.heading - viewAzimuth),
+						Math.cos(point.heading - viewAzimuth),
+					)
+					viewAzimuth = initial
+						? point.heading
+						: viewAzimuth + turn * (1 - Math.exp(-delta * 9))
+					goal.set(
+						point.x - Math.sin(viewAzimuth) * follow,
+						height,
+						point.z - Math.cos(viewAzimuth) * follow,
+					)
+					aim.set(ahead.x, 0.48, ahead.z)
+					const blend = initial ? 1 : 1 - Math.exp(-delta * 11)
+					camera.position.lerp(goal, blend)
+					look.lerp(aim, blend)
+					camera.lookAt(look)
+					initial = false
+				}}
+			>
+				<AmbientLight color="#bbcefa" intensity={1.8} />
+				<DirectionalLight
+					color="#ffdcab"
+					position={[-9, 18, 5]}
+					intensity={2.4}
+				/>
+				{Array.from({ length: GRID }, (_, id) => (
+					<Kart
+						key={id}
+						id={id}
+						bind={(index, node) => {
+							if (node) karts.set(index, node)
+							else karts.delete(index)
+						}}
+					/>
+				))}
+			</Canvas>
+			<p class="webgl-error" role="status">
+				This view requires WebGL 2.
+			</p>
+		</div>
+	)
+}

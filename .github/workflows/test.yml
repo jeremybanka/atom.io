@@ -111,7 +111,7 @@ jobs:
             filters: --filter=@atom.io/template-react-realtime-text-editor
           - suite: spa
             name: SPA
-            filters: --filter=@atom.io/spa --filter=resumability --filter=@atom.io/template-spa-bun-marble-lab
+            filters: --filter=@atom.io/spa --filter=resumability --filter=@atom.io/template-spa-bun-switchback
           - suite: devtools
             name: Devtools
             filters: --filter=@atom.io/devtools

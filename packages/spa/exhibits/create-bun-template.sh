@@ -1,3 +1,3 @@
-bun create atom.io@latest marble-lab --templateName=spa-bun-marble-lab --packageManager=bun
-cd marble-lab
+bun create atom.io@latest switchback --templateName=spa-bun-switchback --packageManager=bun
+cd switchback
 bun run dev

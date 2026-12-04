@@ -27,9 +27,9 @@ export const TEMPLATES = {
 		label: `Solid Lossless Numbers`,
 		description: `A Solid + Vite playground for exact rational arithmetic with @atom.io/solid.`,
 	},
-	"spa-bun-marble-lab": {
-		label: `SPA Bun Marble Lab`,
-		description: `A Three.js marble-run editor with live Bun HMR, an Elysia API, and offline replay export.`,
+	"spa-bun-switchback": {
+		label: `SPA Bun Switchback`,
+		description: `An authoritative multiplayer racer with Three.js, atom.io realtime, and Bun HMR.`,
 	},
 } as const
 

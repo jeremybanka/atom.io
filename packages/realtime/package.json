@@ -91,7 +91,7 @@
 		"@types/react": "19.3.3",
 		"@types/react-dom": "19.3.0",
 		"@vitest/coverage-v8": "5.1.2",
-		"arktype": "2.2.10",
+		"arktype": "3.0.1",
 		"atom.io": "workspace:*",
 		"eslint": "10.16.0",
 		"happy-dom": "21.0.4",

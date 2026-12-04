@@ -89,7 +89,7 @@
 		"eslint-plugin-astro": "3.2.3",
 		"eslint-plugin-import-x": "4.18.1",
 		"eslint-plugin-simple-import-sort": "14.0.0",
-		"eslint-plugin-storybook": "11.0.1",
+		"eslint-plugin-storybook": "11.0.2",
 		"galley.md": "0.3.1",
 		"happy-dom": "21.0.4",
 		"jiti": "2.7.0",
@@ -103,7 +103,7 @@
 		"typescript": "7.0.2",
 		"vitest": "5.1.2"
 	},
-	"packageManager": "pnpm@12.25.1",
+	"packageManager": "pnpm@12.26.0",
 	"engines": {
 		"node": "26.14.0"
 	}

@@ -1,6 +1,6 @@
 {
 	"name": "create-atom.io",
-	"version": "0.1.86",
+	"version": "0.1.87",
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/jeremybanka/atom.io.git",
@@ -35,7 +35,7 @@
 		"@atom.io/template-solid-lossless-numbers": "workspace:*",
 		"@atom.io/template-spa-astro-ssr": "workspace:*",
 		"@clack/prompts": "1.9.0",
-		"arktype": "3.0.1",
+		"arktype": "3.0.2",
 		"comline": "0.9.3",
 		"local-pkg": "2.0.0",
 		"tinyexec": "1.4.0"

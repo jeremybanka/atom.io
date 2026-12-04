@@ -8,13 +8,14 @@ import { dirname, join, resolve } from "node:path"
 import { build } from "esbuild"
 
 const root = resolve(import.meta.dirname, `..`)
+const cssTokenizer = `@csstools/css-tokenizer`
 const fixture = await mkdtemp(join(tmpdir(), `spa-no-peers-`))
 try {
 	const packagePath = join(fixture, `node_modules/@atom.io/spa`)
 	await mkdir(packagePath, { recursive: true })
 	await cp(join(root, `dist`), join(packagePath, `dist`), { recursive: true })
 	await cp(join(root, `package.json`), join(packagePath, `package.json`))
-	for (const dependency of [`atom.io`, `@csstools/css-tokenizer`]) {
+	for (const dependency of [`atom.io`, cssTokenizer]) {
 		const target = join(fixture, `node_modules`, dependency)
 		await mkdir(dirname(target), { recursive: true })
 		await symlink(join(root, `node_modules`, dependency), target)
@@ -75,6 +76,7 @@ try {
 		`css-presence`,
 		`floating`,
 		`brand`,
+		`style`,
 	]) {
 		const output = await build({
 			stdin: {
@@ -114,6 +116,22 @@ try {
 				!inputs.some((input) => input.includes(`/node_modules/${peer}/`)),
 				`${entry} imports unwanted peer ${peer}`,
 			)
+		const imports = Object.values(output.metafile.inputs).flatMap(
+			(input) => input.imports,
+		)
+		assert.ok(
+			!inputs.some((input) =>
+				input.includes(`/node_modules/${cssTokenizer}/`),
+			) &&
+				!imports.some(({ original, path }) => {
+					const specifier = original ?? path
+					return (
+						specifier === cssTokenizer ||
+						specifier.startsWith(`${cssTokenizer}/`)
+					)
+				}),
+			`${entry} imports the server CSS tokenizer`,
+		)
 	}
 	console.log(
 		`Base runtime and declarations work without optional peers; integration bundles remain isolated.`,

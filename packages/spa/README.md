@@ -521,7 +521,7 @@ render(() => <Slider />, document.getElementById(`app`)!, {
 
 The accent binding leaves the slider's script-written fill alone. A full style string still replaces the attribute when it changes, after which SPA reapplies the per-property bindings.
 
-For SSR, register the capability on the server and client. The server combines bindings with the ordinary style string in one HTML-escaped attribute, so each instance has its initial style before hydration. A binding takes precedence over a declaration of the same name in the string, including one marked important. Null, undefined, and the empty string clear that declaration. Provide valid values for the corresponding CSS properties so server styling and browser updates agree.
+For SSR, register the capability on the server and client. The server combines bindings with the ordinary style string in one HTML-escaped attribute, so each instance has its initial style before hydration. A binding takes precedence over a declaration of the same name in the string, including one marked important. When a shorthand and a longhand overlap across the style string and a binding, an important declaration in the string can win on first paint and hydration can change the result. Null, undefined, and the empty string clear a declaration of the same name. Provide valid values for the corresponding CSS properties so server styling and browser updates agree.
 
 ```tsx
 import { hydrate, type SpaRoot } from "@atom.io/spa"

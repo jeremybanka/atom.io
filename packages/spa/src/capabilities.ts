@@ -27,7 +27,7 @@ export interface Capability {
 	beforeUpdate?(root: Root): Cleanup
 	presence?(root: Root): PresenceCoordinator
 	scheduleFrame?(callback: (time: number) => void): Cleanup
-	/** Return inline CSS declarations for SSR using CSSOM property names. */
+	/** Return inline CSS declarations for SSR using dashed names accepted by CSSStyleDeclaration.setProperty. */
 	serverStyle?(props: Record<string, unknown>): ReadonlyMap<string, StyleValue>
 	/** SPA supplies ownership for integrations that measure after mount or report async errors. */
 	attach(target: CapabilityTarget, scope?: Scope): CapabilityBinding

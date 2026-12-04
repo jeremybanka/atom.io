@@ -1,6 +1,7 @@
 import { Silo } from "atom.io"
 import { afterEach, expect, it, vi } from "vitest"
 
+import { CapabilityBoundary } from "../src/capability-boundary.ts"
 import { cssPresenceCapability } from "../src/css-presence.ts"
 import { onMount, render, useGetter } from "../src/index.ts"
 
@@ -229,4 +230,48 @@ it(`ignores effects triggered by clearing the entrance marker`, () => {
 	expect(binding.exit!({ exit: true })).toBeUndefined()
 	expect(element.hasAttribute(enter)).toBe(false)
 	expect(element.hasAttribute(exit)).toBe(false)
+})
+
+it(`retains a library exit when its boundary first enables presence in a mounted app`, async () => {
+	vi.stubGlobal(`CSSAnimation`, CssAnimationProbe)
+	const silo = new Silo({
+		name: `library-css-presence`,
+		lifespan: `ephemeral`,
+		isProduction: true,
+	})
+	const visibleAtom = silo.atom<boolean>({ key: `visible`, default: false })
+	const libraryCapabilities = [cssPresenceCapability()]
+	const animation = new CssAnimationProbe(100)
+	const host = document.createElement(`div`)
+
+	function App() {
+		const getVisible = useGetter(visibleAtom)
+		return (
+			<main>
+				{getVisible() && (
+					<CapabilityBoundary capabilities={libraryCapabilities}>
+						<aside css:exit />
+					</CapabilityBoundary>
+				)}
+			</main>
+		)
+	}
+
+	const root = render(() => <App />, host, { store: silo.store })
+	expect(host.querySelector(`aside`)).toBeNull()
+	silo.setState(visibleAtom, true)
+	root.flush()
+	const panel = host.querySelector(`aside`)!
+	reportAnimations(panel, [], [animation])
+
+	silo.setState(visibleAtom, false)
+	root.flush()
+	expect(host.querySelector(`aside`)).toBe(panel)
+	expect(panel.hasAttribute(exit)).toBe(true)
+	expect(panel.hasAttribute(`inert`)).toBe(true)
+	animation.done.resolve()
+	await vi.waitFor(() => {
+		expect(host.querySelector(`aside`)).toBeNull()
+	})
+	root.dispose()
 })

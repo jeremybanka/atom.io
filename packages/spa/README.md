@@ -658,7 +658,9 @@ export function mountDemo(host: Element): SpaRoot {
 
 ```
 
-An inherited registration wins when a library requests the same namespace, preserving the app's capability instance and options. For a namespace that has no inherited registration, the first entry in the boundary's list wins. Nested boundaries inherit the effective list, including an explicit replacement made with Root. Siblings outside the boundary keep their own capabilities.
+Create the capability instances and their list once at module scope so library components share them. SPA calls each instance's beforeUpdate hook once per update batch.
+
+An inherited registration wins on a namespace collision. Register a capability at the app root to share its instance and options across the libraries that inherit it. For a namespace that has no inherited registration, the first entry in the boundary's list wins. Nested boundaries inherit the effective list, including an explicit replacement made with Root. Siblings outside the boundary keep their own capabilities.
 
 The boundary captures its list during component setup. Change its key to change the list. It shares the parent scheduler, store, ID sequence, and error handling, and supports the same DOM, scene, server rendering, and hydration paths as Root.
 

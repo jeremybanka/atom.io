@@ -17,10 +17,10 @@ export default function TurnBanner(): SpaElement {
 			>
 				Replay banner
 			</button>
-			<div style="overflow:clip; min-height:36px">
+			<div style={{ overflow: `clip`, "min-height": `36px` }}>
 				<aside
 					key={getReplay()}
-					style="box-sizing:border-box; white-space:nowrap"
+					style={{ "box-sizing": `border-box`, "white-space": `nowrap` }}
 					motion:animate={{
 						x: [`-1500%`, `2%`, `4%`, `0%`],
 						skewX: [`-50deg`, `-5deg`, `-5deg`, `0deg`],

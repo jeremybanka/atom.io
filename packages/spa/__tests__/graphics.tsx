@@ -20,7 +20,7 @@ function App() {
 		<>
 			<sliding-panel
 				id="motion-panel"
-				style="display: block; width: 100px; height: 40px"
+				style={{ display: `block`, width: `100px`, height: `40px` }}
 				motion:initial={{ x: 0 }}
 				motion:animate={{
 					x: [null, getSize() * 0.2, getSize() * 0.7, getSize()],

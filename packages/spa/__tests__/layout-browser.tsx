@@ -28,7 +28,13 @@ function Marker() {
 			motion:layout="position"
 			motion:layoutId="player"
 			motion:layoutGroup="ready"
-			style="display:block;width:40px;height:40px;background:orange;border-radius:50%"
+			style={{
+				display: `block`,
+				width: `40px`,
+				height: `40px`,
+				background: `orange`,
+				"border-radius": `50%`,
+			}}
 		/>
 	)
 }
@@ -45,30 +51,57 @@ function App() {
 					duration: getBadLayout() ? -1 : 0.35,
 					ease: `linear`,
 				}}
-				style={`display:flex;gap:200px;width:${getPhase() % 2 ? 500 : 300}px;height:100px;background:#ddd`}
+				style={{
+					display: `flex`,
+					gap: `200px`,
+					width: `${getPhase() % 2 ? 500 : 300}px`,
+					height: `100px`,
+					background: `#ddd`,
+				}}
 			>
-				<div id="left" style="width:50px;height:80px">
+				<div id="left" style={{ width: `50px`, height: `80px` }}>
 					{getPhase() % 2 === 0 && <Marker key="left" />}
 				</div>
-				<div id="right" style="width:50px;height:80px">
+				<div id="right" style={{ width: `50px`, height: `80px` }}>
 					{getPhase() % 2 === 1 && <Marker key="right" />}
 				</div>
 			</section>
 			<div
 				id="nested-parent"
 				motion:layout
-				style={`margin-top:40px;width:${getPhase() % 2 ? 240 : 120}px;height:80px;transform:scale(1.2);transform-origin:0 0;background:#aaa`}
+				style={{
+					"margin-top": `40px`,
+					width: `${getPhase() % 2 ? 240 : 120}px`,
+					height: `80px`,
+					transform: `scale(1.2)`,
+					"transform-origin": `0 0`,
+					background: `#aaa`,
+				}}
 			>
 				<span
 					id="nested"
 					motion:layout="position"
-					style={`display:block;margin-left:${getPhase() % 2 ? 100 : 0}px;width:30px;height:30px;background:blue;transform:rotate(8deg)`}
+					style={{
+						display: `block`,
+						"margin-left": `${getPhase() % 2 ? 100 : 0}px`,
+						width: `30px`,
+						height: `30px`,
+						background: `blue`,
+						transform: `rotate(8deg)`,
+					}}
 				/>
 			</div>
 			<div
 				id="animated-layout"
 				motion:layout
-				style={`position:absolute;left:8px;top:300px;width:${getPhase() % 2 ? 80 : 40}px;height:40px;background:cyan`}
+				style={{
+					position: `absolute`,
+					left: `8px`,
+					top: `300px`,
+					width: `${getPhase() % 2 ? 80 : 40}px`,
+					height: `40px`,
+					background: `cyan`,
+				}}
 				motion:animate={getPhase() % 2 ? { x: 50, y: 20 } : { x: 0 }}
 				motion:transition={{ duration: 0.2 }}
 				motion:whileHover={{ scale: 1.2 }}
@@ -79,7 +112,14 @@ function App() {
 				motion:layout
 				motion:layoutId="player"
 				motion:layoutGroup="other"
-				style="position:absolute;left:600px;top:10px;width:40px;height:40px;background:green"
+				style={{
+					position: `absolute`,
+					left: `600px`,
+					top: `10px`,
+					width: `40px`,
+					height: `40px`,
+					background: `green`,
+				}}
 			/>
 			<aside
 				id="floating-layout"
@@ -87,7 +127,12 @@ function App() {
 				floating:reference={anchor}
 				floating:placement="bottom"
 				floating:strategy="fixed"
-				style={`width:${getPhase() % 2 ? 120 : 60}px;height:30px;background:red;transform:rotate(5deg)`}
+				style={{
+					width: `${getPhase() % 2 ? 120 : 60}px`,
+					height: `30px`,
+					background: `red`,
+					transform: `rotate(5deg)`,
+				}}
 			/>
 			{getRetained() && (
 				<section
@@ -97,7 +142,7 @@ function App() {
 					motion:layoutId="retained"
 					motion:exit={{ opacity: 0 }}
 					motion:transition={{ duration: 0.25 }}
-					style="width:40px;height:40px;background:purple"
+					style={{ width: `40px`, height: `40px`, background: `purple` }}
 				/>
 			)}
 		</>
@@ -116,7 +161,12 @@ const otherRoot = render(
 			motion:layout
 			motion:layoutId="player"
 			motion:layoutGroup="ready"
-			style="display:block;width:40px;height:40px;background:purple"
+			style={{
+				display: `block`,
+				width: `40px`,
+				height: `40px`,
+				background: `purple`,
+			}}
 		/>
 	),
 	otherHost,

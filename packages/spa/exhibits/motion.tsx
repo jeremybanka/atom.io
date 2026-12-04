@@ -16,7 +16,12 @@ export function MotionPanel(): SpaElement {
 				Move
 			</button>
 			<sliding-panel
-				style="display: block; width: 120px; padding: 16px; background: coral"
+				style={{
+					display: `block`,
+					width: `120px`,
+					padding: `16px`,
+					background: `coral`,
+				}}
 				motion:initial={{ opacity: 0, x: -100 }}
 				motion:animate={{ opacity: 1, x: getTargetX() }}
 				motion:transition={{ type: `spring`, stiffness: 180, damping: 22 }}

@@ -36,7 +36,7 @@ export function FloatingDetails(props: { id: string }): SpaElement {
 					key="details"
 					id={panelId}
 					aria-label="Details"
-					style="width: 240px; margin: 0"
+					style={{ width: `240px`, margin: `0` }}
 					floating:reference={getTrigger()}
 					floating:placement="bottom-start"
 					floating:middleware={middleware}

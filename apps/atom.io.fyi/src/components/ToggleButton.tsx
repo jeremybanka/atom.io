@@ -8,7 +8,10 @@ export function ToggleButton(props: ToggleProps): SpaElement {
 	return (
 		<toggle-button
 			class={css.class}
-			style={`--width:${size().width}px;--height:${size().height}px`}
+			style={{
+				"--width": `${size().width}px`,
+				"--height": `${size().height}px`,
+			}}
 		>
 			<button
 				aria-controls={props.ariaControls}

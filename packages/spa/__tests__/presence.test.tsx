@@ -320,7 +320,9 @@ it(`waits for every nested participant, preserves properties, and removes non-ex
 					<section
 						test:exit={true}
 						aria-hidden="false"
-						style="pointer-events: auto !important"
+						ref={(element) => {
+							element?.style.setProperty(`pointer-events`, `auto`, `important`)
+						}}
 					>
 						<i test:exit={true} />
 						<b />

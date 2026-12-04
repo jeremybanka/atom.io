@@ -11,6 +11,7 @@ export type {
 	EventHandler,
 	HTMLAttributes,
 	Ref,
+	StyleObject,
 	SVGAttributes,
 	TargetedEvent,
 } from "./jsx-types.d.ts"

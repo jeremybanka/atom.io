@@ -14,10 +14,11 @@ try {
 	await mkdir(packagePath, { recursive: true })
 	await cp(join(root, `dist`), join(packagePath, `dist`), { recursive: true })
 	await cp(join(root, `package.json`), join(packagePath, `package.json`))
-	await symlink(
-		join(root, `node_modules/atom.io`),
-		join(fixture, `node_modules/atom.io`),
-	)
+	for (const dependency of [`atom.io`, `@csstools/css-tokenizer`]) {
+		const target = join(fixture, `node_modules`, dependency)
+		await mkdir(dirname(target), { recursive: true })
+		await symlink(join(root, `node_modules`, dependency), target)
+	}
 	await writeFile(
 		join(fixture, `package.json`),
 		JSON.stringify({ type: `module` }),

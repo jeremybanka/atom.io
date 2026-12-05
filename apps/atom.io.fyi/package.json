@@ -37,7 +37,7 @@
 		"@solidjs/web": "2.0.4",
 		"astro": "7.4.14",
 		"atom.io": "workspace:*",
-		"motion": "14.14.0",
+		"motion": "15.0.1",
 		"react": "19.3.1",
 		"react-dom": "19.3.1",
 		"solid-js": "2.0.4",

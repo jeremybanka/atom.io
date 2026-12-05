@@ -153,18 +153,27 @@ export function createLayoutController(
 					JSON.stringify([prefix, props.group ?? ``, props.id]),
 				)
 			const [node, detach] = acquireProjectionNode(element)
+			// Motion clears inline transforms when it first adopts an element.
+			restore(`transform`)
 			entry.node = node
 			entry.identity = identity
 			const visual = node.options.visualElement!
-			const originalProps = visual.getProps()
+			const getProps = visual.getProps
 			const originalValues = { ...node.latestValues }
 			let opacity = `1`
 			let visibility = ``
 			let pointerEvents = ``
 			let transform = ``
 			let rendered = ``
+			let useAuthoredTransform = false
 			const transformTemplate = (_: unknown, projected: string) =>
 				`${projected === `none` ? `` : projected} ${transform}`.trim()
+			visual.getProps = () => {
+				const visualProps = getProps.call(visual)
+				return useAuthoredTransform
+					? { ...visualProps, transformTemplate }
+					: visualProps
+			}
 			entry.captureStyles = () => {
 				style.cssText = element.style.cssText
 			}
@@ -194,20 +203,12 @@ export function createLayoutController(
 						node.latestValues[key] = value
 				// Motion-owned transforms compose in projection; return to authored
 				// transforms if that Motion binding is subsequently removed.
-				const template =
-					transform &&
+				useAuthoredTransform =
+					Boolean(transform) &&
 					transform !== `none` &&
 					!Object.keys(visual.latestValues).some((key) =>
 						/^(x|y|scale|rotate|skew)/.test(key),
 					)
-						? transformTemplate
-						: originalProps.transformTemplate
-				if (visual.getProps().transformTemplate !== template) {
-					const next = { ...visual.getProps() }
-					if (template) next.transformTemplate = template
-					else delete next.transformTemplate
-					visual.update(next, null)
-				}
 			}
 			entry.endStyles = () => {
 				element.style.cssText = rendered
@@ -229,6 +230,7 @@ export function createLayoutController(
 				} finally {
 					node.applyProjectionStyles = applyProjectionStyles
 					visual.projection = undefined
+					visual.getProps = getProps
 					for (const key of [`opacity`, `originX`, `originY`])
 						if (!visual.values.has(key)) {
 							if (originalValues[key] === undefined)
@@ -237,10 +239,8 @@ export function createLayoutController(
 						}
 					const retained =
 						!root._dead && !entry.scope._dead && visual.values.size > 0
-					if (!retained) {
-						visual.unmount()
+					if (!visual.values.size && visualElementStore.get(element) === visual)
 						visualElementStore.delete(element)
-					} else visual.update(originalProps, null)
 					for (const [name, value] of attrs) {
 						if (value === null) element.removeAttribute(name)
 						else element.setAttribute(name, value)

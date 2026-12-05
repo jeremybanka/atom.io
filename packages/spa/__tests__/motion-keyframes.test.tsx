@@ -1,12 +1,12 @@
 import { render, useGetter } from "@atom.io/spa"
 import { Silo } from "atom.io"
-import type { JSAnimation } from "motion"
 import { motionValue } from "motion"
 import { expect, it, vi } from "vitest"
 
 import { motionCapability } from "../src/motion.ts"
 import { propertyTransition } from "../src/motion-transition.ts"
 import { animateTween } from "../src/motion-tween.ts"
+import { seekAnimation } from "./fixtures/seek-animation.ts"
 
 const wait = (ms = 30) => new Promise((resolve) => setTimeout(resolve, ms))
 it(`samples authored keyframe times and segment easing and retargets from the current value`, () => {
@@ -23,11 +23,9 @@ it(`samples authored keyframe times and segment easing and retargets from the cu
 		false,
 	)
 	controls.pause()
-	const sample = (seconds: number) =>
-		(value.animation as JSAnimation<number | string>).sample(seconds * 1000)
-	sample(0.3)
+	seekAnimation(controls, 0.3)
 	expect(Number(value.get())).toBeCloseTo(20)
-	sample(2.31)
+	seekAnimation(controls, 2.31)
 	expect(Number(value.get())).toBeCloseTo(40)
 	const current = value.get()
 	const next = animateTween(
@@ -37,9 +35,9 @@ it(`samples authored keyframe times and segment easing and retargets from the cu
 		true,
 	)
 	next.pause()
-	sample(0)
+	seekAnimation(next, 0)
 	expect(value.get()).toBe(current)
-	sample(1)
+	seekAnimation(next, 1)
 	expect(value.get()).toBe(0)
 	next.stop()
 	value.destroy()
@@ -62,14 +60,13 @@ it.each([
 		)
 		controls.pause()
 		try {
-			const animation = value.animation as JSAnimation<number | string>
-			animation.sample(frames.length === 3 ? 500 : 1000)
+			seekAnimation(controls, frames.length === 3 ? 0.5 : 1)
 			expect(value.get()).toBe(midpoint)
 			if (frames.length === 3) {
-				animation.sample(1500)
+				seekAnimation(controls, 1.5)
 				expect(value.get()).toBe(midpoint)
 			}
-			animation.sample(2000)
+			seekAnimation(controls, 2)
 			expect(value.get()).toBe(final)
 		} finally {
 			controls.stop()
@@ -110,12 +107,11 @@ it.each([
 			)
 			controls.pause()
 			try {
-				const animation = value.animation as JSAnimation<number | string>
-				animation.sample(0)
+				seekAnimation(controls, 0)
 				expect(value.get()).toBeCloseTo(25)
-				animation.sample(250)
+				seekAnimation(controls, 0.25)
 				expect(value.get()).toBeCloseTo(50)
-				animation.sample(750)
+				seekAnimation(controls, 0.75)
 				expect(value.get()).toBe(100)
 			} finally {
 				controls.stop()

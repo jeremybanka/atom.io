@@ -1,5 +1,6 @@
 import { Silo } from "atom.io"
 import Konva from "konva"
+import { frameSteps, time } from "motion"
 import * as THREE from "three"
 import { expect, it, vi } from "vitest"
 
@@ -390,7 +391,7 @@ it(`resumes toward a target shared by animate and exit after an interrupted exit
 	binding.dispose()
 })
 
-it(`keeps a returning native instance and its momentum through repeated presence interruptions`, async () => {
+it(`keeps a returning native instance and its momentum through repeated presence interruptions`, () => {
 	const silo = new Silo({
 		name: `tween-u-turn`,
 		lifespan: `ephemeral`,
@@ -421,22 +422,30 @@ it(`keeps a returning native instance and its momentum through repeated presence
 		capabilities: [motionCapability({ reducedMotion: `never` })],
 	})
 	const node = parent.children[0] as Konva.Group
+	let timestamp = performance.now()
+	const advanceFrame = (delta: number) => {
+		timestamp += delta
+		time.set(timestamp)
+		frameSteps.update.process({ delta, timestamp, isProcessing: true })
+	}
+	time.set(timestamp)
 	silo.setState(presentAtom, false)
 	root.flush()
-	await wait(80)
+	for (let frame = 0; frame < 5; frame++) advanceFrame(16)
 	silo.setState(presentAtom, true)
 	root.flush()
 	const leaving = node.x()
-	await wait(25)
+	advanceFrame(25)
 	expect(node.x()).toBeGreaterThan(leaving)
 	expect(parent.children[0]).toBe(node)
 	expect(ref).toHaveBeenCalledOnce()
 	silo.setState(presentAtom, false)
 	root.flush()
-	await wait(15)
+	advanceFrame(15)
 	silo.setState(presentAtom, true)
 	root.flush()
-	await wait(400)
+	advanceFrame(16)
+	advanceFrame(400)
 	expect(parent.children[0]).toBe(node)
 	expect(node.x()).toBeCloseTo(0)
 	expect(ref).toHaveBeenCalledOnce()

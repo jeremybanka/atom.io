@@ -1,6 +1,6 @@
 import { Silo } from "atom.io"
 import Konva from "konva"
-import { frameSteps, time } from "motion"
+import { frameSteps, time as motionTime } from "motion"
 import * as THREE from "three"
 import { expect, it, vi } from "vitest"
 
@@ -425,10 +425,10 @@ it(`keeps a returning native instance and its momentum through repeated presence
 	let timestamp = performance.now()
 	const advanceFrame = (delta: number) => {
 		timestamp += delta
-		time.set(timestamp)
+		motionTime.set(timestamp)
 		frameSteps.update.process({ delta, timestamp, isProcessing: true })
 	}
-	time.set(timestamp)
+	motionTime.set(timestamp)
 	silo.setState(presentAtom, false)
 	root.flush()
 	for (let frame = 0; frame < 5; frame++) advanceFrame(16)

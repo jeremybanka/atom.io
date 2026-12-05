@@ -22,6 +22,7 @@ import {
 import { bindForm, changeHandler, controlValue } from "./dom-forms.ts"
 import { hotRoot, trackRoot } from "./hot.ts"
 import { identifyChildren, trackKeys } from "./identity.ts"
+import { applyStyle, type StyleChanges } from "./inline-style.ts"
 import { Fragment } from "./jsx-runtime.ts"
 import type { PresenceCollection } from "./presence.ts"
 import { instanceProps } from "./props.ts"
@@ -152,13 +153,6 @@ function property(
 	}
 	if (key === `className`) key = `class`
 	if (key === `htmlFor`) key = `for`
-	if (
-		import.meta.env.DEV &&
-		key === `style` &&
-		value != null &&
-		typeof value !== `string`
-	)
-		throw new Error(`spa: CSS string required`)
 	if (
 		element.namespaceURI === SVG &&
 		key === `focusable` &&
@@ -402,6 +396,7 @@ function mount(
 		finish(children)
 	}
 	let previous: Record<string, any> = {}
+	let hydrating = Boolean(cursor)
 	const nativeProps = capabilityProps(
 		owner,
 		{
@@ -411,12 +406,12 @@ function mount(
 		},
 		() => ({ ...props }),
 		(next) => {
-			const previousStyle =
-				previous[`style`] !== next[`style`]
-					? (element.getAttribute(`style`) ?? ``)
-					: undefined
+			let styleChanges: StyleChanges | undefined
 			for (const key in { ...previous, ...next })
-				if (
+				if (key === `style`) {
+					styleChanges = applyStyle(element, next[key], previous[key], hydrating)
+					previous[key] = next[key]
+				} else if (
 					!Object.is(previous[key], next[key]) ||
 					typeof next[key] === `object`
 				) {
@@ -424,7 +419,8 @@ function mount(
 					previous[key] = next[key]
 				}
 			previous = next
-			return previousStyle
+			hydrating = false
+			return styleChanges
 		},
 	)
 	owner._cleanups.add(() => {

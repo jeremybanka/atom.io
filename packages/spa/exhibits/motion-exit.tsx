@@ -16,7 +16,7 @@ export default function DismissiblePanel(): SpaElement {
 			>
 				Toggle panel
 			</button>
-			<div style="min-block-size:4lh; overflow:clip">
+			<div style={{ "min-block-size": `4lh`, overflow: `clip` }}>
 				{getVisible() && (
 					<aside
 						key="panel"

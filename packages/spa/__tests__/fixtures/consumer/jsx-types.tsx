@@ -449,8 +449,15 @@ export function Rejections(): JSX.Element[] {
 	const badType = <button type="link" />
 	// @ts-expect-error A misspelled attribute is not an escape hatch.
 	const typo = <input palceholder="name" />
-	// @ts-expect-error Style objects are unsupported by SPA's runtime.
-	const badStyle = <div style={{ color: `red` }} />
+	const styled = (
+		<div style={{ opacity: 0.5, width: 0, "--fill": 10, margin: undefined }} />
+	)
+	// @ts-expect-error Styles are objects, not CSS strings.
+	const badStyle = <div style="color: red" />
+	// @ts-expect-error Style keys are dashed CSS property names.
+	const camelStyle = <div style={{ backgroundColor: `red` }} />
+	// @ts-expect-error Lengths other than 0 need a unit.
+	const unitlessStyle = <div style={{ width: 10 }} />
 	// @ts-expect-error Owned content cannot be overwritten.
 	const badHTML = <div innerHTML="<b>unsafe</b>" />
 	// @ts-expect-error DOM methods are not JSX attributes.
@@ -503,6 +510,9 @@ export function Rejections(): JSX.Element[] {
 		badType,
 		typo,
 		badStyle,
+		camelStyle,
+		unitlessStyle,
+		styled,
 		badHTML,
 		badMethod,
 		badHandler,

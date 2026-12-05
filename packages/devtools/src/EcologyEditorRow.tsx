@@ -90,7 +90,7 @@ export function EcologyEditorRow(props: {
 			data-grouped={
 				`family` in props.item.source && Boolean(props.item.source.family)
 			}
-			style={`--ecology-color: ${props.item.color}`}
+			style={{ "--ecology-color": props.item.color }}
 		>
 			<EcologyPrimitiveIcon
 				source={props.item.source}

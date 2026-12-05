@@ -1034,8 +1034,8 @@ importers:
         specifier: 21.0.4
         version: 21.0.4
       konva:
-        specifier: 10.12.0
-        version: 10.12.0
+        specifier: 10.13.0
+        version: 10.13.0
       motion:
         specifier: 14.14.0
         version: 14.14.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -6893,8 +6893,8 @@ packages:
   kolorist@1.8.0:
     resolution: {integrity: sha512-Y+60/zizpJ3HRH8DCss+q95yr6145JXZo46OTpFvDZWLfRCE4qChOyk1b26nMaNpfHHgxagk9dXT5OP0Tfe+dQ==}
 
-  konva@10.12.0:
-    resolution: {integrity: sha512-fpiXwisFo5IV1Q7JyR18E8nWZbNiyFMNtYsk9cp4NrCbxT7FuzstzVjMBE072OyD1uwsuOvqBvHmO+G9la35Iw==}
+  konva@10.13.0:
+    resolution: {integrity: sha512-PnEuosEJ+zg+/F/M7tP0r4y2ytk1r04qm212YqQXV21nuSc7HL8OuMx1GsGYOH3vtR/+w0fSnnmIt1TPmbhMVA==}
     peerDependencies:
       '@napi-rs/canvas': ^1.1.0
       canvas: ^3.0.0
@@ -14006,7 +14006,7 @@ snapshots:
 
   kolorist@1.8.0: {}
 
-  konva@10.12.0: {}
+  konva@10.13.0: {}
 
   lasertag@0.10.1(@solidjs/web@2.0.4(solid-js@2.0.4))(@types/react@19.3.0)(arktype@2.2.8)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(happy-dom@21.0.4)(preact@11.2.0)(solid-js@2.0.4)(supports-color@10.2.2):
     dependencies:

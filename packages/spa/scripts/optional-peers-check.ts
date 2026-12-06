@@ -26,7 +26,20 @@ try {
 	)
 	await writeFile(
 		join(fixture, `app.tsx`),
-		`import { render } from '@atom.io/spa'; import { BrandMark } from '@atom.io/spa/brand'; import { cssPresenceCapability } from '@atom.io/spa/css-presence'; const app = <section css:enter css:exit><BrandMark size={32}/></section>; const capability = cssPresenceCapability(); void render; void app; void capability;`,
+		`
+import { render } from '@atom.io/spa'
+import { BrandMark } from '@atom.io/spa/brand'
+import { CapabilityBoundary } from '@atom.io/spa/capability-boundary'
+import { cssPresenceCapability } from '@atom.io/spa/css-presence'
+
+const app = (
+	<CapabilityBoundary capabilities={[cssPresenceCapability()]}>
+		<section css:enter css:exit><BrandMark size={32} /></section>
+	</CapabilityBoundary>
+)
+void render
+void app
+`,
 	)
 	await writeFile(
 		join(fixture, `tsconfig.json`),
@@ -65,7 +78,20 @@ try {
 			...conditions,
 			`--input-type=module`,
 			`-e`,
-			`await import('@atom.io/spa'); await import('@atom.io/spa/css-presence'); const {jsx}=await import('@atom.io/spa/jsx-runtime'); const {renderToString}=await import('@atom.io/spa/server'); const {BrandMark}=await import('@atom.io/spa/brand'); if(!renderToString(()=>jsx(BrandMark,{})).includes('brand-mark')) throw new Error('Missing static brand');`,
+			`
+await import('@atom.io/spa')
+const { jsx } = await import('@atom.io/spa/jsx-runtime')
+const { renderToString } = await import('@atom.io/spa/server')
+const { BrandMark } = await import('@atom.io/spa/brand')
+const { CapabilityBoundary } = await import('@atom.io/spa/capability-boundary')
+const { cssPresenceCapability } = await import('@atom.io/spa/css-presence')
+
+const html = renderToString(() => jsx(CapabilityBoundary, {
+	capabilities: [cssPresenceCapability()],
+	children: jsx('section', { 'css:exit': true, children: jsx(BrandMark, {}) }),
+}))
+if (!html.includes('brand-mark')) throw new Error('Missing static brand')
+`,
 		])
 
 	for (const entry of [
@@ -74,6 +100,7 @@ try {
 		`three`,
 		`motion`,
 		`css-presence`,
+		`capability-boundary`,
 		`floating`,
 		`brand`,
 	]) {
@@ -94,7 +121,9 @@ try {
 				? [`motion`, `framer-motion`]
 				: entry === `floating`
 					? [`@floating-ui/dom`, `@floating-ui/core`, `@floating-ui/utils`]
-					: entry === `index` || entry === `css-presence`
+					: entry === `index` ||
+						  entry === `css-presence` ||
+						  entry === `capability-boundary`
 						? []
 						: entry === `brand`
 							? [`three`]

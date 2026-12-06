@@ -615,6 +615,71 @@ Root shares its parent's scheduler and uses normal child markers and adds no DOM
 
 Omitted options inherit from the parent. An idPrefix override uses the root's shared ID sequence. A capabilities list replaces the inherited list within the subtree and shares the root's update and presence coordination. An onError override receives asynchronous errors from the subtree under the usual root failure policy. Scene mounts inherit these options. For SSR and hydration, supply equivalent boundary options and store state on both sides.
 
+### Capabilities in reusable components
+
+Use CapabilityBoundary from @atom.io/spa/capability-boundary to supply the capabilities a library component needs. The app registers its own capabilities as usual. Caller-provided children can use both sets, and the component adds no DOM element.
+
+```tsx
+import "./css-presence.css"
+
+import type { Children, SpaElement, SpaRoot } from "@atom.io/spa"
+import { render, useGetter, useSetter } from "@atom.io/spa"
+import { CapabilityBoundary } from "@atom.io/spa/capability-boundary"
+import { cssPresenceCapability } from "@atom.io/spa/css-presence"
+import { motionCapability } from "@atom.io/spa/motion"
+import { atom } from "atom.io"
+
+const panelCapabilities = [cssPresenceCapability()]
+const panelOpenAtom = atom<boolean>({ key: `panelOpen`, default: false })
+
+export function PresencePanel(props: {
+	open: boolean
+	children?: Children
+}): SpaElement {
+	return (
+		<CapabilityBoundary capabilities={panelCapabilities}>
+			{props.open && (
+				<aside class="css-panel" css:enter css:exit>
+					{props.children}
+				</aside>
+			)}
+		</CapabilityBoundary>
+	)
+}
+
+export function mountDemo(host: Element): SpaRoot {
+	return render(
+		() => {
+			const getOpen = useGetter(panelOpenAtom)
+			const setOpen = useSetter(panelOpenAtom)
+			return (
+				<>
+					<button
+						onClick={() => {
+							setOpen((open) => !open)
+						}}
+					>
+						Toggle panel
+					</button>
+					<PresencePanel open={getOpen()}>
+						<p motion:animate={{ opacity: 1 }}>Panel content</p>
+					</PresencePanel>
+				</>
+			)
+		},
+		host,
+		{ capabilities: [motionCapability()] },
+	)
+}
+
+```
+
+Create the capability instances and their list once at module scope so library components share them. SPA calls each instance's beforeUpdate hook once per update batch.
+
+An inherited registration wins on a namespace collision. Register a capability at the app root to share its instance and options across the libraries that inherit it. For a namespace that has no inherited registration, the first entry in the boundary's list wins. Nested boundaries inherit the effective list, including an explicit replacement made with Root. Siblings outside the boundary keep their own capabilities.
+
+The boundary captures its list during component setup. Change its key to change the list. It shares the parent scheduler, store, ID sequence, and error handling, and supports the same DOM, scene, server rendering, and hydration paths as Root.
+
 ## Families
 
 useGetter, useSetter, useRef, and useTimeline accept a family token followed by its key. useLoadable accepts a family, key, and optional fallback. Keys retain their declared types, including tuples, numbers, booleans, and null. Members resolve in the component's store, so isolated roots can use the same family tokens independently.

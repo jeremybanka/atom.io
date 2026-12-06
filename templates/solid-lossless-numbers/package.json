@@ -30,7 +30,7 @@
 		"@atom.io/eslint-plugin": "workspace:*",
 		"@dprint/json": "0.27.0",
 		"@dprint/markdown": "0.29.1",
-		"@dprint/oxc": "0.53.0",
+		"@dprint/oxc": "0.53.1",
 		"@solidjs/vite-plugin": "3.0.1",
 		"@types/node": "26.6.11",
 		"dprint": "0.66.1",

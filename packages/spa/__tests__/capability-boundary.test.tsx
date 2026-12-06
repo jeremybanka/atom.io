@@ -8,7 +8,6 @@ import { jsx } from "../src/jsx-runtime.ts"
 import { createPresence } from "../src/presence.ts"
 import { createSceneRenderer } from "../src/renderer.ts"
 import { renderToString } from "../src/server.ts"
-import { styleCapability } from "../src/style.ts"
 
 function makeSilo(name: string) {
 	return new Silo({ name, lifespan: `ephemeral`, isProduction: true })
@@ -28,22 +27,22 @@ it(`uses the nearest inherited capability and keeps reactive caller children thr
 	const app = capabilityFixture(`app`)
 	const scoped = capabilityFixture(`app`)
 	const fallback = capabilityFixture(`app`)
-	const duplicateStyle = capabilityFixture(`style`)
-	const library = [
+	const local = capabilityFixture(`library`)
+	const duplicate = capabilityFixture(`library`)
+	const libraryCapabilities = [
 		fallback.capability,
-		styleCapability(),
-		duplicateStyle.capability,
+		local.capability,
+		duplicate.capability,
 	]
 
 	function Panel() {
 		const getExpanded = useGetter(expandedAtom)
 		const id = useId()
 		return (
-			<CapabilityBoundary capabilities={library}>
-				<input
+			<CapabilityBoundary capabilities={libraryCapabilities}>
+				<aside
 					id={id}
-					type="range"
-					style:var-fill={getExpanded() ? `70%` : `30%`}
+					{...{ "library:value": getExpanded() ? `expanded` : `collapsed` }}
 				/>
 				<CapabilityBoundary capabilities={[fallback.capability]}>
 					{getExpanded() ? (
@@ -70,30 +69,32 @@ it(`uses the nearest inherited capability and keeps reactive caller children thr
 	const options = { capabilities: [app.capability] }
 	const host = document.createElement(`div`)
 	host.innerHTML = renderToString(setup, options)
-	expect(host.innerHTML).not.toMatch(/(app:value|style:var-fill)/)
+	expect(host.innerHTML).not.toMatch(/(app|library):value/)
 	expect(scoped.attach).not.toHaveBeenCalled()
-	const serverInput = host.querySelector(`input`)!
-	expect(serverInput.id).toBe(`document-0`)
+	expect(local.attach).not.toHaveBeenCalled()
+	const serverPanel = host.querySelector(`aside`)!
+	expect(serverPanel.id).toBe(`document-0`)
 	const root = hydrate(setup, host, options)
-	expect(host.querySelector(`input`)).toBe(serverInput)
-	expect(serverInput.style.getPropertyValue(`--fill`)).toBe(`30%`)
+	expect(host.querySelector(`aside`)).toBe(serverPanel)
+	expect(local.update).toHaveBeenLastCalledWith({ value: `collapsed` })
 	expect(scoped.update).toHaveBeenLastCalledWith({ value: `collapsed` })
 	expect(app.update).toHaveBeenLastCalledWith({ value: `outside` })
 	expect(fallback.attach).not.toHaveBeenCalled()
-	expect(duplicateStyle.attach).not.toHaveBeenCalled()
+	expect(duplicate.attach).not.toHaveBeenCalled()
 
 	silo.setState(expandedAtom, true)
 	root.flush()
 	expect(host.querySelector(`span`)).toBeNull()
 	expect(host.querySelector(`output:not(#outside)`)?.textContent).toBe(`More`)
 	expect(scoped.update).toHaveBeenLastCalledWith({ value: `expanded` })
-	expect(serverInput.style.getPropertyValue(`--fill`)).toBe(`70%`)
+	expect(local.update).toHaveBeenLastCalledWith({ value: `expanded` })
 	root.dispose()
 	expect(scoped.dispose).toHaveBeenCalledTimes(2)
 	expect(app.dispose).toHaveBeenCalledOnce()
+	expect(local.dispose).toHaveBeenCalledOnce()
 	expect(() =>
-		renderToString(() => <input style:var-fill="30%" />, options),
-	).toThrow(`capability "style" is not registered`)
+		renderToString(() => <aside {...{ "library:value": `outside` }} />, options),
+	).toThrow(`capability "library" is not registered`)
 })
 
 it(`adds a boundary capability in the current flush and retires it after its exit`, async () => {

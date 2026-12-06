@@ -620,33 +620,53 @@ Omitted options inherit from the parent. An idPrefix override uses the root's sh
 Use CapabilityBoundary from @atom.io/spa/capability-boundary to supply the capabilities a library component needs. The app registers its own capabilities as usual. Caller-provided children can use both sets, and the component adds no DOM element.
 
 ```tsx
+import "./css-presence.css"
+
 import type { Children, SpaElement, SpaRoot } from "@atom.io/spa"
-import { render } from "@atom.io/spa"
+import { render, useGetter, useSetter } from "@atom.io/spa"
 import { CapabilityBoundary } from "@atom.io/spa/capability-boundary"
+import { cssPresenceCapability } from "@atom.io/spa/css-presence"
 import { motionCapability } from "@atom.io/spa/motion"
-import { styleCapability } from "@atom.io/spa/style"
+import { atom } from "atom.io"
 
-const sliderCapabilities = [styleCapability()]
+const panelCapabilities = [cssPresenceCapability()]
+const panelOpenAtom = atom<boolean>({ key: `panelOpen`, default: false })
 
-export function FilledSlider(props: {
-	fill: string
+export function PresencePanel(props: {
+	open: boolean
 	children?: Children
 }): SpaElement {
 	return (
-		<CapabilityBoundary capabilities={sliderCapabilities}>
-			<input type="range" style:var-fill={props.fill} />
-			{props.children}
+		<CapabilityBoundary capabilities={panelCapabilities}>
+			{props.open && (
+				<aside class="css-panel" css:enter css:exit>
+					{props.children}
+				</aside>
+			)}
 		</CapabilityBoundary>
 	)
 }
 
 export function mountDemo(host: Element): SpaRoot {
 	return render(
-		() => (
-			<FilledSlider fill="30%">
-				<output motion:animate={{ opacity: 1 }}>30%</output>
-			</FilledSlider>
-		),
+		() => {
+			const getOpen = useGetter(panelOpenAtom)
+			const setOpen = useSetter(panelOpenAtom)
+			return (
+				<>
+					<button
+						onClick={() => {
+							setOpen((open) => !open)
+						}}
+					>
+						Toggle panel
+					</button>
+					<PresencePanel open={getOpen()}>
+						<p motion:animate={{ opacity: 1 }}>Panel content</p>
+					</PresencePanel>
+				</>
+			)
+		},
 		host,
 		{ capabilities: [motionCapability()] },
 	)

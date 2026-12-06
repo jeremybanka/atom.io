@@ -1,5 +1,11 @@
 # create-atom.io
 
+## 0.1.88
+
+### Patch Changes
+
+- @atom.io/template-spa-astro-ssr@0.0.26
+
 ## 0.1.87
 
 ### Patch Changes

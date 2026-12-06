@@ -1,5 +1,15 @@
 # @atom.io/devtools
 
+## 0.3.0
+
+### Minor Changes
+
+- 5d3a413: Use SPA style objects for inline styles. Requires @atom.io/spa 0.0.16 or later.
+
+### Patch Changes
+
+- 9309e94: Upgrade to Motion 15 and adapt SPA layout animations to its shared renderer. SPA consumers using the optional Motion integration must now install Motion 15.
+
 ## 0.2.3
 
 ### Patch Changes

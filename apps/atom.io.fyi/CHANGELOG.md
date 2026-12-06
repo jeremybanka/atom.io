@@ -1,5 +1,17 @@
 # atom.io.fyi
 
+## 0.2.128
+
+### Patch Changes
+
+- 9309e94: Upgrade to Motion 15 and adapt SPA layout animations to its shared renderer. SPA consumers using the optional Motion integration must now install Motion 15.
+- Updated dependencies [5d3a413]
+- Updated dependencies [9309e94]
+- Updated dependencies [6222a6f]
+- Updated dependencies [5d3a413]
+  - @atom.io/devtools@0.3.0
+  - @atom.io/spa@0.0.16
+
 ## 0.2.127
 
 ### Patch Changes

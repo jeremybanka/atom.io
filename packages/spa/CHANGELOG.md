@@ -1,5 +1,13 @@
 # @atom.io/spa
 
+## 0.0.16
+
+### Patch Changes
+
+- 9309e94: Upgrade to Motion 15 and adapt SPA layout animations to its shared renderer. SPA consumers using the optional Motion integration must now install Motion 15.
+- 6222a6f: Add an optional CapabilityBoundary for libraries to register the capabilities they need while preserving the application's inherited capability instances and options.
+- 5d3a413: Breaking: the style prop now takes a typed object keyed by dashed CSS property names, including custom properties, instead of a CSS string. SPA writes and removes only the declarations the object owns, so declarations set by script survive reactive style changes, and server rendering serializes the object with the same validation the browser applies. The @atom.io/spa/style entry point and its style: bindings are removed, and CapabilityBinding.update now receives the declarations a style change replaced instead of the previous style string.
+
 ## 0.0.15
 
 ### Patch Changes

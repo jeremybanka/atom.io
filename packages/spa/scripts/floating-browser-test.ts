@@ -105,7 +105,7 @@ try {
 		assertComposed(initial)
 		assert.ok(Math.abs(initial.scale - 0.8) < 0.001)
 		assert.ok(Math.abs(initial.rotation + 8) < 0.001)
-		// Native inline-style replacement must retain settled Motion values and anchoring.
+		// Inline style changes must retain settled Motion values and anchoring.
 		const originalColor = await original.evaluate(
 			(node: HTMLElement) => node.style.color,
 		)

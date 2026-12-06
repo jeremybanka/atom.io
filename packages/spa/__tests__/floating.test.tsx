@@ -129,7 +129,17 @@ function fixture() {
 				<button ref={attachAnchor}>Anchor</button>
 				<div
 					data-panel
-					style="position: relative; left: 3px; top: 4px; translate: 1px 2px !important; transform: rotate(5deg); visibility: visible !important"
+					style={{
+						position: `relative`,
+						left: `3px`,
+						top: `4px`,
+						transform: `rotate(5deg)`,
+					}}
+					ref={(element) => {
+						// Script-owned declarations with priority, which floating must restore.
+						element?.style.setProperty(`translate`, `1px 2px`, `important`)
+						element?.style.setProperty(`visibility`, `visible`, `important`)
+					}}
 					floating:reference={getAnchor()}
 					floating:enabled={getEnabled()}
 					floating:placement={getPlacement()}
@@ -144,7 +154,7 @@ function fixture() {
 }
 
 it.each([true, false])(
-	`preserves positioning and settled Motion through reactive style replacement, floating first: %s`,
+	`preserves positioning and settled Motion through reactive style changes, floating first: %s`,
 	async (floatingFirst) => {
 		const silo = new Silo({
 			name: `floating-styles`,
@@ -161,7 +171,7 @@ it.each([true, false])(
 			const motion = { "motion:animate": { y: -4, scale: 0.8 } }
 			return (
 				<div
-					style={getColor() ? `width: 120px; color: ${getColor()}` : undefined}
+					style={getColor() ? { width: `120px`, color: getColor() } : undefined}
 					{...(floatingFirst
 						? { ...floating, ...motion }
 						: { ...motion, ...floating })}
@@ -238,7 +248,10 @@ it(`keeps pending positioning hidden with priority through reactive styles and r
 		const getColor = useGetter(colorAtom)
 		return (
 			<div
-				style={`visibility: visible !important; color: ${getColor()}`}
+				style={{ color: getColor() }}
+				ref={(element) => {
+					element?.style.setProperty(`visibility`, `visible`, `important`)
+				}}
 				floating:reference={anchor}
 			/>
 		)

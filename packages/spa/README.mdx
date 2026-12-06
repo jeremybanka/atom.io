@@ -66,7 +66,7 @@ import LayoutExample from "./exhibits/layout.tsx" with { type: "code" };
 import LayoutMain from "./exhibits/layout-main.tsx" with { type: "code" };
 import FloatingMain from "./exhibits/floating-main.tsx" with { type: "code" };
 import FloatingExample from "./exhibits/floating.tsx" with { type: "code" };
-import StyleBindings from "./exhibits/style-bindings.tsx" with { type: "code" };
+import StyleObjects from "./exhibits/style-objects.tsx" with { type: "code" };
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/jeremybanka/atom.io/main/apps/atom.io.fyi/public/spa/icon-512.png" alt="SPA logo" width="160" height="160" />
@@ -207,23 +207,23 @@ useTimeline returns a TimelineControls object whose methods can be destructured 
 
 <TimelineExample />
 
-HTML and SVG use native DOM properties and attributes, plus className/htmlFor aliases. Events use onClick/onInput-style names, with Capture suffixes and onDoubleClick support. Styles are CSS strings. Mutable atom values still invalidate their consumers; project primitive fields for precise DOM writes. Refs attach once per element instance.
+HTML and SVG use native DOM properties and attributes, plus className/htmlFor aliases. Events use onClick/onInput-style names, with Capture suffixes and onDoubleClick support. Styles are objects. Mutable atom values still invalidate their consumers; project primitive fields for precise DOM writes. Refs attach once per element instance.
 
 HTML and SVG tags have element-specific attribute, event, and ref types. Event handlers receive native events with currentTarget typed as the attached element; target remains EventTarget because events can bubble from descendants. Ref callbacks receive the element on attachment and null on cleanup. Hyphenated custom tags use generic HTML attributes and HTMLElement refs and event targets. SVG presentation attributes use their literal markup spellings. Shared HTML/SVG tag names use HTML types because JSX cannot infer a namespace from parent elements.
 
 Non-null value and checked props control form state: rejected edits are restored after native handlers run, and select values are reapplied after option updates. Use defaultValue/defaultChecked for uncontrolled fields. In development, SPA warns once per editable field when it reverts an edit and the controlling prop has stayed the same since mount. This can also happen when the field is designed to reject its first edit. onChange follows native input events for text, number, range inputs and textareas; selects, checkboxes, radios, and file inputs use native change events. Handlers still receive native events. onFocus/onBlur bubble through focusin/focusout, including Capture variants; explicit onFocusIn/onFocusOut names remain available. autoFocus focuses newly mounted elements. Null or undefined reflected attributes are removed.
 
-### Inline style bindings
+### Inline styles
 
-A reactive style string replaces the entire inline style attribute. Use classes or per-property bindings for reactive styling on an element whose inline style is also updated by script.
+The style prop takes an object keyed by dashed CSS property names, the names a stylesheet and CSSStyleDeclaration.setProperty use. Custom properties are written as keys beginning with two hyphens. A CSS string or a camelCase name is a type error, and a string throws.
 
-Register styleCapability from @atom.io/spa/style to bind individual DOM declarations. Use CSS property names in kebab case. For a custom property, use the var- prefix in JSX, as shown with track height below. A null or undefined value removes the bound declaration. Keep a single writer per property, including shorthand properties that modify the same declarations.
+<StyleObjects />
 
-Numeric values are passed to CSS as written. Use a string with units for lengths such as width. Per-property bindings use the default CSS priority. Put important declarations in a stylesheet or in the full style string.
+Values are passed to CSS as written; SPA adds no units. The types follow csstype: a length other than 0 needs a unit, while unitless properties such as opacity and z-index accept numbers. Custom properties accept any string or number. Declarations use the default priority; put important declarations in a stylesheet.
 
-<StyleBindings />
+The object owns only its own keys. SPA writes a key when its value differs from the previous object's value for that key, compares against the previous object rather than the page, and removes a key when it becomes absent, null, or undefined. Declarations the object has never named, such as the slider's script-written fill above, are left alone. Script and the object can share a property; the last writer wins until the object's value changes again. Keep one writer per property when it matters, including shorthands that set the same declarations. Treat style objects as immutable: a mutated object is compared with itself.
 
-The accent binding leaves the slider's script-written fill alone. A full style string still replaces the attribute when it changes, after which SPA reapplies the per-property bindings. With SSR, register the capability on the server and client. The server omits the bindings and hydration applies them. Use ordinary stylesheet rules for any initial styling that needs to be visible before hydration.
+Server rendering writes the object into the style attribute, and hydration adopts matching declarations without rewriting them. The server drops a declaration whose name is not a dashed property name or whose value is not one complete CSS value, such as one containing a top-level semicolon or !important, matching what the browser rejects on the client. Development builds warn about dropped declarations on both sides.
 
 ## Component identity
 
@@ -305,7 +305,7 @@ The client exports render and hydrate. Both accept a setup callback, a host Elem
 
 The separate server entrypoint exports renderToString with the same setup callback and store/ID options. Supply a request-specific store for SSR. Server rendering retains no subscriptions and runs owner cleanup. Hydration reuses matching server nodes and IDs, attaches events, and recreates subscriptions. Match initial state, component structure, and valid HTML on both sides. A hydration mismatch produces one human-readable console warning per root in development and production, identifying the host and expected/found nodes. SPA repairs mismatched nodes, inserts missing nodes, and removes unexpected leftovers during the same hydration pass. Component setup and mount hooks run once, subscriptions remain active, and matching nodes are reused. Replaced nodes can lose focus, selection, or unsaved browser input; unaffected roots continue running. An explicit client idPrefix takes precedence when repairing mismatched root markers. Use explicit tbody elements in tables. Controlled form properties are applied during hydration.
 
-The production build omits development-only diagnostics and invalid-input checks; the development export condition enables them. Hydration recovery warnings remain available in all builds. Pure render computations must not write state. Promise children, async components, portals, suspense, error boundaries, style objects, and automatic token-as-child bindings are outside this first implementation. Applications handle asynchronous data through atom.io state and synchronous conditional JSX.
+The production build omits development-only diagnostics and invalid-input checks; the development export condition enables them. Hydration recovery warnings remain available in all builds. Pure render computations must not write state. Promise children, async components, portals, suspense, error boundaries, and automatic token-as-child bindings are outside this first implementation. Applications handle asynchronous data through atom.io state and synchronous conditional JSX.
 
 ## Astro state and data
 
@@ -409,7 +409,7 @@ Canvas retains native pointer delivery during a press. Releasing outside a press
 
 ### Declarative motion capabilities
 
-Import motionCapability from @atom.io/spa/motion and register it explicitly in render or hydrate options. Importing that entrypoint also supplies JSX type augmentation. Registration belongs to one root, is inherited by its scene subtrees, and never modifies a global registry. Astro islands can set their component's capabilities property to the same array; the integration supplies it to both server rendering and browser hydration.
+Install Motion 15 to use this integration. Import motionCapability from @atom.io/spa/motion and register it explicitly in render or hydrate options. Importing that entrypoint also supplies JSX type augmentation. Registration belongs to one root, is inherited by its scene subtrees, and never modifies a global registry. Astro islands can set their component's capabilities property to the same array; the integration supplies it to both server rendering and browser hydration.
 
 <MotionMain />
 
@@ -425,7 +425,7 @@ The same attributes animate numeric Konva properties and colors, or Three.js pos
 
 <MotionThree />
 
-When the motion capability is installed, Canvas draws in Motion's post-render phase after animated scene values update. Without it, Canvas uses requestAnimationFrame. Both drawing subscriptions and animations end with their owners. The base runtime imports no motion engine or retention coordinator. Motion and CSS presence share an optional retention coordinator. The client budget includes controlled form restoration and native event normalization. The full client budget is 6,250 bytes.
+When the motion capability is installed, Canvas draws in Motion's post-render phase after animated scene values update. Without it, Canvas uses requestAnimationFrame. Both drawing subscriptions and animations end with their owners. The base runtime imports no motion engine or retention coordinator. Motion and CSS presence share an optional retention coordinator. The client budget includes controlled form restoration, native event normalization, and per-declaration style updates. The full client budget is 6,400 bytes.
 
 ### Exit animations and re-entry
 
@@ -502,7 +502,7 @@ The capability waits for mount and ref publication before measuring, hides the o
 
 Give the overlay a fixed width or width: max-content and avoid margins so measurement remains stable. Floating owns position, left, top, and translate while enabled, and temporarily owns visibility until the first measurement. Do not animate translate through Motion or assign those positioning properties through another style writer on the same element. Floating restores original inline values and priorities when disabled, removed, or disposed. Keyboard behavior, focus management, dismissal, and top-layer mounting remain application responsibilities.
 
-Reactive inline style changes preserve the current anchor position and Motion values while new measurements are pending. Temporary hiding uses !important until the first position is available, then restores the original inline visibility value and priority.
+Inline style changes preserve the current anchor position and Motion values while new measurements are pending. Temporary hiding uses !important until the first position is available, then restores the original inline visibility value and priority.
 
 Position updates continue during Motion's retained exits, until physical disposal. If the reference itself moves through transforms, enable animationFrame in floating:autoUpdate. Run the package's example:floating script for a scrollable experiment with same-element scaling and rotation, moving anchors, viewport collisions, positioning strategies, and interrupted exits. Its test:browser:floating script checks actual Chromium geometry in both capability registration orders.
 

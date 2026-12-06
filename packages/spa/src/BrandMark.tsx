@@ -71,8 +71,12 @@ export function BrandMark(props: BrandMarkProps): SpaElement {
 			data-live={ready && !failed}
 			style={
 				props.variant === `splash`
-					? ``
-					: `width:${props.size ?? 22}px;height:${props.size ?? 22}px;flex:0 0 ${props.size ?? 22}px`
+					? undefined
+					: {
+							width: `${props.size ?? 22}px`,
+							height: `${props.size ?? 22}px`,
+							flex: `0 0 ${props.size ?? 22}px`,
+						}
 			}
 			ref={(element) => {
 				host = element

@@ -2,7 +2,6 @@ import type { animate, MotionValue } from "motion"
 import {
 	cancelFrame,
 	frame,
-	handOffElementState,
 	hover,
 	motionValue,
 	press,
@@ -207,6 +206,11 @@ function attachValues(
 		(options.reducedMotion !== `never` && preference?.matches)
 	const read = (key: string, fallback: unknown): any => {
 		const value = element ? readStyleValue(element, key) : target.read!(key)
+		// Computed style returns unitless numbers as strings.
+		if (element && typeof fallback === `number` && typeof value === `string`) {
+			const number = Number(value)
+			if (value && Number.isFinite(number)) return number
+		}
 		return value === undefined || value === ``
 			? typeof fallback === `number`
 				? key.startsWith(`scale`) || key === `opacity`
@@ -224,9 +228,6 @@ function attachValues(
 					[...properties].map(([key, property]) => [key, property.values[0]]),
 				) as any,
 			)
-			// Layout projection and late-added/gesture values must render together.
-			const visual = visualElementStore.get(element)
-			if (visual) handOffElementState(element, visual)
 		}
 	}
 	const ensure = (
@@ -517,23 +518,19 @@ function attachValues(
 			installGestures()
 			refresh(true)
 		},
-		update(next, previousStyle) {
+		update(next, styleChanges) {
 			const gestureChange =
 				!started ||
 				Boolean(next[`whileHover`]) !== Boolean(props[`whileHover`]) ||
 				Boolean(next[`whileTap`]) !== Boolean(props[`whileTap`])
 			props = next
 			if (gestureChange && !exiting) installGestures()
-			if (previousStyle !== undefined && started && element) {
-				const snapshot = element.ownerDocument.createElement(`div`).style
-				snapshot.cssText = previousStyle
-				for (const key of originalStyles.keys())
-					element.style.setProperty(
-						key,
-						snapshot.getPropertyValue(key),
-						snapshot.getPropertyPriority(key),
-					)
-			}
+			// Motion owns what it animates: undo style-prop writes to those properties.
+			if (styleChanges && started && element)
+				for (const key of originalStyles.keys()) {
+					const prior = styleChanges.get(key)
+					if (prior) element.style.setProperty(key, prior.value, prior.priority)
+				}
 			refresh()
 		},
 		dispose() {
@@ -541,15 +538,20 @@ function attachValues(
 			clearGestures()
 			exitHandle?.cancel()
 			preference?.removeEventListener(`change`, mediaChanged)
-			styles?.()
 			const visual = element && visualElementStore.get(element)
+			let removedValue = false
 			for (const [key, property] of properties) {
 				// Projection can retain this renderer after the binding is gone.
-				if (visual?.values.get(key) === property.values[0])
+				if (visual?.values.get(key) === property.values[0]) {
 					visual.removeValue(key)
+					removedValue = true
+				}
 				property.release()
 				if (!element) target.write!(key, property.base)
 			}
+			styles?.()
+			// Motion can queue a transform write when removing a value.
+			if (removedValue) visual.flush()
 			for (const [key, value] of originalStyles) {
 				if (value.value)
 					element!.style.setProperty(key, value.value, value.priority)
@@ -582,7 +584,7 @@ export function motionCapability(
 			let layout: CapabilityBinding | undefined
 			let dead = false
 			return {
-				update(next, previousStyle) {
+				update(next, styleChanges) {
 					if (dead) return
 					const animated: Record<string, unknown> = {}
 					const projected: Record<string, unknown> = {}
@@ -610,7 +612,7 @@ export function motionCapability(
 							}
 							layout = controller.attach(element, scope)
 						}
-						layout.update(projected, previousStyle)
+						layout.update(projected, styleChanges)
 					} else {
 						layout?.dispose()
 						layout = undefined
@@ -620,7 +622,7 @@ export function motionCapability(
 						(values && !Object.keys(projected).length)
 					) {
 						values ??= attachValues(target, options)
-						values.update(animated, previousStyle)
+						values.update(animated, styleChanges)
 					} else {
 						values?.dispose()
 						values = undefined

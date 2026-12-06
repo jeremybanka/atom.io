@@ -52,7 +52,7 @@ describe(`spa compiled DOM`, () => {
 			const getCount = useGetter(countAtom)
 			return (
 				<article
-					style={`opacity:${getCount() / 10}`}
+					style={{ opacity: getCount() / 10 }}
 					title={`count ${getCount()}`}
 				>
 					{`value ${getCount()}`}
@@ -498,7 +498,7 @@ describe(`spa compiled DOM`, () => {
 			default: {
 				title: `first`,
 				onClick: first,
-				style: `color:red`,
+				style: { color: `red` },
 				"aria-disabled": false,
 			},
 		})
@@ -514,7 +514,7 @@ describe(`spa compiled DOM`, () => {
 		silo.setState(propsAtom, {
 			onClick: second,
 			disabled: false,
-			style: `background-color:blue`,
+			style: { "background-color": `blue` },
 			"data-next": `yes`,
 		})
 		root.flush()

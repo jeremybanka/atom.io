@@ -4,6 +4,7 @@ import { acquireProjectionNode, visualElementStore } from "motion"
 import type { CapabilityBinding } from "./capabilities.ts"
 import type { Cleanup, Root, Scope } from "./core.ts"
 import { fail, onMount, within } from "./core.ts"
+import type { StyleChanges } from "./inline-style.ts"
 import type {
 	MotionCapabilityOptions,
 	MotionLayoutTransition,
@@ -33,7 +34,7 @@ interface Entry {
 	beginStyles?: Cleanup | undefined
 	measureStyles?: Cleanup | undefined
 	endStyles?: Cleanup | undefined
-	captureStyles?: Cleanup | undefined
+	captureStyles?: ((changes: StyleChanges) => void) | undefined
 	identity?: string
 	size?: string
 }
@@ -153,20 +154,38 @@ export function createLayoutController(
 					JSON.stringify([prefix, props.group ?? ``, props.id]),
 				)
 			const [node, detach] = acquireProjectionNode(element)
+			// Motion clears inline transforms when it first adopts an element.
+			restore(`transform`)
 			entry.node = node
 			entry.identity = identity
 			const visual = node.options.visualElement!
-			const originalProps = visual.getProps()
+			const getProps = visual.getProps
 			const originalValues = { ...node.latestValues }
 			let opacity = `1`
 			let visibility = ``
 			let pointerEvents = ``
 			let transform = ``
 			let rendered = ``
+			let useAuthoredTransform = false
 			const transformTemplate = (_: unknown, projected: string) =>
 				`${projected === `none` ? `` : projected} ${transform}`.trim()
-			entry.captureStyles = () => {
-				style.cssText = element.style.cssText
+			visual.getProps = () => {
+				const visualProps = getProps.call(visual)
+				return useAuthoredTransform
+					? { ...visualProps, transformTemplate }
+					: visualProps
+			}
+			entry.captureStyles = (changes) => {
+				for (const name of changes.keys()) {
+					const value = element.style.getPropertyValue(name)
+					if (value)
+						style.setProperty(
+							name,
+							value,
+							element.style.getPropertyPriority(name),
+						)
+					else style.removeProperty(name)
+				}
 			}
 			entry.beginStyles = () => {
 				// Resolve authored CSS against today's dimensions, without reading back
@@ -194,20 +213,12 @@ export function createLayoutController(
 						node.latestValues[key] = value
 				// Motion-owned transforms compose in projection; return to authored
 				// transforms if that Motion binding is subsequently removed.
-				const template =
-					transform &&
+				useAuthoredTransform =
+					Boolean(transform) &&
 					transform !== `none` &&
 					!Object.keys(visual.latestValues).some((key) =>
 						/^(x|y|scale|rotate|skew)/.test(key),
 					)
-						? transformTemplate
-						: originalProps.transformTemplate
-				if (visual.getProps().transformTemplate !== template) {
-					const next = { ...visual.getProps() }
-					if (template) next.transformTemplate = template
-					else delete next.transformTemplate
-					visual.update(next, null)
-				}
 			}
 			entry.endStyles = () => {
 				element.style.cssText = rendered
@@ -229,6 +240,7 @@ export function createLayoutController(
 				} finally {
 					node.applyProjectionStyles = applyProjectionStyles
 					visual.projection = undefined
+					visual.getProps = getProps
 					for (const key of [`opacity`, `originX`, `originY`])
 						if (!visual.values.has(key)) {
 							if (originalValues[key] === undefined)
@@ -237,10 +249,8 @@ export function createLayoutController(
 						}
 					const retained =
 						!root._dead && !entry.scope._dead && visual.values.size > 0
-					if (!retained) {
-						visual.unmount()
+					if (!visual.values.size && visualElementStore.get(element) === visual)
 						visualElementStore.delete(element)
-					} else visual.update(originalProps, null)
 					for (const [name, value] of attrs) {
 						if (value === null) element.removeAttribute(name)
 						else element.setAttribute(name, value)
@@ -364,9 +374,9 @@ export function createLayoutController(
 				})
 			})
 			return {
-				update(props, previousStyle) {
+				update(props, styleChanges) {
 					entry.props = props
-					if (previousStyle !== undefined) entry.captureStyles?.()
+					if (styleChanges) entry.captureStyles?.(styleChanges)
 				},
 				exit() {
 					if (entry.node) entry.node.isPresent = false

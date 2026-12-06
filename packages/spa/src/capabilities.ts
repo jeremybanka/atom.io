@@ -1,5 +1,6 @@
 import type { Cleanup, Root, Scope } from "./core.ts"
 import { isPresent, scopeCapabilities } from "./core.ts"
+import type { StyleChanges } from "./inline-style.ts"
 import type { ExitHandle, PresenceCoordinator } from "./presence.ts"
 
 /** Native renderers expose property access without importing capability engines. */
@@ -16,8 +17,8 @@ export interface CapabilityTarget {
 export interface CapabilityBinding {
 	exit?(props: Record<string, unknown>): ExitHandle | undefined
 	resume?(): void
-	/** Inline CSS before native style replacement, for restoring capability-owned values. */
-	update(props: Record<string, unknown>, previousStyle?: string): void
+	/** Declarations the style prop just changed, with their prior values, for restoring capability-owned values. */
+	update(props: Record<string, unknown>, styleChanges?: StyleChanges): void
 	dispose(): void
 }
 export interface Capability {
@@ -64,7 +65,7 @@ export function capabilityProps(
 	scope: Scope,
 	target: CapabilityTarget,
 	read?: () => Record<string, any>,
-	applyNative?: (props: Record<string, any>) => string | undefined,
+	applyNative?: (props: Record<string, any>) => StyleChanges | undefined,
 ): (props: Record<string, any>) => Record<string, any> {
 	const root = scope._root
 	const bindings = new Map<Capability, CapabilityBinding>()
@@ -116,7 +117,7 @@ export function capabilityProps(
 			group[key.slice(namespace.length + 1)] = props[key]
 			groups.set(capability, group)
 		}
-		const previousStyle = applyNative?.(native)
+		const styleChanges = applyNative?.(native)
 		for (const [capability, values] of groups) {
 			let binding = bindings.get(capability)
 			if (!binding) {
@@ -129,7 +130,7 @@ export function capabilityProps(
 					capability.namespace,
 				)
 			}
-			if (previousStyle !== undefined) binding.update(values, previousStyle)
+			if (styleChanges) binding.update(values, styleChanges)
 			else binding.update(values)
 		}
 		for (const [capability, binding] of bindings)

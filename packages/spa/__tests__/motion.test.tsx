@@ -151,3 +151,44 @@ it(`finishes active springs when reduced motion changes and removes its listener
 		vi.unstubAllGlobals()
 	}
 })
+
+it(`keeps the properties it animates when the style object writes them`, async () => {
+	const silo = new Silo({
+		name: `motion-style-object`,
+		lifespan: `ephemeral`,
+		isProduction: true,
+	})
+	const opacityAtom = silo.atom<number>({ key: `opacity`, default: 1 })
+	const colorAtom = silo.atom<string>({ key: `color`, default: `red` })
+	function App() {
+		const getOpacity = useGetter(opacityAtom)
+		const getColor = useGetter(colorAtom)
+		return (
+			<div
+				style={{ opacity: getOpacity(), color: getColor() }}
+				motion:animate={{ opacity: 0.4 }}
+			/>
+		)
+	}
+	const host = document.createElement(`section`)
+	document.body.append(host)
+	const root = render(() => <App />, host, {
+		store: silo.store,
+		capabilities: [motionCapability({ reducedMotion: `always` })],
+	})
+	try {
+		const div = host.querySelector(`div`)!
+		await vi.waitFor(() => {
+			expect(div.style.opacity).toBe(`0.4`)
+		})
+		silo.setState(colorAtom, `blue`)
+		root.flush()
+		expect(div.style.color).toBe(`blue`)
+		expect(div.style.opacity).toBe(`0.4`)
+		silo.setState(opacityAtom, 0.9)
+		root.flush()
+		expect(div.style.opacity).toBe(`0.4`)
+	} finally {
+		root.dispose()
+	}
+})

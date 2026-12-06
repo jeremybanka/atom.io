@@ -257,7 +257,7 @@ export function OutcomeCollectionChange(props: {
 				ref={(element) => {
 					comparison = element
 				}}
-				style={`--snapshot-key-width: ${keyWidth}ch`}
+				style={{ "--snapshot-key-width": `${keyWidth}ch` }}
 			>
 				<table aria-label={`${props.name} snapshots`}>
 					<thead>

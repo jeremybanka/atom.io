@@ -141,7 +141,7 @@ export function ExhibitFrame({
 							line.map((token) => (
 								<span
 									key={token.offset}
-									style={`color:${token.color}`}
+									style={{ color: token.color }}
 									data-code-string={token.type === 2 ? `` : undefined}
 								>
 									{token.content}

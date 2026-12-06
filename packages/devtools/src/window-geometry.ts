@@ -1,3 +1,5 @@
+import type { StyleObject } from "@atom.io/spa/jsx-runtime"
+
 export interface Rect {
 	x: number
 	y: number
@@ -175,8 +177,13 @@ export function readGeometry(
 	return geometry
 }
 
-export function rectStyle(rect?: Rect): string {
+export function rectStyle(rect?: Rect): StyleObject | undefined {
 	return rect
-		? `left:${rect.x}px;top:${rect.y}px;width:${rect.width}px;height:${rect.height}px`
-		: ``
+		? {
+				left: `${rect.x}px`,
+				top: `${rect.y}px`,
+				width: `${rect.width}px`,
+				height: `${rect.height}px`,
+			}
+		: undefined
 }

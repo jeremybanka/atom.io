@@ -150,7 +150,10 @@ export function EcologyNodeCard(props: {
 				key={replay}
 				data-error-reveal
 				aria-hidden="true"
-				style={`--ecology-explosion-duration: ${EXPLOSION_MS}ms; --ecology-explosion-frames: ${EXPLOSION_FRAMES}`}
+				style={{
+					"--ecology-explosion-duration": `${EXPLOSION_MS}ms`,
+					"--ecology-explosion-frames": EXPLOSION_FRAMES,
+				}}
 			>
 				<span data-explosion>
 					<img
@@ -308,7 +311,7 @@ export function EcologyNodeCard(props: {
 		<ecology-node-card
 			{...animation()}
 			class={css.class}
-			style={`--ecology-color: ${props.item.color}`}
+			style={{ "--ecology-color": props.item.color }}
 			ref={(node) => {
 				element = node
 			}}

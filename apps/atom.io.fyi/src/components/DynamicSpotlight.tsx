@@ -91,7 +91,7 @@ export function DynamicSpotlight(props: SpotlightProps): SpaElement {
 			class={css.class}
 			data-hidden-at-viewport-width={props.hiddenAtViewportWidth}
 			data-spotlight-kind={props.variant ?? `target`}
-			style="display:none"
+			style={{ display: `none` }}
 		/>
 	)
 }

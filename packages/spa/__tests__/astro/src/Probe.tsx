@@ -22,6 +22,19 @@ export default function Probe(): SpaElement {
 		<section id="probe">
 			<textarea data-lines>{`\nfirst line`}</textarea>
 			<div data-enumerated draggable spellcheck={false} />
+			<input
+				data-styled-slider
+				type="range"
+				defaultValue={64}
+				style={{
+					color: `#0000ff`,
+					width: `128px`,
+					"--fill": `64%`,
+					"--label": `"Bright; <red> & gold"`,
+					"--clear": null,
+					"--rejected": `bad; position: fixed`,
+				}}
+			/>
 			<form data-defaults>
 				<input defaultValue={`hello <&"`} />
 				<input type="checkbox" defaultChecked />

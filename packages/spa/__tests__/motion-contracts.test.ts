@@ -11,7 +11,7 @@ import { motionCapability } from "../src/motion.ts"
 const flush = async () => {
 	await new Promise((resolve) => setTimeout(resolve, 50))
 }
-it(`unregisters handed-off Motion values without removing another owner's values`, async () => {
+it(`unregisters shared Motion values without removing another owner's values`, async () => {
 	const element = document.createElement(`div`)
 	element.style.cssText = `transform:rotate(5deg);opacity:.6`
 	element.setAttribute(`data-layout`, `true`)
@@ -46,7 +46,6 @@ it(`unregisters handed-off Motion values without removing another owner's values
 	} finally {
 		binding.dispose()
 		detach()
-		visual.unmount()
 		visualElementStore.delete(element)
 		element.remove()
 	}
@@ -200,6 +199,7 @@ it(`uses sensible defaults for absent scene properties and validates changing ta
 it(`animates DOM styles and transforms, restores inline priorities, and cleans up gestures`, async () => {
 	const element = document.createElement(`custom-panel`)
 	element.style.setProperty(`background-color`, `red`, `important`)
+	element.style.width = `20px`
 	document.body.append(element)
 	const binding = motionCapability({ reducedMotion: `always` }).attach({
 		kind: `dom`,
@@ -207,7 +207,7 @@ it(`animates DOM styles and transforms, restores inline priorities, and cleans u
 	})
 	const props = {
 		initial: { opacity: 0, x: -10 },
-		animate: { opacity: 1, x: 100, backgroundColor: `blue` },
+		animate: { opacity: 1, x: 100, backgroundColor: `blue`, width: 30 },
 		whileHover: { scale: 1.1 },
 		whileTap: { scale: 0.9 },
 	}
@@ -216,6 +216,7 @@ it(`animates DOM styles and transforms, restores inline priorities, and cleans u
 		await flush()
 		expect(element.style.transform).toContain(`100px`)
 		expect(element.style.opacity).toBe(`1`)
+		expect(element.style.width).toBe(`30px`)
 		element.dispatchEvent(
 			new PointerEvent(`pointerenter`, {
 				pointerType: `mouse`,
@@ -260,6 +261,7 @@ it(`animates DOM styles and transforms, restores inline priorities, and cleans u
 			`important`,
 		)
 		expect(element.style.transform).toBe(``)
+		expect(element.style.width).toBe(`20px`)
 	} finally {
 		binding.dispose()
 		element.remove()

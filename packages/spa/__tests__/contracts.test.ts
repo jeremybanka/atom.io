@@ -291,7 +291,7 @@ it(`validates text, duplicate keys, and owned content on the server`, () => {
 		[jsx(`bad tag`, {}), `invalid tag`],
 		[jsx(`p`, { innerHTML: `x` }), `owned content`],
 		[jsx(`p`, { "bad name": 1 }), `invalid attribute`],
-		[jsx(`p`, { style: { color: `red` } }), `CSS string required`],
+		[jsx(`p`, { style: `color:red` }), `style object required`],
 		[jsx(`script`, { children: `</script>` }), `unsafe raw text`],
 		[() => [jsx(`p`, { key: `a` }), jsx(`p`, { key: `a` })], `duplicate key`],
 	] as const
@@ -304,7 +304,7 @@ it(`validates text, duplicate keys, and owned content on the server`, () => {
 		jsx(`label`, {
 			className: `c`,
 			htmlFor: `x`,
-			style: `color:red`,
+			style: { color: `red` },
 			hidden: false,
 			disabled: true,
 			"data-on": true,
@@ -322,7 +322,7 @@ it(`validates text, duplicate keys, and owned content on the server`, () => {
 		jsx(`p`, { style: null }),
 		jsx(`script`, { children: `const n = 1` }),
 	])
-	expect(output).toContain(`class="c" for="x"`)
+	expect(output).toContain(`class="c" for="x" style="color: red"`)
 	expect(output).toContain(`data-off="false" custom="true"`)
 	expect(output).toContain(`<astro-slot></astro-slot>`)
 	expect(output).not.toContain(`hidden=`)
@@ -370,7 +370,7 @@ it(`rejects malformed DOM input and repairs hydration leftovers in development a
 		const host = document.createElement(`div`)
 		for (const props of [
 			{ innerHTML: `x` },
-			...(dev ? [{ style: {} }, { onClick: `wrong` }] : []),
+			...(dev ? [{ style: `color:red` }, { onClick: `wrong` }] : []),
 		])
 			expect(() => render(() => jsx(`p`, props), host)).toThrow()
 		if (dev) {

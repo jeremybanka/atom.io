@@ -129,7 +129,7 @@ function FloatingLab() {
 							key="overlay"
 							id="overlay"
 							aria-label="Floating preview"
-							style={getTinted() ? `color: #a7e5da` : undefined}
+							style={{ color: getTinted() ? `#a7e5da` : undefined }}
 							floating:reference={getAlternate() ? getCorner() : getAnchor()}
 							floating:enabled={getEnabled()}
 							floating:placement="bottom-start"

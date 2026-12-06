@@ -3,6 +3,7 @@ import type { Page, Route } from "playwright"
 declare global {
 	interface Window {
 		__formFields?: [HTMLInputElement, HTMLInputElement, HTMLTextAreaElement]
+		__styledSlider?: HTMLInputElement
 		__spaNavigation?: boolean
 		hmrSentinel?: number
 	}
@@ -60,7 +61,26 @@ export async function check(
 			throw new Error(`hydration replaced form controls`)
 		window.__formFields = fields
 	}
+	const checkSlider = () => {
+		const slider =
+			document.querySelector<HTMLInputElement>(`[data-styled-slider]`)!
+		const computed = getComputedStyle(slider)
+		if (
+			computed.color !== `rgb(0, 0, 255)` ||
+			computed.width !== `128px` ||
+			computed.getPropertyValue(`--fill`) !== `64%` ||
+			slider.style.getPropertyValue(`--label`) !== `"Bright; <red> & gold"` ||
+			slider.style.getPropertyValue(`--clear`) !== `` ||
+			slider.style.getPropertyValue(`--rejected`) !== `` ||
+			slider.style.position !== ``
+		)
+			throw new Error(`styled slider declarations differ from SSR`)
+		if (window.__styledSlider && slider !== window.__styledSlider)
+			throw new Error(`hydration replaced the styled slider`)
+		window.__styledSlider = slider
+	}
 	await page.evaluate(checkForm)
+	await page.evaluate(checkSlider)
 	gate.resolve()
 	await page.waitForFunction(
 		() =>
@@ -68,6 +88,7 @@ export async function check(
 				.length === 4,
 	)
 	await page.evaluate(checkForm)
+	await page.evaluate(checkSlider)
 	await page.evaluate(() => {
 		const form = document.querySelector<HTMLFormElement>(`[data-defaults]`)!
 		;(form.elements[0] as HTMLInputElement).value = `edited`

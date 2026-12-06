@@ -518,23 +518,19 @@ function attachValues(
 			installGestures()
 			refresh(true)
 		},
-		update(next, previousStyle) {
+		update(next, styleChanges) {
 			const gestureChange =
 				!started ||
 				Boolean(next[`whileHover`]) !== Boolean(props[`whileHover`]) ||
 				Boolean(next[`whileTap`]) !== Boolean(props[`whileTap`])
 			props = next
 			if (gestureChange && !exiting) installGestures()
-			if (previousStyle !== undefined && started && element) {
-				const snapshot = element.ownerDocument.createElement(`div`).style
-				snapshot.cssText = previousStyle
-				for (const key of originalStyles.keys())
-					element.style.setProperty(
-						key,
-						snapshot.getPropertyValue(key),
-						snapshot.getPropertyPriority(key),
-					)
-			}
+			// Motion owns what it animates: undo style-prop writes to those properties.
+			if (styleChanges && started && element)
+				for (const key of originalStyles.keys()) {
+					const prior = styleChanges.get(key)
+					if (prior) element.style.setProperty(key, prior.value, prior.priority)
+				}
 			refresh()
 		},
 		dispose() {
@@ -588,7 +584,7 @@ export function motionCapability(
 			let layout: CapabilityBinding | undefined
 			let dead = false
 			return {
-				update(next, previousStyle) {
+				update(next, styleChanges) {
 					if (dead) return
 					const animated: Record<string, unknown> = {}
 					const projected: Record<string, unknown> = {}
@@ -616,7 +612,7 @@ export function motionCapability(
 							}
 							layout = controller.attach(element, scope)
 						}
-						layout.update(projected, previousStyle)
+						layout.update(projected, styleChanges)
 					} else {
 						layout?.dispose()
 						layout = undefined
@@ -626,7 +622,7 @@ export function motionCapability(
 						(values && !Object.keys(projected).length)
 					) {
 						values ??= attachValues(target, options)
-						values.update(animated, previousStyle)
+						values.update(animated, styleChanges)
 					} else {
 						values?.dispose()
 						values = undefined

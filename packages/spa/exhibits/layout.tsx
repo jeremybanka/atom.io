@@ -10,15 +10,22 @@ function ReadinessGroup(props: { ready: boolean; match: string }): SpaElement {
 	const getReadyPlayers = useGetter(readyPlayersAtom)
 	const setReadyPlayers = useSetter(readyPlayersAtom)
 	return (
-		<fieldset style="max-inline-size:260px">
+		<fieldset style={{ "max-inline-size": `260px` }}>
 			<legend>{props.ready ? `Ready` : `Waiting`}</legend>
-			<footer style="display:grid; grid-template-columns:repeat(2,minmax(0,5em)); place-items:center start; min-block-size:2lh">
+			<footer
+				style={{
+					display: `grid`,
+					"grid-template-columns": `repeat(2,minmax(0,5em))`,
+					"place-items": `center start`,
+					"min-block-size": `2lh`,
+				}}
+			>
 				{players.map(
 					(player, index) =>
 						getReadyPlayers().includes(player) === props.ready && (
 							<button
 								key={player}
-								style={`grid-area:1 / ${index + 1}`}
+								style={{ "grid-area": `1 / ${index + 1}` }}
 								motion:layout="position"
 								motion:layoutId={player}
 								motion:layoutGroup={props.match}

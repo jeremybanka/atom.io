@@ -73,7 +73,12 @@ function fixture(
 	initial: Record<string, any> = {
 		"motion:layout": true,
 		"motion:layoutId": `marker`,
-		style: `width:10px;height:10px;transform:rotate(8deg);transform-origin:0 0`,
+		style: {
+			width: `10px`,
+			height: `10px`,
+			transform: `rotate(8deg)`,
+			"transform-origin": `0 0`,
+		},
 	},
 	extra: Capability[] = [],
 ) {
@@ -179,7 +184,7 @@ it(`coordinates measurement around native writes, restores author styles, and re
 		"motion:layoutGroup": `ready`,
 		"motion:layoutScroll": true,
 		"motion:layoutRoot": true,
-		style: `width:20px;height:10px`,
+		style: { width: `20px`, height: `10px` },
 	})
 	expect(probe.events[0]).toEqual([`before`, `10px`])
 	expect(probe.events.at(-1)).toEqual([`after`, `20px`])
@@ -193,7 +198,7 @@ it(`coordinates measurement around native writes, restores author styles, and re
 	expect(probe.nodes.at(-1).node.isPresent).toBe(false)
 	f.bindings[0].resume?.()
 	expect(probe.nodes.at(-1).node.promote).toHaveBeenCalledOnce()
-	f.update({ style: `width:30px` })
+	f.update({ style: { width: `30px` } })
 	expect(probe.nodes.at(-1).detach).toHaveBeenCalledOnce()
 	f.bindings[0].dispose()
 	expect(watched[0].native.unobserve).toHaveBeenCalled()
@@ -219,7 +224,10 @@ it.each([false, true])(
 							<span
 								key={index}
 								motion:layoutId={index}
-								style={`width:${get()}px;transform:rotate(${index + 3}deg)`}
+								style={{
+									width: `${get()}px`,
+									transform: `rotate(${index + 3}deg)`,
+								}}
 							/>
 						))}
 					</>
@@ -401,9 +409,9 @@ it(`rejects invalid hosts, properties, and non-settling transitions and cleans e
 	expect(probe.store.has(probe.nodes.at(-1).element)).toBe(false)
 })
 it(`skips disconnected targets and completes pending commits safely when a root is disposed mid-update`, () => {
-	const f = fixture({}, { "motion:layout": true, style: `width:10px` })
+	const f = fixture({}, { "motion:layout": true, style: { width: `10px` } })
 	f.host.remove()
-	f.update({ "motion:layout": true, style: `width:20px` })
+	f.update({ "motion:layout": true, style: { width: `20px` } })
 	let mounted = false
 	const stop: Capability = {
 		namespace: `stop`,
@@ -415,7 +423,7 @@ it(`skips disconnected targets and completes pending commits safely when a root 
 		},
 	}
 	const g = fixture({}, { "motion:layout": true }, [stop])
-	g.update({ "motion:layout": true, style: `width:40px` })
+	g.update({ "motion:layout": true, style: { width: `40px` } })
 	expect(() => {
 		g.root.flush()
 	}).not.toThrow()
@@ -469,7 +477,13 @@ it(`preserves authored projection styles and resolves fixed origins against upda
 	probe.values = { opacity: 0.4, originX: 0.5, originY: 0.5 }
 	const props = {
 		"motion:layoutId": `authored`,
-		style: `width:100px;opacity:.15;visibility:hidden;pointer-events:none;transform-origin:25px 10px`,
+		style: {
+			width: `100px`,
+			opacity: 0.15,
+			visibility: `hidden`,
+			"pointer-events": `none`,
+			"transform-origin": `25px 10px`,
+		},
 	}
 	const f = fixture({}, props)
 	const { node, visual } = probe.nodes[0]
@@ -493,13 +507,13 @@ it(`preserves authored projection styles and resolves fixed origins against upda
 	original(output)
 	expect(output.opacity).toBe(`0.3`)
 	expect(output.visibility).toBe(`visible`)
-	f.update({ ...props, style: props.style.replace(`100px`, `200px`) })
+	f.update({ ...props, style: { ...props.style, width: `200px` } })
 	expect(node.latestValues.originX).toBe(0.125)
 	visual.values.set(`opacity`, 1)
 	visual.values.set(`originX`, 1)
 	node.latestValues.opacity = 0.8
 	node.latestValues.originX = 0.8
-	f.update({ ...props, style: props.style.replace(`100px`, `300px`) })
+	f.update({ ...props, style: { ...props.style, width: `300px` } })
 	expect(node.latestValues).toMatchObject({ opacity: 0.8, originX: 0.8 })
 	f.root.dispose()
 	expect(node.latestValues).toMatchObject({
@@ -510,7 +524,7 @@ it(`preserves authored projection styles and resolves fixed origins against upda
 })
 
 it(`returns to authored transform rendering after Motion transform values are removed`, () => {
-	const props = { "motion:layout": true, style: `transform:rotate(5deg)` }
+	const props = { "motion:layout": true, style: { transform: `rotate(5deg)` } }
 	const f = fixture({}, props)
 	const { node, visual } = probe.nodes[0]
 	expect(visual.getProps().transformTemplate({}, `none`)).toContain(
@@ -534,12 +548,12 @@ it(`keeps a fixed-pixel origin fixed when an existing projection target is resiz
 	)
 	const props = {
 		"motion:layout": true,
-		style: `width:100px;transform-origin:25px 0`,
+		style: { width: `100px`, "transform-origin": `25px 0` },
 	}
 	const f = fixture({}, props)
 	const { node } = probe.nodes[0]
 	expect(node.latestValues.originX).toBe(0.25)
-	f.update({ ...props, style: props.style.replace(`100px`, `200px`) })
+	f.update({ ...props, style: { ...props.style, width: `200px` } })
 	expect(node.latestValues.originX).toBe(0.125)
 })
 

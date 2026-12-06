@@ -17,7 +17,10 @@ export default function MotionPanel(): SpaElement {
 			>
 				Move
 			</button>
-			<p style="margin-inline-end:56px" motion:animate={{ x: getTargetX() }}>
+			<p
+				style={{ "margin-inline-end": `56px` }}
+				motion:animate={{ x: getTargetX() }}
+			>
 				An animated paragraph.
 			</p>
 		</section>

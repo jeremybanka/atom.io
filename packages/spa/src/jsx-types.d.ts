@@ -1,4 +1,5 @@
 import type { Canonical } from "atom.io/foundations/canonical"
+import type { PropertiesHyphen } from "csstype"
 
 import type { Children } from "./core.ts"
 import type { CapabilityAttributes } from "./jsx-runtime.ts"
@@ -16,6 +17,14 @@ export type EventHandler<E extends Element, T extends Event = Event> = (
 export type Ref<E extends Element> = (element: E | null) => void
 
 type Attributes<T> = { [K in keyof T]?: T[K] | null | undefined }
+
+/**
+ * Inline declarations keyed by their dashed CSS names. Lengths other than 0 need a unit, as in
+ * CSS. Custom properties are written as given. Null or undefined leaves a declaration unowned.
+ */
+export type StyleObject = Attributes<PropertiesHyphen> & {
+	[K in `--${string}`]?: string | number | null | undefined
+}
 
 // DOM event names are lowercase; JSX convention capitalizes each word.
 interface EventNames {
@@ -210,7 +219,7 @@ export type DOMAttributes<E extends Element> = CapabilityAttributes<`dom`> &
 		id: string
 		class: string
 		className: string
-		style: string
+		style: StyleObject
 		role: string
 		slot: string
 		tabIndex: number

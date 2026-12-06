@@ -4,6 +4,7 @@ import { acquireProjectionNode, visualElementStore } from "motion"
 import type { CapabilityBinding } from "./capabilities.ts"
 import type { Cleanup, Root, Scope } from "./core.ts"
 import { fail, onMount, within } from "./core.ts"
+import type { StyleChanges } from "./inline-style.ts"
 import type {
 	MotionCapabilityOptions,
 	MotionLayoutTransition,
@@ -33,7 +34,7 @@ interface Entry {
 	beginStyles?: Cleanup | undefined
 	measureStyles?: Cleanup | undefined
 	endStyles?: Cleanup | undefined
-	captureStyles?: Cleanup | undefined
+	captureStyles?: ((changes: StyleChanges) => void) | undefined
 	identity?: string
 	size?: string
 }
@@ -174,8 +175,17 @@ export function createLayoutController(
 					? { ...visualProps, transformTemplate }
 					: visualProps
 			}
-			entry.captureStyles = () => {
-				style.cssText = element.style.cssText
+			entry.captureStyles = (changes) => {
+				for (const name of changes.keys()) {
+					const value = element.style.getPropertyValue(name)
+					if (value)
+						style.setProperty(
+							name,
+							value,
+							element.style.getPropertyPriority(name),
+						)
+					else style.removeProperty(name)
+				}
 			}
 			entry.beginStyles = () => {
 				// Resolve authored CSS against today's dimensions, without reading back
@@ -364,9 +374,9 @@ export function createLayoutController(
 				})
 			})
 			return {
-				update(props, previousStyle) {
+				update(props, styleChanges) {
 					entry.props = props
-					if (previousStyle !== undefined) entry.captureStyles?.()
+					if (styleChanges) entry.captureStyles?.(styleChanges)
 				},
 				exit() {
 					if (entry.node) entry.node.isPresent = false

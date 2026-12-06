@@ -15,6 +15,7 @@ import {
 import { identifyChildren, trackKeys } from "./identity.ts"
 import { Fragment } from "./jsx-runtime.ts"
 import { instanceProps } from "./props.ts"
+import { serializeStyle } from "./style-serialization.ts"
 
 const escape = (value: unknown): string =>
 	String(value).replace(
@@ -112,8 +113,7 @@ function stringify(
 			textValue = attribute ?? textValue
 			continue
 		}
-		if (key === `style` && attribute != null && typeof attribute !== `string`)
-			throw new TypeError(`spa: CSS string required`)
+		if (key === `style`) attribute = serializeStyle(attribute)
 		const boolean =
 			ns === `html` &&
 			(booleans.has(key.toLowerCase()) ||

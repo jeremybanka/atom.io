@@ -69,7 +69,10 @@ export function sceneClockRegression(): {
 				>
 					Respond to input
 				</button>
-				<section motion:layout style={`width:${100 + (getTick() % 2) * 50}px`}>
+				<section
+					motion:layout
+					style={{ width: `${100 + (getTick() % 2) * 50}px` }}
+				>
 					<span id="scene-clock-tick">{getTick()}</span>
 					<Canvas
 						width={40}

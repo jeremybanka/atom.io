@@ -14,66 +14,55 @@ const probe = vi.hoisted(() => ({
 	values: {} as any,
 	animated: false,
 	store: new WeakMap<object, any>(),
-	adopted: 0,
 	failMeasure: false,
 	failDetach: false,
 	ownRoot: false,
 }))
-vi.mock(`motion`, async (actual) => ({
-	...(await actual()),
-	visualElementStore: probe.store,
-	handOffElementState: vi.fn(() => {
-		probe.adopted++
-	}),
-	acquireProjectionNode: (element: HTMLElement) => {
-		const latestValues = { ...probe.values }
-		const visual: any = {
-			latestValues,
-			values: new Map(probe.animated ? [[`x`, 1]] : []),
-			props: {},
-			getProps() {
-				return this.props
-			},
-			update: vi.fn((props) => {
-				visual.props = props
-			}),
-			unmount: vi.fn(),
-			scheduleRender: vi.fn(),
-		}
-		const node: any = {
-			latestValues,
-			applyProjectionStyles: vi.fn(),
-			options: { visualElement: visual },
-			layout: { source: 1 },
-			setOptions: vi.fn((options) => Object.assign(node.options, options)),
-			willUpdate: vi.fn(() => {
-				if (probe.failMeasure) throw new Error(`measure failed`)
-				probe.events.push([`before`, element.style.width])
-			}),
-			didUpdate: vi.fn(() => {
-				probe.events.push([`after`, element.style.width])
-			}),
-			isLead: vi.fn(() => true),
-			finishAnimation: vi.fn(),
-			promote: vi.fn(),
-		}
-		if (!probe.ownRoot) node.root = node
-		visual.projection = node
-		probe.store.set(element, visual)
-		const detach = vi.fn(() => {
-			if (probe.failDetach) throw new Error(`detach failed`)
-		})
-		probe.nodes.push({ node, visual, detach, element })
-		return [node, detach]
-	},
-}))
+vi.mock(import(`motion`), async (actual) => {
+	const motion = await actual()
+	probe.store = motion.visualElementStore
+	return {
+		...motion,
+		acquireProjectionNode: (element: HTMLElement) => {
+			motion.styleEffect([element], {})
+			const visual = probe.store.get(element)
+			const { latestValues } = visual
+			Object.assign(latestValues, probe.values)
+			if (probe.animated) visual.values.set(`x`, motion.motionValue(1))
+			visual.scheduleRender ??= vi.fn()
+			const node: any = {
+				latestValues,
+				applyProjectionStyles: vi.fn(),
+				options: { visualElement: visual },
+				layout: { source: 1 },
+				setOptions: vi.fn((options) => Object.assign(node.options, options)),
+				willUpdate: vi.fn(() => {
+					if (probe.failMeasure) throw new Error(`measure failed`)
+					probe.events.push([`before`, element.style.width])
+				}),
+				didUpdate: vi.fn(() => {
+					probe.events.push([`after`, element.style.width])
+				}),
+				isLead: vi.fn(() => true),
+				finishAnimation: vi.fn(),
+				promote: vi.fn(),
+			}
+			if (!probe.ownRoot) node.root = node
+			visual.projection = node
+			const detach = vi.fn(() => {
+				if (probe.failDetach) throw new Error(`detach failed`)
+			})
+			probe.nodes.push({ node, visual, detach, element })
+			return [node, detach]
+		},
+	}
+})
 const cleanups: (() => void)[] = []
 afterEach(() => {
 	for (const cleanup of cleanups.splice(0)) cleanup()
 	probe.nodes.length = 0
 	probe.events.length = 0
 	probe.values = {}
-	probe.adopted = 0
 	probe.animated = probe.failMeasure = probe.failDetach = probe.ownRoot = false
 	vi.unstubAllGlobals()
 	vi.restoreAllMocks()
@@ -181,9 +170,11 @@ it(`coordinates measurement around native writes, restores author styles, and re
 	vi.spyOn(HTMLElement.prototype, `offsetHeight`, `get`).mockReturnValue(10)
 	const f = fixture({ reducedMotion: `never` })
 	const current = probe.nodes[0]
-	expect(current.visual.props.transformTemplate({}, `none`)).toContain(`rotate`)
+	expect(current.visual.getProps().transformTemplate({}, `none`)).toContain(
+		`rotate`,
+	)
 	expect(
-		current.visual.props.transformTemplate({}, `translateX(2px)`),
+		current.visual.getProps().transformTemplate({}, `translateX(2px)`),
 	).toContain(`translateX`)
 	probe.events.length = 0
 	current.node.isLead.mockReturnValue(false)
@@ -415,7 +406,7 @@ it(`rejects invalid hosts, properties, and non-settling transitions and cleans e
 	expect(() => {
 		f.root.dispose()
 	}).toThrow(AggregateError)
-	expect(probe.nodes.at(-1).visual.unmount).toHaveBeenCalled()
+	expect(probe.store.has(probe.nodes.at(-1).element)).toBe(false)
 })
 it(`skips disconnected targets and completes pending commits safely when a root is disposed mid-update`, () => {
 	const f = fixture({}, { "motion:layout": true, style: { width: `10px` } })
@@ -467,13 +458,13 @@ it(`defers pre-mount media/observer work and supports environments without Resiz
 	expect(probe.nodes).toHaveLength(1)
 })
 
-it(`adopts reactive Motion properties into an existing projection renderer`, () => {
+it(`binds reactive Motion properties to the existing projection renderer`, () => {
 	const f = fixture(
 		{ reducedMotion: `always` },
 		{ "motion:layout": true, "motion:animate": { x: 0 } },
 	)
 	f.update({ "motion:layout": true, "motion:animate": { x: 50, y: 20 } })
-	expect(probe.adopted).toBeGreaterThan(0)
+	expect(probe.nodes[0].visual.latestValues).toMatchObject({ x: 50, y: 20 })
 })
 
 it(`preserves authored projection styles and resolves fixed origins against updated dimensions`, () => {
@@ -536,13 +527,17 @@ it(`returns to authored transform rendering after Motion transform values are re
 	const props = { "motion:layout": true, style: { transform: `rotate(5deg)` } }
 	const f = fixture({}, props)
 	const { node, visual } = probe.nodes[0]
-	expect(visual.props.transformTemplate({}, `none`)).toContain(`rotate(5deg)`)
+	expect(visual.getProps().transformTemplate({}, `none`)).toContain(
+		`rotate(5deg)`,
+	)
 	node.latestValues.x = 50
 	f.update({ ...props })
-	expect(visual.props.transformTemplate).toBeUndefined()
+	expect(visual.getProps().transformTemplate).toBeUndefined()
 	delete node.latestValues.x
 	f.update({ ...props })
-	expect(visual.props.transformTemplate({}, `none`)).toContain(`rotate(5deg)`)
+	expect(visual.getProps().transformTemplate({}, `none`)).toContain(
+		`rotate(5deg)`,
+	)
 })
 
 it(`keeps a fixed-pixel origin fixed when an existing projection target is resized`, () => {

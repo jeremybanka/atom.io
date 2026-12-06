@@ -187,7 +187,7 @@
 	"dependencies": {
 		"@csstools/css-tokenizer": "4.0.3",
 		"@jridgewell/remapping": "2.3.5",
-		"csstype": "3.2.3",
+		"csstype": "3.2.4",
 		"html-entities": "2.6.0",
 		"magic-string": "1.4.5",
 		"oxc-parser": "0.161.0"

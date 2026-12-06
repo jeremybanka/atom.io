@@ -211,7 +211,7 @@
 		"konva": "10.13.0",
 		"motion": "15.0.1",
 		"playwright": "1.65.2",
-		"preact": "11.2.0",
+		"preact": "11.3.0",
 		"resumability": "workspace:*",
 		"rolldown": "1.4.0",
 		"storybook": "11.0.2",

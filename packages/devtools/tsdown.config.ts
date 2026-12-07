@@ -23,7 +23,8 @@ const config: UserConfig = defineConfig({
 		neverBundle: [
 			/^node:/,
 			/^atom\.io(?:\/|$)/,
-			/^@atom\.io\//,
+			// Devtools renders with its own bundled SPA, so only other packages stay external.
+			/^@atom\.io\/(?!spa(?:\/|$))/,
 			/^react(?:\/|$)/,
 			/^three(?:\/|$)/,
 		],

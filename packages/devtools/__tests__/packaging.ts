@@ -2,9 +2,9 @@ import assert from "node:assert/strict"
 import { execFileSync, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import {
-	appendFile,
 	cp,
 	mkdtemp,
+	readdir,
 	readFile,
 	realpath,
 	rm,
@@ -49,14 +49,6 @@ try {
 		await cp(
 			join(packageRoot, `peer-environments/coordinated/pnpm-workspace.yaml`),
 			join(appRoot, `pnpm-workspace.yaml`),
-		)
-		// Devtools depends on SPA's workspace version, which may be unpublished.
-		// An older-SPA application keeps its own SPA; only devtools' copy is local.
-		await appendFile(
-			join(appRoot, `pnpm-workspace.yaml`),
-			olderSpa
-				? `overrides:\n  "@atom.io/devtools>@atom.io/spa": file:../spa.tgz\n`
-				: `overrides:\n  "@atom.io/spa": file:../spa.tgz\n`,
 		)
 		const dependencies: Record<string, string> = {
 			"atom.io": `file:../atom.io.tgz`,
@@ -132,23 +124,30 @@ try {
 		const devtoolsRequire = createRequire(
 			require.resolve(`@atom.io/devtools/package.json`),
 		)
-		const devtoolsSpa = await realpath(
-			devtoolsRequire.resolve(`@atom.io/spa/package.json`),
+		// Devtools bundles its own SPA: it neither installs nor imports the application's.
+		const devtoolsRoot = dirname(
+			require.resolve(`@atom.io/devtools/package.json`),
 		)
-		const appSpa = await realpath(require.resolve(`@atom.io/spa/package.json`))
+		const devtoolsManifest = JSON.parse(
+			await readFile(join(devtoolsRoot, `package.json`), `utf8`),
+		) as Record<string, Record<string, string> | undefined>
+		for (const field of [
+			`dependencies`,
+			`peerDependencies`,
+			`optionalDependencies`,
+		])
+			assert.equal(devtoolsManifest[field]?.[`@atom.io/spa`], undefined)
+		for (const file of await readdir(join(devtoolsRoot, `dist`))) {
+			if (!/\.(?:js|d\.ts)$/.test(file)) continue
+			const source = await readFile(join(devtoolsRoot, `dist`, file), `utf8`)
+			assert.doesNotMatch(source, /["']@atom\.io\/spa(?:\/[^"']*)?["']/, file)
+		}
 		if (olderSpa) {
-			const versionOf = async (path: string) =>
-				(JSON.parse(await readFile(path, `utf8`)) as { version: string }).version
-			assert.equal(await versionOf(appSpa), OLDER_SPA)
-			assert.notEqual(devtoolsSpa, appSpa)
-			assert.equal(
-				await realpath(
-					createRequire(devtoolsSpa).resolve(`atom.io/package.json`),
-				),
-				sdk,
-			)
+			const appSpa = JSON.parse(
+				await readFile(require.resolve(`@atom.io/spa/package.json`), `utf8`),
+			) as { version: string }
+			assert.equal(appSpa.version, OLDER_SPA)
 		} else {
-			assert.equal(devtoolsSpa, appSpa)
 			assert.equal(
 				await realpath(spaRequire.resolve(`motion/package.json`)),
 				await realpath(devtoolsRequire.resolve(`motion/package.json`)),

@@ -2,7 +2,7 @@
 
 The atom.io debugger for SPA, React, and browser hosts. The @atom.io/devtools package powers the debugger on atom.io.fyi. It is separate from spa's renderer and size budget. Its root entry requires no React or Preact. Motion and Three.js are package runtime dependencies; React integration is available through an optional entry. The header and minimized launcher use the shared BrandMark from @atom.io/spa/brand, also used by atom.io.fyi. Its slowly rotating dz² orbital renders through SPA's Three.js Canvas. Reduced motion keeps it still; hidden panels release the scene. The static mark remains available while graphics load or if WebGL is unavailable.
 
-Use spa's Vite or Astro integration to compile application JSX. Import the stylesheet once, then mount the debugger in a spa component:
+Use spa's Vite or Astro integration to compile application JSX. Import the stylesheet once, then mount the debugger in a spa component. Devtools depends on its own @atom.io/spa, so the application may use any spa version: the component renders one host element through the application's spa and mounts the debugger in it with devtools' spa, like the React entry.
 
 ```tsx
 import "@atom.io/devtools/css"
@@ -17,7 +17,7 @@ export function Debugger(props: { store: RootStore }): SpaElement {
 
 ```
 
-The optional store prop selects the inspected store; it defaults to atom.io's implicit store. The debugger owns a rendering root in that store, so its parent island can use a different store. The store is fixed for an instance; use a different component key to inspect another store. Mounting is client-side, and Astro applications can use client:only with the spa renderer hint.
+The optional store prop selects the inspected store; it defaults to atom.io's implicit store. The debugger owns a separate rendering root in that store, so its parent island can use a different store, and it does not read the island's store from context. The store is fixed for an instance; use a different component key to inspect another store. Mounting is client-side, and Astro applications can use client:only with the spa renderer hint.
 
 ## Browser hosts
 
@@ -344,7 +344,7 @@ The debugger and storefront use component-owned Lasertag CSS Modules with one cl
 
 ## Ecology explorer
 
-Import Ecology or mountEcology from @atom.io/devtools/ecology to embed the live graph, search, and editor inline in an application. Both take an explicit store and own a SPA rendering root in that store. Load @atom.io/devtools/css once. The explorer fills the host's height when specified and has a 360-pixel minimum height. Its search layout responds to the host's width. The SPA component captures the store on mount. Change its key to select a different store, or dispose and remount when using the DOM API.
+Import Ecology or mountEcology from @atom.io/devtools/ecology to embed the live graph, search, and editor inline in an application. Both take an explicit store and own a SPA rendering root in that store. Like AtomIODevtools, the Ecology component works in applications on any spa version. Load @atom.io/devtools/css once. The explorer fills the host's height when specified and has a 360-pixel minimum height. Its search layout responds to the host's width. The SPA component captures the store on mount. Change its key to select a different store, or dispose and remount when using the DOM API.
 
 ```ts
 import "@atom.io/devtools/css"
@@ -440,11 +440,11 @@ traceEcologyRoots follows the captured edges iteratively, deduplicates shared ro
 
 ## Package checks
 
-Tsdown builds the package JavaScript and declarations. SPA's compiler transforms the debugger JSX before bundling, preserving reactive bindings. The build bundles the component styles into the existing CSS entry and copies its declaration and the three licensed font assets alongside the JavaScript; SPA and atom.io stay external peers.
+Tsdown builds the package JavaScript and declarations. SPA's compiler transforms the debugger JSX before bundling, preserving reactive bindings. The build bundles the component styles into the existing CSS entry and copies its declaration and the three licensed font assets alongside the JavaScript. SPA is an external runtime dependency and atom.io an external peer.
 
 Breakage exercises the packed package in isolated, locked peer environments, including the coordinated atom.io workspace candidate. Until the first published release, Breakage reports a first-release baseline; these checks establish compatibility with the declared peers rather than a previous spa release. Coverage gates require 100% of statements, branches, functions, and lines across the package source.
 
-The serving recipe measures an interactive SPA app with the debugger: atom creation, render, useGetter, useSetter, JSX, and AtomIODevtools. The combined browser bundle includes atom.io, SPA, and the debugger, with shared modules counted once and unused exports removed. The logo loads Three.js when the debugger becomes visible; ecology loads its graph and controls on entry. Data-only imports do not initialize either scene. The measurements below include that deferred graphics code. SPA and atom.io remain peer dependencies of the debugger package; these consumer-app measurements include both. The required debugger stylesheet is imported but its bytes and the bundled fonts are excluded from the JavaScript total, as are application components, declarations, and source maps.
+The serving recipe measures an interactive SPA app with the debugger: atom creation, render, useGetter, useSetter, JSX, and AtomIODevtools. The combined browser bundle includes atom.io, SPA, and the debugger, with shared modules counted once and unused exports removed. The logo loads Three.js when the debugger becomes visible; ecology loads its graph and controls on entry. Data-only imports do not initialize either scene. The measurements below include that deferred graphics code. atom.io is a peer and SPA a runtime dependency of the debugger package; these consumer-app measurements include both, with one shared SPA copy. The required debugger stylesheet is imported but its bytes and the bundled fonts are excluded from the JavaScript total, as are application components, declarations, and source maps.
 
 ## Browser serving size including SPA and atom.io
 
@@ -454,7 +454,7 @@ Sizes are exact minified and level-9 gzip JavaScript byte counts. Declarations, 
 
 | Recipe                        | Entry                         | Minified JS |   Gzip JS |
 | ----------------------------- | ----------------------------- | ----------: | --------: |
-| Interactive app with debugger | `tonnage-recipes/debugger.ts` | 1,069,427 B | 323,210 B |
+| Interactive app with debugger | `tonnage-recipes/debugger.ts` | 1,069,442 B | 323,089 B |
 
 Report maintained with [tonnage](https://github.com/jeremybanka/tonnage).
 

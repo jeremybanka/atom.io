@@ -1,13 +1,23 @@
 import assert from "node:assert/strict"
 import { execFileSync, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { cp, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises"
+import {
+	appendFile,
+	cp,
+	mkdtemp,
+	readFile,
+	realpath,
+	rm,
+	writeFile,
+} from "node:fs/promises"
 import { createRequire } from "node:module"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 
 const packageRoot = resolve(import.meta.dirname, `..`)
+/** A released SPA that predates devtools' own SPA, to prove the two can differ. */
+const OLDER_SPA = `0.0.15`
 const fixtureRoot = await mkdtemp(join(tmpdir(), `devtools-packaging-`))
 function pnpm(cwd: string, ...args: string[]): void {
 	execFileSync(`pnpm`, [`--reporter=append-only`, ...args], {
@@ -26,33 +36,43 @@ try {
 			join(fixtureRoot, `${name}.tgz`),
 		)
 	}
-	for (const version of [null, `18`, `19`]) {
+	for (const version of [null, `18`, `19`, `older-spa`] as const) {
+		const olderSpa = version === `older-spa`
+		const react = version === `18` || version === `19` ? version : null
 		const appRoot = join(fixtureRoot, `consumer-${version ?? `spa`}`)
 		const fixture = join(
 			packageRoot,
 			`__tests__/fixtures`,
-			version ? `react-consumer` : `consumer`,
+			react ? `react-consumer` : olderSpa ? `older-spa-consumer` : `consumer`,
 		)
 		await cp(fixture, appRoot, { recursive: true })
 		await cp(
 			join(packageRoot, `peer-environments/coordinated/pnpm-workspace.yaml`),
 			join(appRoot, `pnpm-workspace.yaml`),
 		)
+		// Devtools depends on SPA's workspace version, which may be unpublished.
+		// An older-SPA application keeps its own SPA; only devtools' copy is local.
+		await appendFile(
+			join(appRoot, `pnpm-workspace.yaml`),
+			olderSpa
+				? `overrides:\n  "@atom.io/devtools>@atom.io/spa": file:../spa.tgz\n`
+				: `overrides:\n  "@atom.io/spa": file:../spa.tgz\n`,
+		)
 		const dependencies: Record<string, string> = {
 			"atom.io": `file:../atom.io.tgz`,
-			"@atom.io/spa": `file:../spa.tgz`,
+			"@atom.io/spa": olderSpa ? OLDER_SPA : `file:../spa.tgz`,
 			"@atom.io/devtools": `file:../devtools.tgz`,
 			"@types/node": `26.6.6`,
 			"happy-dom": `21.0.4`,
 			typescript: `7.0.2`,
 		}
-		if (version)
+		if (react)
 			Object.assign(dependencies, {
 				"@atom.io/react": `file:../react.tgz`,
-				"@types/react": version === `18` ? `18.3.31` : `19.3.0`,
-				"@types/react-dom": version === `18` ? `18.3.7` : `19.3.0`,
-				react: version === `18` ? `18.3.1` : `19.3.1`,
-				"react-dom": version === `18` ? `18.3.1` : `19.3.1`,
+				"@types/react": react === `18` ? `18.3.31` : `19.3.0`,
+				"@types/react-dom": react === `18` ? `18.3.7` : `19.3.0`,
+				react: react === `18` ? `18.3.1` : `19.3.1`,
+				"react-dom": react === `18` ? `18.3.1` : `19.3.1`,
 			})
 		await writeFile(
 			join(appRoot, `package.json`),
@@ -65,7 +85,7 @@ try {
 		)
 		pnpm(appRoot, `install`, `--ignore-scripts`, `--no-frozen-lockfile`)
 		const require = createRequire(join(appRoot, `package.json`))
-		if (!version) {
+		if (version === null) {
 			const help = execFileSync(`pnpm`, [`exec`, `atom-io-devtools`, `--help`], {
 				cwd: appRoot,
 				encoding: `utf8`,
@@ -97,7 +117,7 @@ try {
 			assert.match(startup.stderr, /Use an HTTP\(S\) or WebSocket URL/)
 		}
 		const sdk = await realpath(require.resolve(`atom.io/package.json`))
-		for (const name of [`spa`, `devtools`, ...(version ? [`react`] : [])]) {
+		for (const name of [`spa`, `devtools`, ...(react ? [`react`] : [])]) {
 			const peerRequire = createRequire(
 				require.resolve(`@atom.io/${name}/package.json`),
 			)
@@ -112,13 +132,31 @@ try {
 		const devtoolsRequire = createRequire(
 			require.resolve(`@atom.io/devtools/package.json`),
 		)
-		assert.equal(
-			await realpath(spaRequire.resolve(`motion/package.json`)),
-			await realpath(devtoolsRequire.resolve(`motion/package.json`)),
+		const devtoolsSpa = await realpath(
+			devtoolsRequire.resolve(`@atom.io/spa/package.json`),
 		)
+		const appSpa = await realpath(require.resolve(`@atom.io/spa/package.json`))
+		if (olderSpa) {
+			const versionOf = async (path: string) =>
+				(JSON.parse(await readFile(path, `utf8`)) as { version: string }).version
+			assert.equal(await versionOf(appSpa), OLDER_SPA)
+			assert.notEqual(devtoolsSpa, appSpa)
+			assert.equal(
+				await realpath(
+					createRequire(devtoolsSpa).resolve(`atom.io/package.json`),
+				),
+				sdk,
+			)
+		} else {
+			assert.equal(devtoolsSpa, appSpa)
+			assert.equal(
+				await realpath(spaRequire.resolve(`motion/package.json`)),
+				await realpath(devtoolsRequire.resolve(`motion/package.json`)),
+			)
+		}
 		// These are negative probes of the isolated consumer, not imports used by this test.
 		// Keep names as data so dependency analysis does not infer a dependency on them.
-		const absentSpecifiers = version
+		const absentSpecifiers = react
 			? []
 			: [
 					`react/package.json`,
@@ -175,7 +213,7 @@ try {
 		})
 	}
 	process.stdout.write(
-		`Packed SPA without React and React 18/19 consumers retain types, styles, shared SDK identity, SSR and lifecycle behavior.\n`,
+		`Packed SPA without React, React 18/19 and older-SPA consumers retain types, styles, shared SDK identity, SSR and lifecycle behavior.\n`,
 	)
 } finally {
 	await rm(fixtureRoot, { recursive: true, force: true })

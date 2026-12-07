@@ -1,4 +1,4 @@
-export { AtomIODevtools } from "./AtomIODevtools.tsx"
+export { AtomIODevtools } from "./AtomIODevtools.ts"
 export type {
 	EcologyFamily,
 	EcologyLimits,

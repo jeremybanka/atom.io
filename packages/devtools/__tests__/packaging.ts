@@ -36,14 +36,21 @@ try {
 			join(fixtureRoot, `${name}.tgz`),
 		)
 	}
-	for (const version of [null, `18`, `19`, `older-spa`] as const) {
+	for (const version of [null, `18`, `19`, `older-spa`, `no-spa`] as const) {
 		const olderSpa = version === `older-spa`
+		const noSpa = version === `no-spa`
 		const react = version === `18` || version === `19` ? version : null
 		const appRoot = join(fixtureRoot, `consumer-${version ?? `spa`}`)
 		const fixture = join(
 			packageRoot,
 			`__tests__/fixtures`,
-			react ? `react-consumer` : olderSpa ? `older-spa-consumer` : `consumer`,
+			react
+				? `react-consumer`
+				: olderSpa
+					? `older-spa-consumer`
+					: noSpa
+						? `dom-consumer`
+						: `consumer`,
 		)
 		await cp(fixture, appRoot, { recursive: true })
 		await cp(
@@ -52,7 +59,9 @@ try {
 		)
 		const dependencies: Record<string, string> = {
 			"atom.io": `file:../atom.io.tgz`,
-			"@atom.io/spa": olderSpa ? OLDER_SPA : `file:../spa.tgz`,
+			...(noSpa
+				? {}
+				: { "@atom.io/spa": olderSpa ? OLDER_SPA : `file:../spa.tgz` }),
 			"@atom.io/devtools": `file:../devtools.tgz`,
 			"@types/node": `26.6.6`,
 			"happy-dom": `21.0.4`,
@@ -109,7 +118,11 @@ try {
 			assert.match(startup.stderr, /Use an HTTP\(S\) or WebSocket URL/)
 		}
 		const sdk = await realpath(require.resolve(`atom.io/package.json`))
-		for (const name of [`spa`, `devtools`, ...(react ? [`react`] : [])]) {
+		for (const name of [
+			...(noSpa ? [] : [`spa`]),
+			`devtools`,
+			...(react ? [`react`] : []),
+		]) {
 			const peerRequire = createRequire(
 				require.resolve(`@atom.io/${name}/package.json`),
 			)
@@ -118,36 +131,45 @@ try {
 				sdk,
 			)
 		}
-		const spaRequire = createRequire(
-			require.resolve(`@atom.io/spa/package.json`),
-		)
 		const devtoolsRequire = createRequire(
 			require.resolve(`@atom.io/devtools/package.json`),
 		)
-		// Devtools bundles its own SPA: it neither installs nor imports the application's.
+		// Devtools bundles the SPA it runs on. The application's SPA is only an
+		// optional peer for the component host, which devtools never imports.
 		const devtoolsRoot = dirname(
 			require.resolve(`@atom.io/devtools/package.json`),
 		)
 		const devtoolsManifest = JSON.parse(
 			await readFile(join(devtoolsRoot, `package.json`), `utf8`),
-		) as Record<string, Record<string, string> | undefined>
-		for (const field of [
-			`dependencies`,
-			`peerDependencies`,
-			`optionalDependencies`,
-		])
+		) as Record<string, Record<string, unknown> | undefined>
+		for (const field of [`dependencies`, `optionalDependencies`])
 			assert.equal(devtoolsManifest[field]?.[`@atom.io/spa`], undefined)
+		assert.deepEqual(
+			devtoolsManifest[`peerDependenciesMeta`]?.[`@atom.io/spa`],
+			{
+				optional: true,
+			},
+		)
 		for (const file of await readdir(join(devtoolsRoot, `dist`))) {
 			if (!/\.(?:js|d\.ts)$/.test(file)) continue
 			const source = await readFile(join(devtoolsRoot, `dist`, file), `utf8`)
 			assert.doesNotMatch(source, /["']@atom\.io\/spa(?:\/[^"']*)?["']/, file)
 		}
-		if (olderSpa) {
+		if (noSpa) {
+			// Negative probe: an application without SPA installs none for devtools.
+			const spaManifest = [`@atom.io`, `spa`, `package.json`].join(`/`)
+			assert.throws(() => require.resolve(spaManifest), {
+				code: `MODULE_NOT_FOUND`,
+			})
+		} else if (olderSpa) {
 			const appSpa = JSON.parse(
 				await readFile(require.resolve(`@atom.io/spa/package.json`), `utf8`),
 			) as { version: string }
 			assert.equal(appSpa.version, OLDER_SPA)
 		} else {
+			const spaRequire = createRequire(
+				require.resolve(`@atom.io/spa/package.json`),
+			)
 			assert.equal(
 				await realpath(spaRequire.resolve(`motion/package.json`)),
 				await realpath(devtoolsRequire.resolve(`motion/package.json`)),
@@ -212,7 +234,7 @@ try {
 		})
 	}
 	process.stdout.write(
-		`Packed SPA without React, React 18/19 and older-SPA consumers retain types, styles, shared SDK identity, SSR and lifecycle behavior.\n`,
+		`Packed SPA without React, React 18/19, older-SPA and SPA-free consumers retain types, styles, shared SDK identity, SSR and lifecycle behavior.\n`,
 	)
 } finally {
 	await rm(fixtureRoot, { recursive: true, force: true })

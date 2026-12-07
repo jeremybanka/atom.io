@@ -2,11 +2,9 @@ import { changesetsReleaseDelta } from "@breakage/changesets"
 import type { BreakageConfig } from "breakage"
 import { defineConfig, semverPolicy } from "breakage"
 
-// Devtools bundles SPA, so peer suites need no application SPA. The packaging
-// test covers SPA applications, including ones on an older SPA.
 const suite = {
-	files: [`__tests__/fixtures/dom-consumer/*`],
-	command: `node __tests__/fixtures/dom-consumer/check.ts`,
+	files: [`__tests__/fixtures/consumer/*`],
+	command: `node __tests__/fixtures/consumer/check.ts`,
 }
 const reactSuite = {
 	files: [`__tests__/fixtures/react-consumer/*`],
@@ -24,6 +22,7 @@ const config: BreakageConfig = defineConfig({
 		prepareCommand: `pnpm install --frozen-lockfile --ignore-scripts`,
 		suites: {
 			"atom.io": suite,
+			"@atom.io/spa": suite,
 			"@atom.io/react": reactSuite,
 			react: reactSuite,
 		},

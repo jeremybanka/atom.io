@@ -23,11 +23,13 @@ const config: UserConfig = defineConfig({
 		neverBundle: [
 			/^node:/,
 			/^atom\.io(?:\/|$)/,
-			// Devtools renders with its own bundled SPA, so only other packages stay external.
 			/^@atom\.io\/(?!spa(?:\/|$))/,
 			/^react(?:\/|$)/,
 			/^three(?:\/|$)/,
 		],
+		// Devtools renders with its own SPA. The optional SPA peer declares which
+		// applications its components plug into, not the SPA it runs on.
+		alwaysBundle: [/^@atom\.io\/spa(?:\/|$)/],
 	},
 	fixedExtension: false,
 	format: `esm`,

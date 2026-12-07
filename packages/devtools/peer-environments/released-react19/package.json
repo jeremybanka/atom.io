@@ -18,6 +18,8 @@
 		"typescript": "7.0.2"
 	},
 	"breakage": {
-		"candidates": []
+		"candidates": [
+			"@atom.io/spa"
+		]
 	}
 }

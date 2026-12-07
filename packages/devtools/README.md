@@ -2,7 +2,7 @@
 
 The atom.io debugger for SPA, React, and browser hosts. The @atom.io/devtools package powers the debugger on atom.io.fyi. It is separate from spa's renderer and size budget. Its root entry requires no React or Preact. Motion and Three.js are package runtime dependencies; React integration is available through an optional entry. The header and minimized launcher use the shared BrandMark from @atom.io/spa/brand, also used by atom.io.fyi. Its slowly rotating dz² orbital renders through SPA's Three.js Canvas. Reduced motion keeps it still; hidden panels release the scene. The static mark remains available while graphics load or if WebGL is unavailable.
 
-Use spa's Vite or Astro integration to compile application JSX. Import the stylesheet once, then mount the debugger in a spa component. Devtools bundles its own spa, so the application may use any spa version: the component renders one host element through the application's spa and mounts the debugger in it with devtools' spa, like the React entry.
+Use spa's Vite or Astro integration to compile application JSX. Import the stylesheet once, then mount the debugger in a spa component. Devtools bundles the spa it renders with, so the application may use any spa version from 0.0.10, the range of its optional spa peer: the component renders one host element through the application's spa and mounts the debugger in it with devtools' spa, like the React entry.
 
 ```tsx
 import "@atom.io/devtools/css"
@@ -440,7 +440,7 @@ traceEcologyRoots follows the captured edges iteratively, deduplicates shared ro
 
 ## Package checks
 
-Tsdown builds the package JavaScript and declarations. SPA's compiler transforms the debugger JSX before bundling, preserving reactive bindings. The build bundles the component styles into the existing CSS entry and copies its declaration and the three licensed font assets alongside the JavaScript. SPA is bundled, so devtools runs its own copy; atom.io stays an external peer.
+Tsdown builds the package JavaScript and declarations. SPA's compiler transforms the debugger JSX before bundling, preserving reactive bindings. The build bundles the component styles into the existing CSS entry and copies its declaration and the three licensed font assets alongside the JavaScript. SPA is bundled, so devtools runs its own copy; its optional SPA peer only covers applications that host the SPA components. atom.io stays an external peer.
 
 Breakage exercises the packed package in isolated, locked peer environments, including the coordinated atom.io workspace candidate. Until the first published release, Breakage reports a first-release baseline; these checks establish compatibility with the declared peers rather than a previous spa release. Coverage gates require 100% of statements, branches, functions, and lines across the package source.
 

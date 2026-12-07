@@ -220,6 +220,14 @@
 			"allowedVersions": "^0.2.1"
 		},
 		{
+			"description": "Pin the released SPA devtools environment to the optional SPA peer's floor. Move it only with the peer range.",
+			"matchFileNames": [
+				"packages/devtools/peer-environments/released-spa/package.json"
+			],
+			"matchPackageNames": ["@atom.io/spa"],
+			"enabled": false
+		},
+		{
 			"description": "Keep released SDK representatives on the 0.53 compatibility era.",
 			"matchFileNames": ["packages/*/peer-environments/released-*/package.json"],
 			"matchPackageNames": ["atom.io"],

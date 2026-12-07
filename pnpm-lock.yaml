@@ -298,7 +298,7 @@ importers:
         version: 6.52.0(@clack/prompts@1.9.0)
       lasertag:
         specifier: 0.10.1
-        version: 0.10.1(@solidjs/web@2.0.4(solid-js@2.0.4))(@types/react@19.3.0)(arktype@2.2.8)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(happy-dom@21.0.4)(preact@11.3.0)(solid-js@2.0.4)(supports-color@10.2.2)
+        version: 0.10.1(@solidjs/web@2.0.5(solid-js@2.0.5))(@types/react@19.3.0)(arktype@2.2.8)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(happy-dom@21.0.4)(preact@11.3.0)(solid-js@2.0.5)(supports-color@10.2.2)
       oxlint:
         specifier: 1.96.0
         version: 1.96.0(oxlint-tsgolint@7.0.2009)
@@ -354,8 +354,8 @@ importers:
         specifier: 0.6.0
         version: 0.6.0
       '@solidjs/web':
-        specifier: 2.0.4
-        version: 2.0.4(solid-js@2.0.4)
+        specifier: 2.0.5
+        version: 2.0.5(solid-js@2.0.5)
       astro:
         specifier: 7.4.14
         version: 7.4.14(@astrojs/markdown-remark@7.3.10(supports-color@10.2.2))(@azure/identity@4.13.2(supports-color@10.2.2))(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
@@ -372,8 +372,8 @@ importers:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
       solid-js:
-        specifier: 2.0.4
-        version: 2.0.4
+        specifier: 2.0.5
+        version: 2.0.5
       three:
         specifier: 0.187.0
         version: 0.187.0
@@ -382,8 +382,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/exhibits
       '@solidjs/compiler':
-        specifier: 2.0.3
-        version: 2.0.3
+        specifier: 2.0.4
+        version: 2.0.4
       '@types/bun':
         specifier: npm:bun-types@1.4.5
         version: bun-types@1.4.5
@@ -404,7 +404,7 @@ importers:
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
       lasertag:
         specifier: 0.10.1
-        version: 0.10.1(@solidjs/web@2.0.4(solid-js@2.0.4))(@types/react@19.3.3)(arktype@2.2.9)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(happy-dom@21.0.4)(preact@11.3.0)(solid-js@2.0.4)(supports-color@10.2.2)
+        version: 0.10.1(@solidjs/web@2.0.5(solid-js@2.0.5))(@types/react@19.3.3)(arktype@2.2.9)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(happy-dom@21.0.4)(preact@11.3.0)(solid-js@2.0.5)(supports-color@10.2.2)
       playwright:
         specifier: 1.65.2
         version: 1.65.2
@@ -436,8 +436,8 @@ importers:
         specifier: 1.17.3
         version: 1.17.3(crossws@0.3.5)(ws@8.23.1)
       '@solidjs/web':
-        specifier: 2.0.4
-        version: 2.0.4(solid-js@2.0.4)
+        specifier: 2.0.5
+        version: 2.0.5(solid-js@2.0.5)
       '@storybook/addon-docs':
         specifier: 11.0.2
         version: 11.0.2(@types/react@19.3.3)(storybook@11.0.2(@types/react@19.3.3)(react@19.3.1))
@@ -497,7 +497,7 @@ importers:
         version: 21.0.4
       lasertag:
         specifier: 0.10.1
-        version: 0.10.1(@solidjs/web@2.0.4(solid-js@2.0.4))(@types/react@19.3.3)(arktype@3.0.4)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(happy-dom@21.0.4)(preact@11.3.0)(solid-js@2.0.4)(supports-color@10.2.2)
+        version: 0.10.1(@solidjs/web@2.0.5(solid-js@2.0.5))(@types/react@19.3.3)(arktype@3.0.4)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(happy-dom@21.0.4)(preact@11.3.0)(solid-js@2.0.5)(supports-color@10.2.2)
       playwright:
         specifier: 1.65.2
         version: 1.65.2
@@ -520,8 +520,8 @@ importers:
         specifier: 0.1.20
         version: 0.1.20(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.7)
       solid-js:
-        specifier: 2.0.4
-        version: 2.0.4
+        specifier: 2.0.5
+        version: 2.0.5
       storybook:
         specifier: 11.0.2
         version: 11.0.2(@types/react@19.3.3)(react@19.3.1)
@@ -855,8 +855,8 @@ importers:
         specifier: 4.8.4
         version: 4.8.4(supports-color@10.2.2)
       solid-js:
-        specifier: 2.0.4
-        version: 2.0.4
+        specifier: 2.0.5
+        version: 2.0.5
       tsdown:
         specifier: 0.23.8
         version: 0.23.8(@tsdown/css@0.23.8)(oxc-resolver@11.24.2)(typescript@7.0.2)
@@ -934,8 +934,8 @@ importers:
         specifier: 0.1.0
         version: 0.1.0(breakage@0.10.2(supports-color@10.2.2)(zod@4.6.7))
       '@solidjs/signals':
-        specifier: 2.0.4
-        version: 2.0.4
+        specifier: 2.0.5
+        version: 2.0.5
       '@types/node':
         specifier: 26.6.11
         version: 26.6.11
@@ -958,8 +958,8 @@ importers:
         specifier: 0.1.20
         version: 0.1.20(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.7)
       solid-js:
-        specifier: 2.0.4
-        version: 2.0.4
+        specifier: 2.0.5
+        version: 2.0.5
       solid-js-1:
         specifier: npm:solid-js@1.9.20
         version: solid-js@1.9.20
@@ -1150,7 +1150,7 @@ importers:
         version: 21.0.4
       lasertag:
         specifier: 0.10.1
-        version: 0.10.1(@solidjs/web@2.0.4(solid-js@2.0.4))(@types/react@19.3.3)(arktype@2.2.9)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(happy-dom@21.0.4)(preact@11.3.0)(solid-js@2.0.4)(supports-color@10.2.2)
+        version: 0.10.1(@solidjs/web@2.0.5(solid-js@2.0.5))(@types/react@19.3.3)(arktype@2.2.9)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(happy-dom@21.0.4)(preact@11.3.0)(solid-js@2.0.5)(supports-color@10.2.2)
       oxlint:
         specifier: 1.96.0
         version: 1.96.0(oxlint-tsgolint@7.0.2009)
@@ -1420,7 +1420,7 @@ importers:
         version: 21.0.4
       lasertag:
         specifier: 0.10.1
-        version: 0.10.1(@solidjs/web@2.0.4(solid-js@2.0.4))(@types/react@19.3.3)(arktype@2.2.9)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(happy-dom@21.0.4)(preact@11.3.0)(solid-js@2.0.4)(supports-color@10.2.2)
+        version: 0.10.1(@solidjs/web@2.0.5(solid-js@2.0.5))(@types/react@19.3.3)(arktype@2.2.9)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(happy-dom@21.0.4)(preact@11.3.0)(solid-js@2.0.5)(supports-color@10.2.2)
       oxlint:
         specifier: 1.96.0
         version: 1.96.0(oxlint-tsgolint@7.0.2009)
@@ -4369,43 +4369,39 @@ packages:
   '@socket.io/component-emitter@3.1.2':
     resolution: {integrity: sha512-9BCxFwvbGg/RsZK9tjXd8s4UcwR0MWeFQ1XEKIQVVvAGJyINdrqKMcTRyLoK8Rse1GjzLV9cwjWV1olXRWEXVA==}
 
-  '@solidjs/compiler-darwin-arm64@2.0.3':
-    resolution: {integrity: sha512-X0HUNmnrQDayNdnJeXpu96qtHqyHMFAFyOkXN9U4DCc0s+Mx6W30RvyPK7TedMao05osAdr/wWg5ycICxFdRww==}
+  '@solidjs/compiler-darwin-arm64@2.0.4':
+    resolution: {integrity: sha512-RRhqp7t0qA2kVfD9oPDSO/KJzc9H0hdJJbboxOrZj2GHrhrjd2+zCZertHrgikenQPZOX+TnjfF5nquRR1daQw==}
     cpu: [arm64]
     os: [darwin]
 
-  '@solidjs/compiler-darwin-x64@2.0.3':
-    resolution: {integrity: sha512-N0bySpSsxB4xwF66yqJwnPCzCqnxaorkyucJqFtgl6u3Wi8cYcmUFW9+6CyDm5YLVQBBDnl622KS4t51LD8yNw==}
+  '@solidjs/compiler-darwin-x64@2.0.4':
+    resolution: {integrity: sha512-8Tc43slX3Nf7QeiXEPFJ3DMcJiQ3K89hVDl7YhHlmscUm3Qp7hKU3kLKOnEL4LyXa7YMnjCl3tZHRyjNWLDRSA==}
     cpu: [x64]
     os: [darwin]
 
-  '@solidjs/compiler-linux-arm64-gnu@2.0.3':
-    resolution: {integrity: sha512-ZxXB/qtHDYlucbBfLRvjGXFjAv1dLs/3PvA0IgU2IjcF0YmBjzHvYp25o7UFi07HLrAsSRZXasND7R2VKMcBLw==}
+  '@solidjs/compiler-linux-arm64-gnu@2.0.4':
+    resolution: {integrity: sha512-ohCDPDuB/qcrGJ2QI9UfzcGn83HKaAxrOSq/3hrOVMEW/116ppg1xYYBw53U8Xtt9WYWXqDM2NHNp9pxy2aDnA==}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
 
-  '@solidjs/compiler-linux-x64-gnu@2.0.3':
-    resolution: {integrity: sha512-xcJp6ApQu30uC+74lj8beulmaZsVo7kXjI+rPgH6SXhRcv74XXa7yvbAyO0v+66+dPXuUT6ztxy5q9zHrfMx+g==}
+  '@solidjs/compiler-linux-x64-gnu@2.0.4':
+    resolution: {integrity: sha512-6YUyQNyhE16znihrhiHOTAf3yncnroasKtpioybbcpJxLQo7FlyVxYhL4ubk7Eabnra/NYLpQVut5Wrdp4GzzA==}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
 
-  '@solidjs/compiler-wasm32-wasi@2.0.3':
-    resolution: {integrity: sha512-DxM+IucpmkzKpS6d9WFMC8HKiw1/OJNx0aapsqMDgh9uPafM7n+lP2+lMI5zzeV7ZokVVGwXxqwhHVNX4hj/Fw==}
+  '@solidjs/compiler-wasm32-wasi@2.0.4':
+    resolution: {integrity: sha512-OlEZ3YFoEezbaYkhHYzuXJd3JNULEMb0rnpvvI5zZQXfaChVRT0xLNdAfcWxke7cjnbUTxrKISkdOAwnVfLTaQ==}
     engines: {node: '>=14.0.0'}
 
-  '@solidjs/compiler-win32-x64-msvc@2.0.3':
-    resolution: {integrity: sha512-nRY5PkGieRnyUH1HASIq3V0YSzfozLQS5U3rSglSqS1a/MY/gAyvPBN2MOtqXBM+QtcOBwHoTLvI0Tx69uzmCQ==}
+  '@solidjs/compiler-win32-x64-msvc@2.0.4':
+    resolution: {integrity: sha512-DLHeWcECySKAn7MQH2AOMUd4jNlqutiBRkCEKwt14lL+wzxwSnPsGZceA7VcTHapWr6pucouK96O3hifSOwCxw==}
     cpu: [x64]
     os: [win32]
 
-  '@solidjs/compiler@2.0.3':
-    resolution: {integrity: sha512-05CTYXgogEf1Ww7AXFRKbIhmev5RrEyEumBjqyubTD0015l26f6DySW8/pbkEcWIaSRzTtbE4usuMIOOugig/Q==}
-
-  '@solidjs/signals@2.0.4':
-    resolution: {integrity: sha512-U/Z0DOsoJO18Wsw/5piSrJhtj85nMOOD/ldn8ZP+CCA5RVcu4GDheNTOECOZwxCS+l7BVIzIakToJC91Q6lMXQ==}
-    engines: {node: '>=22.12.0'}
+  '@solidjs/compiler@2.0.4':
+    resolution: {integrity: sha512-RKpjb0DietZiM0vAixqJZxkGNhu0zjBzitrk5yGqKW81wLckpNJpEi4c07bZ+Z62MWLAWrh95V1zvLTG+V4eMw==}
 
   '@solidjs/signals@2.0.5':
     resolution: {integrity: sha512-oiqlo1pQYs6YjXqmdHv7Iw8K8LPUeez0JHrLCViZg7JfPGyF+0yTjPLoI9tsW6GIla6dPwFuVX+1ChSWpuGugQ==}
@@ -4431,12 +4427,6 @@ packages:
         optional: true
       '@testing-library/jest-dom':
         optional: true
-
-  '@solidjs/web@2.0.4':
-    resolution: {integrity: sha512-E7bEnI/+z5Lj8fthibMbud8zXbdn5fc0/QJpC4kruxmVIwj/FyrkgiMVqfBmILjaYtKXD3QNEZCKyTV3agbH5A==}
-    engines: {node: '>=22.12.0'}
-    peerDependencies:
-      solid-js: ^2.0.4
 
   '@solidjs/web@2.0.5':
     resolution: {integrity: sha512-Ko6SGud0TeytNFpho1jw4O86cUjZkSUdOqY8OR150LSzqTu8e5CsA1fWZdcSwrH9hmqM3Ky9wRr/E+yG+LiDrg==}
@@ -7898,10 +7888,6 @@ packages:
   solid-js@1.9.20:
     resolution: {integrity: sha512-7zEbPxRU5/hHX8O/rYtQ34p/wq44w09gv0u4+myOW5Ode8unKhoG5FbcGlqRXKqqDuDW9yOJ1OXoHgUUl/1f3Q==}
 
-  solid-js@2.0.4:
-    resolution: {integrity: sha512-RaBVDtzYGgQEAcMa9QgyT8UdzOayFgXJ1w1/f8vz7aoeF5tQDZwrHLfM1PDTIuprb8RdMWFGZwwyKCXtXEUX0w==}
-    engines: {node: '>=22.12.0'}
-
   solid-js@2.0.5:
     resolution: {integrity: sha512-NCckQA6aM+SJQqRJr8Cnb6l7xqKrwW1srq6Ebz09LH7cOFlj8lUxY9UmrnMjjzlPW2Ylq+hyyp+0f2hHyfN8lA==}
     engines: {node: '>=22.12.0'}
@@ -11354,45 +11340,43 @@ snapshots:
 
   '@socket.io/component-emitter@3.1.2': {}
 
-  '@solidjs/compiler-darwin-arm64@2.0.3':
+  '@solidjs/compiler-darwin-arm64@2.0.4':
     optional: true
 
-  '@solidjs/compiler-darwin-x64@2.0.3':
+  '@solidjs/compiler-darwin-x64@2.0.4':
     optional: true
 
-  '@solidjs/compiler-linux-arm64-gnu@2.0.3':
+  '@solidjs/compiler-linux-arm64-gnu@2.0.4':
     optional: true
 
-  '@solidjs/compiler-linux-x64-gnu@2.0.3':
+  '@solidjs/compiler-linux-x64-gnu@2.0.4':
     optional: true
 
-  '@solidjs/compiler-wasm32-wasi@2.0.3':
+  '@solidjs/compiler-wasm32-wasi@2.0.4':
     dependencies:
       '@emnapi/core': 1.11.3
       '@emnapi/runtime': 1.11.3
       '@napi-rs/wasm-runtime': 1.2.7(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)
     optional: true
 
-  '@solidjs/compiler-win32-x64-msvc@2.0.3':
+  '@solidjs/compiler-win32-x64-msvc@2.0.4':
     optional: true
 
-  '@solidjs/compiler@2.0.3':
+  '@solidjs/compiler@2.0.4':
     optionalDependencies:
-      '@solidjs/compiler-darwin-arm64': 2.0.3
-      '@solidjs/compiler-darwin-x64': 2.0.3
-      '@solidjs/compiler-linux-arm64-gnu': 2.0.3
-      '@solidjs/compiler-linux-x64-gnu': 2.0.3
-      '@solidjs/compiler-wasm32-wasi': 2.0.3
-      '@solidjs/compiler-win32-x64-msvc': 2.0.3
-
-  '@solidjs/signals@2.0.4': {}
+      '@solidjs/compiler-darwin-arm64': 2.0.4
+      '@solidjs/compiler-darwin-x64': 2.0.4
+      '@solidjs/compiler-linux-arm64-gnu': 2.0.4
+      '@solidjs/compiler-linux-x64-gnu': 2.0.4
+      '@solidjs/compiler-wasm32-wasi': 2.0.4
+      '@solidjs/compiler-win32-x64-msvc': 2.0.4
 
   '@solidjs/signals@2.0.5': {}
 
   '@solidjs/vite-plugin@3.0.1(@babel/core@8.1.5)(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))':
     dependencies:
       '@ampproject/remapping': 2.3.0
-      '@solidjs/compiler': 2.0.3
+      '@solidjs/compiler': 2.0.4
       '@solidjs/web': 2.0.5(solid-js@2.0.5)
       magic-string: 0.30.21
       merge-anything: 5.1.7
@@ -11401,13 +11385,6 @@ snapshots:
       vitefu: 1.1.4(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
     optionalDependencies:
       '@babel/core': 8.1.5
-
-  '@solidjs/web@2.0.4(solid-js@2.0.4)':
-    dependencies:
-      csstype: 3.2.4
-      seroval: 1.8.1
-      seroval-plugins: 1.8.0(seroval@1.8.1)
-      solid-js: 2.0.4
 
   '@solidjs/web@2.0.5(solid-js@2.0.5)':
     dependencies:
@@ -13819,7 +13796,7 @@ snapshots:
 
   konva@10.13.0: {}
 
-  lasertag@0.10.1(@solidjs/web@2.0.4(solid-js@2.0.4))(@types/react@19.3.0)(arktype@2.2.8)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(happy-dom@21.0.4)(preact@11.3.0)(solid-js@2.0.4)(supports-color@10.2.2):
+  lasertag@0.10.1(@solidjs/web@2.0.5(solid-js@2.0.5))(@types/react@19.3.0)(arktype@2.2.8)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(happy-dom@21.0.4)(preact@11.3.0)(solid-js@2.0.5)(supports-color@10.2.2):
     dependencies:
       '@astrojs/compiler': 4.0.0
       '@vscode/vsce': 4.1.1(supports-color@10.2.2)
@@ -13834,17 +13811,17 @@ snapshots:
       vscode-languageserver-textdocument: 1.0.16
       zod: 4.6.7
     optionalDependencies:
-      '@solidjs/web': 2.0.4(solid-js@2.0.4)
+      '@solidjs/web': 2.0.5(solid-js@2.0.5)
       '@types/react': 19.3.0
       eslint: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
       preact: 11.3.0
-      solid-js: 2.0.4
+      solid-js: 2.0.5
     transitivePeerDependencies:
       - arktype
       - happy-dom
       - supports-color
 
-  lasertag@0.10.1(@solidjs/web@2.0.4(solid-js@2.0.4))(@types/react@19.3.3)(arktype@2.2.9)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(happy-dom@21.0.4)(preact@11.3.0)(solid-js@2.0.4)(supports-color@10.2.2):
+  lasertag@0.10.1(@solidjs/web@2.0.5(solid-js@2.0.5))(@types/react@19.3.3)(arktype@2.2.9)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(happy-dom@21.0.4)(preact@11.3.0)(solid-js@2.0.5)(supports-color@10.2.2):
     dependencies:
       '@astrojs/compiler': 4.0.0
       '@vscode/vsce': 4.1.1(supports-color@10.2.2)
@@ -13859,17 +13836,17 @@ snapshots:
       vscode-languageserver-textdocument: 1.0.16
       zod: 4.6.7
     optionalDependencies:
-      '@solidjs/web': 2.0.4(solid-js@2.0.4)
+      '@solidjs/web': 2.0.5(solid-js@2.0.5)
       '@types/react': 19.3.3
       eslint: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
       preact: 11.3.0
-      solid-js: 2.0.4
+      solid-js: 2.0.5
     transitivePeerDependencies:
       - arktype
       - happy-dom
       - supports-color
 
-  lasertag@0.10.1(@solidjs/web@2.0.4(solid-js@2.0.4))(@types/react@19.3.3)(arktype@3.0.4)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(happy-dom@21.0.4)(preact@11.3.0)(solid-js@2.0.4)(supports-color@10.2.2):
+  lasertag@0.10.1(@solidjs/web@2.0.5(solid-js@2.0.5))(@types/react@19.3.3)(arktype@3.0.4)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(happy-dom@21.0.4)(preact@11.3.0)(solid-js@2.0.5)(supports-color@10.2.2):
     dependencies:
       '@astrojs/compiler': 4.0.0
       '@vscode/vsce': 4.1.1(supports-color@10.2.2)
@@ -13884,11 +13861,11 @@ snapshots:
       vscode-languageserver-textdocument: 1.0.16
       zod: 4.6.7
     optionalDependencies:
-      '@solidjs/web': 2.0.4(solid-js@2.0.4)
+      '@solidjs/web': 2.0.5(solid-js@2.0.5)
       '@types/react': 19.3.3
       eslint: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
       preact: 11.3.0
-      solid-js: 2.0.4
+      solid-js: 2.0.5
     transitivePeerDependencies:
       - arktype
       - happy-dom
@@ -15519,12 +15496,6 @@ snapshots:
       csstype: 3.2.4
       seroval: 1.6.12
       seroval-plugins: 1.6.8(seroval@1.6.12)
-
-  solid-js@2.0.4:
-    dependencies:
-      '@solidjs/signals': 2.0.4
-      seroval: 1.8.1
-      seroval-plugins: 1.8.0(seroval@1.8.1)
 
   solid-js@2.0.5:
     dependencies:

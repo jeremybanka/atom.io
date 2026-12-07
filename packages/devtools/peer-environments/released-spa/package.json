@@ -1,0 +1,16 @@
+{
+	"name": "devtools-released-spa",
+	"version": "0.0.0",
+	"private": true,
+	"description": "devtools · SPA 0.0.10 · SDK 0.54.17",
+	"type": "module",
+	"dependencies": {
+		"@atom.io/spa": "0.0.10",
+		"atom.io": "0.54.17"
+	},
+	"devDependencies": {
+		"@types/node": "26.6.11",
+		"happy-dom": "21.0.4",
+		"typescript": "7.0.2"
+	}
+}

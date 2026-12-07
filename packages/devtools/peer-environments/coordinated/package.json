@@ -12,7 +12,8 @@
 	},
 	"breakage": {
 		"candidates": [
-			"atom.io"
+			"atom.io",
+			"@atom.io/spa"
 		]
 	}
 }

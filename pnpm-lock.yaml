@@ -607,9 +607,6 @@ importers:
 
   packages/devtools:
     dependencies:
-      '@atom.io/spa':
-        specifier: workspace:*
-        version: link:../spa
       arktype:
         specifier: 3.0.4
         version: 3.0.4
@@ -632,6 +629,9 @@ importers:
       '@atom.io/react':
         specifier: workspace:*
         version: link:../react
+      '@atom.io/spa':
+        specifier: workspace:*
+        version: link:../spa
       '@breakage/changesets':
         specifier: 0.1.0
         version: 0.1.0(breakage@0.10.2(supports-color@10.2.2)(zod@4.6.7))

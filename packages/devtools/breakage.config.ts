@@ -20,9 +20,6 @@ const config: BreakageConfig = defineConfig({
 		representatives: `peer-environments/*`,
 		lockfile: `pnpm-lock.yaml`,
 		prepareCommand: `pnpm install --frozen-lockfile --ignore-scripts`,
-		// Devtools depends on SPA's workspace version, which may be unpublished.
-		// Install it from its local archive instead of the registry.
-		installCommand: `node ../../../__tests__/fixtures/breakage-install.ts`,
 		suites: {
 			"atom.io": suite,
 			"@atom.io/react": reactSuite,

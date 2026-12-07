@@ -63,7 +63,7 @@
 		"test:breakage:peers": "breakage npm check",
 		"test": "vitest",
 		"test:once": "vitest run --config vitest.config.ts && pnpm test:consumer",
-		"test:consumer": "node __tests__/fixtures/consumer/check.ts && node __tests__/fixtures/react-consumer/check.ts",
+		"test:consumer": "node __tests__/fixtures/consumer/check.ts && node __tests__/fixtures/dom-consumer/check.ts && node __tests__/fixtures/react-consumer/check.ts",
 		"test:packaging": "node __tests__/packaging.ts",
 		"cov": "vitest run --config vitest.config.ts --coverage",
 		"readme:write": "galley write README.mdx",

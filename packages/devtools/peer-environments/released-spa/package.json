@@ -5,7 +5,7 @@
 	"description": "devtools · SPA 0.0.10 · SDK 0.54.17",
 	"type": "module",
 	"dependencies": {
-		"@atom.io/spa": "0.0.10",
+		"@atom.io/spa": "0.0.15",
 		"atom.io": "0.54.17"
 	},
 	"devDependencies": {

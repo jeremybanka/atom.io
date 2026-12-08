@@ -2,6 +2,7 @@
 
 exhibit-frame.class {
 	--code-max-width: 580px;
+	--code-line-height: 19px;
 	margin-top: 1.5em;
 	box-sizing: border-box;
 	position: relative;
@@ -209,8 +210,7 @@ exhibit-frame.class {
 				visibility: hidden;
 			}
 			> pre {
-				/* Highlighted rows use a taller line box than the pre's line-height. */
-				min-block-size: calc(18 * 19px + 1.5em);
+				min-block-size: calc(18 * var(--code-line-height) + 1.5em);
 			}
 		}
 		/* One layer keeps the grain aligned across the tabs and panels. */
@@ -338,16 +338,19 @@ exhibit-frame.class {
 			font-size: 13px;
 		}
 		> code {
-			/* Preserve the old renderer's blank-line metrics; spans use Theia. */
-			font-family: Consolas, Monaco, "Andale Mono", "Ubuntu Mono", monospace;
 			white-space: pre;
 			tab-size: 4;
 			line-height: 1em !important;
 			color: var(--code-color) !important;
 			text-shadow: none !important;
 			font-size: 13px !important;
-			span {
-				line-height: 17px !important;
+			> [data-code-line] {
+				display: inline-block;
+				vertical-align: top;
+				line-height: var(--code-line-height);
+				span, a {
+					line-height: inherit;
+				}
 			}
 		}
 	}

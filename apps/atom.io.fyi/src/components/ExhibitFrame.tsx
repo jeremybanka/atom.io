@@ -138,15 +138,19 @@ export function ExhibitFrame({
 					<code>
 						{tokens.map((line, lineIndex) => [
 							lineIndex > 0 ? `\n` : ``,
-							line.map((token) => (
-								<span
-									key={token.offset}
-									style={{ color: token.color }}
-									data-code-string={token.type === 2 ? `` : undefined}
-								>
-									{token.content}
+							line.length > 0 && (
+								<span data-code-line>
+									{line.map((token) => (
+										<span
+											key={token.offset}
+											style={{ color: token.color }}
+											data-code-string={token.type === 2 ? `` : undefined}
+										>
+											{token.content}
+										</span>
+									))}
 								</span>
-							)),
+							),
 						])}
 					</code>
 				</pre>

@@ -99,6 +99,10 @@ docs-layout.class {
 			}
 		}
 
+		p > a[href="/docs/spa"] {
+			white-space: nowrap;
+		}
+
 		span[data-effect-verdict] {
 			display: inline-block;
 			margin: 0 0.35em 0 -5px;
@@ -185,6 +189,11 @@ docs-layout.class {
 			width: calc(100% - 2em);
 			li {
 				margin-bottom: 0.5em;
+				&::marker {
+					/* Keep fallback bullet metrics inside the text's line box. */
+					font-family: system-ui, sans-serif;
+					font-size: 0.85em;
+				}
 			}
 		}
 	}

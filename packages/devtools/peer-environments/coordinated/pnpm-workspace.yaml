@@ -1,3 +1,7 @@
 packages: []
 minimumReleaseAge: 1440
 minimumReleaseAgeStrict: true
+minimumReleaseAgeExclude:
+  # Consumed jeremybanka packages are exempt at every version.
+  # The packaging test installs the devtools tarball with this policy.
+  - comline

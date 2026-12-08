@@ -80,7 +80,7 @@
 	},
 	"dependencies": {
 		"arktype": "3.0.4",
-		"comline": "0.9.3",
+		"comline": "0.9.4",
 		"devalue": "6.0.4",
 		"motion": "15.0.1",
 		"three": "0.187.0",

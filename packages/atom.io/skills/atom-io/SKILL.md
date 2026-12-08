@@ -11,7 +11,7 @@ Read the documentation shipped with the project's installed `atom.io` version be
 
 These paths are relative to `docs/agent/` in the installed package.
 
-- `AGENTS.md` and `manifest.json` index the generated documentation.
+- Start with `index.md` for an overview or search `manifest.json` for the full list of published guides and examples.
 - `packages/atom.io.md` covers the core API. Use `concepts/` for individual primitives and `examples/` for source-linked exhibits.
 - `packages/atom.io-react.md` and `packages/atom.io-solid.md` cover framework bindings.
 - `packages/against-use-effect.md` maps common React effects to atom.io patterns.

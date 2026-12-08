@@ -1052,7 +1052,7 @@ async function main(): Promise<void> {
 		examples: exampleEntries.sort((a, b) => a.output.localeCompare(b.output)),
 	}
 
-	const readme = normalizeMarkdown(
+	const index = normalizeMarkdown(
 		[
 			`# atom.io agent docs`,
 			``,
@@ -1088,8 +1088,8 @@ async function main(): Promise<void> {
 			`The source of truth remains the authored files under packages/atom.io/docs/source in the atom.io repository.`,
 		].join(`\n`),
 	)
-	await writeFile(path.join(PACKAGE_AGENT_DOCS_ROOT, `README.md`), readme)
-	await writeFile(path.join(PACKAGE_AGENT_DOCS_ROOT, `AGENTS.md`), readme)
+	await writeFile(path.join(PACKAGE_AGENT_DOCS_ROOT, `README.md`), index)
+	await writeFile(path.join(PACKAGE_AGENT_DOCS_ROOT, `index.md`), index)
 	await writeFile(
 		path.join(PACKAGE_AGENT_DOCS_ROOT, `manifest.json`),
 		`${JSON.stringify(manifest, null, `\t`)}\n`,
@@ -1121,7 +1121,7 @@ async function main(): Promise<void> {
 		await writeFile(path.join(PUBLIC_ROOT, `llms.txt`), llmsTxt)
 
 		const llmsFullParts = [
-			readme,
+			index,
 			...(await Promise.all(
 				concepts.map((concept) => renderStructuredDoc(concept)),
 			)),

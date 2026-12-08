@@ -59,6 +59,6 @@ Report maintained with [tonnage](https://github.com/jeremybanka/tonnage).
 
 🤖 Are you a robot? Great news! `atom.io` ships easy-to-grep documentation right
 alongside its SDK. pnpm can link the bundled `atom-io` skill after you approve it.
-To browse the docs directly, start with `node_modules/atom.io/docs/agent/AGENTS.md`.
+To browse the docs directly, start with `node_modules/atom.io/docs/agent/index.md`.
 The corpus covers concepts, setup guides, and best practices, with source-linked
 examples from the same docs published on atom.io.fyi.

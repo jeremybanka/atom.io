@@ -89,7 +89,8 @@
 		"src",
 		"oxlint.json",
 		"AGENTS.md",
-		"docs/agent"
+		"docs/agent",
+		"skills"
 	],
 	"scripts": {
 		"build": "pnpm build:docs && tsdown && pnpm build:check",

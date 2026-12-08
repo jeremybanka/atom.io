@@ -88,7 +88,6 @@
 		"dist",
 		"src",
 		"oxlint.json",
-		"AGENTS.md",
 		"docs/agent",
 		"skills"
 	],
@@ -178,6 +177,5 @@
 	},
 	"publishConfig": {
 		"access": "public"
-	},
-	"agentDocs": "./AGENTS.md"
+	}
 }

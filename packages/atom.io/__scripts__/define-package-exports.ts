@@ -28,13 +28,7 @@ export default function main(mode: string): void {
 
 	const submodules = discoverSubmodules()
 
-	newPackageJson.files = [
-		`dist`,
-		`src`,
-		`oxlint.json`,
-		`AGENTS.md`,
-		`docs/agent`,
-	]
+	newPackageJson.files = [`dist`, `src`, `oxlint.json`, `docs/agent`, `skills`]
 
 	newPackageJson.exports = {
 		"./package.json": `./package.json`,

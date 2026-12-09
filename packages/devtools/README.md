@@ -14,7 +14,6 @@ import type { RootStore } from "atom.io/internal"
 export function Debugger(props: { store: RootStore }): SpaElement {
 	return <AtomIODevtools store={props.store} hideByDefault />
 }
-
 ```
 
 The optional store prop selects the inspected store; it defaults to atom.io's implicit store. The debugger owns a separate rendering root in that store, so its parent island can use a different store, and it does not read the island's store from context. The store is fixed for an instance; use a different component key to inspect another store. Mounting is client-side, and Astro applications can use client:only with the spa renderer hint.
@@ -32,7 +31,6 @@ export function attachDebugger(host: HTMLElement): () => void {
 	const panel = mountAtomIODevtools(host, { hideByDefault: true })
 	return panel.dispose
 }
-
 ```
 
 ## Exclude devtools from production browser builds
@@ -57,7 +55,6 @@ export async function mountDevelopmentDevtools(
 		return mountAtomIODevtools(host, options)
 	}
 }
-
 ```
 
 Keep all devtools-only imports in that branch or in a module dynamically imported from it. That includes the React adapter, dedicated debugging workers, and any styles or assets they use. Type-only imports are erased. A runtime visibility setting leaves the code available in the shipped bundle, and an unconditional dynamic import still emits a separate chunk. With another bundler, use its equivalent compile-time development flag and check the production output for devtools chunks, styles, and assets.
@@ -120,7 +117,6 @@ window.addEventListener(
 	},
 	{ once: true },
 )
-
 ```
 
 ## Standalone viewer
@@ -143,7 +139,6 @@ export function enableDevtoolsControl(
 		productionAccess: `control`,
 	})
 }
-
 ```
 
 For a local language server, bind its HTTP listener to loopback alongside its LSP transport. For a deployed app, use the HTTP server behind your HTTPS proxy and enable WebSocket upgrades on the endpoint. Call the returned function to detach the endpoint and disconnect its clients when access ends.
@@ -203,7 +198,6 @@ worker.addEventListener(`message`, ({ data }: MessageEvent<AppMessage>) => {
 		silo.runTransaction(incrementTransaction)()
 	}
 })
-
 ```
 
 Dispose the panel before terminating a worker you own, and dispose it on a worker error. Some browsers do not dispatch a MessagePort close event when the worker exits abruptly. Disposing the panel closes its connection and releases its local listeners.
@@ -212,7 +206,6 @@ From the repository root, start the demo and open the printed URL. The store pic
 
 ```sh
 pnpm exec turbo run demo:worker --filter=@atom.io/devtools
-
 ```
 
 ## Custom transports and hosted stores
@@ -246,7 +239,6 @@ export function attachDevelopmentDevtools(
 	if (process.env[`NODE_ENV`] !== `development`) return
 	return exposeDevtoolsStore(connect(), silo, { access: `control` })
 }
-
 ```
 
 On Cloudflare Workers, use a deployment binding to classify the Silo as production and decide whether to create debug connections. Wrangler can substitute NODE\_ENV at build time, so use a runtime binding for an environment-specific access decision. [Cloudflare Workers environment documentation](https://developers.cloudflare.com/workers/runtime-apis/nodejs/process/#processenv)
@@ -272,7 +264,6 @@ export function Debugger({ store }: { store: RootStore }): ReactElement {
 		children: createElement(AtomIODevtools),
 	})
 }
-
 ```
 
 The adapter reads StoreContext from @atom.io/react. An explicit store prop takes precedence over its provider. Without either it uses the implicit store. Changing the inspected store, the configured targets, or hideByDefault disposes and remounts the panel. Recreating an equivalent stores array preserves the mounted panel and its selection, including when a remote target supplies an inline connect function. The adapter compares remote targets by ID and label. Change the target ID when switching to a different endpoint, and open a fresh connection whenever connect is called. Persisted visibility takes precedence over hideByDefault. Effect cleanup supports StrictMode replay. The panel mounts in a client effect after server rendering.
@@ -297,7 +288,6 @@ For Vite or Astro, save the adapter and its stylesheet together in development-r
 import "@atom.io/devtools/css"
 
 export { AtomIODevtools as default } from "@atom.io/devtools/react"
-
 ```
 
 In a neighboring development-react.tsx file, guard the lazy import with import.meta.env.DEV. Render DevelopmentDevtools inside your app's StoreProvider. The production build can remove the lazy import along with the adapter and stylesheet. [React lazy loading](https://react.dev/reference/react/lazy)
@@ -318,7 +308,6 @@ export function DevelopmentDevtools(): ReactElement | null {
 		</Suspense>
 	)
 }
-
 ```
 
 ## Surfaces and typography
@@ -355,7 +344,6 @@ import type { RootStore } from "atom.io/internal"
 export function attachEcology(host: HTMLElement, store: RootStore): () => void {
 	return mountEcology(host, { store }).dispose
 }
-
 ```
 
 The experimental Page view inspects local DOM roots rendered or hydrated with SPA's development build. Pass the inspection callback when mounting the application. Open Ecology on the same store and click Page in the toolbar. When multiple roots are registered, each has its own button.
@@ -372,7 +360,6 @@ export function mountInspectedApp(
 ): SpaRoot {
 	return render(view, host, { store, inspectPage: inspectEcologyPage })
 }
-
 ```
 
 Click a region of the projected page, or pick its mounted component from the list, to see its active atom and selector reads. Click a state to inspect its dependencies, or select an atom in the editor to highlight visible consumers reached through selectors. Each related state shows its live observer count when the core provides it. The editor’s eye toggle keeps its subscription when you switch between Page and Graph. Layer spacing adjusts the perspective down to a flat view. The projection samples boxes, text, and loaded images into inert layers. Range sliders, number fields, checkboxes, and radio buttons show their live values in those layers. Click a projected control to inspect its component and edit the original control to change the value. Complex clipping, native controls, and custom graphics have approximate representations.
@@ -423,7 +410,6 @@ export function inspectEcology(
 	const trace = traceEcologyRoots(snapshot, selectorKey, { maxWork: 50_000 })
 	return { snapshot, trace }
 }
-
 ```
 
 Operation records contain registered transaction keys, timeline cursors and retained step counts, and the keys of instantiated timeline family members. The operation capture inspects up to 1,000 records by default. The maxOperations option accepts integers from 0 to 10,000. The operation section reports actual inspection work and whether the bound left records uninspected. Timeline family member counts are lower bounds when operation capture truncates.

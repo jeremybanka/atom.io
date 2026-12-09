@@ -14,7 +14,6 @@ Use the [SPA + Astro SSR template](https://github.com/jeremybanka/atom.io/tree/m
 npm create atom.io@latest my-spa -- --templateName=spa-astro-ssr --packageManager=npm
 cd my-spa
 npm run dev
-
 ```
 
 For manual setup, see the [Astro](https://atom.io.fyi/docs/spa/astro) and [Vite](https://atom.io.fyi/docs/spa/vite) integration guides on atom.io.fyi.
@@ -71,7 +70,6 @@ export default function PointEditor(): SpaElement {
 		</section>
 	)
 }
-
 ```
 
 Name the getter and setter after the atom: pointAtom uses getPoint and setPoint. The getPoint getter returns the current object. Each JSX attribute reads its coordinate when evaluated. Both bindings depend on the point atom, and unchanged primitive results skip DOM writes. Reads during setup are snapshots; reads in event handlers are current and untracked. Shared derived state belongs in atom.io selectors.
@@ -124,7 +122,6 @@ export function Accounts(props: { showCalendar: boolean }): SpaElement {
 		</ItemList>
 	)
 }
-
 ```
 
 The mapper receives each renderable child, its zero-based item index, and its key. Nested arrays, rendering accessors, and unkeyed fragments are flattened. Booleans, null, and undefined reserve their positions without calling the mapper or advancing its index. A zero-length string is a text child and receives a wrapper. Components remain single descriptors regardless of their output, and keyed fragments keep their contents together in one item.
@@ -144,7 +141,6 @@ import spa from "@atom.io/spa/astro"
 import { defineConfig } from "astro/config"
 
 export default defineConfig({ integrations: [spa()] })
-
 ```
 
 Create a counter component:
@@ -169,7 +165,6 @@ export default function Counter(): SpaElement {
 		</button>
 	)
 }
-
 ```
 
 Import it into an Astro page and use client:load to make it interactive. Astro handles server rendering and browser hydration:
@@ -184,7 +179,6 @@ import Counter from "./Counter.tsx"
 		<Counter client:load />
 	</body>
 </html>
-
 ```
 
 ## Vite
@@ -196,7 +190,6 @@ import spa from "@atom.io/spa/vite"
 import { defineConfig } from "vite"
 
 export default defineConfig({ plugins: [spa()] })
-
 ```
 
 ```json
@@ -210,7 +203,6 @@ export default defineConfig({ plugins: [spa()] })
 		"strict": true
 	}
 }
-
 ```
 
 With exactOptionalPropertyTypes enabled, giving an optional prop the value undefined is different from omitting it. Use ForwardableProps on a component's props type to accept explicit undefined for all its optional props, or include undefined on the specific optional props you want to forward. Required props keep their declared types. If the receiving component checks whether an optional key is present, omit the key with a conditional spread instead.
@@ -227,7 +219,6 @@ function Button(
 export function SubmitButton(props: { busy?: boolean }): SpaElement {
 	return <Button label="Submit" disabled={props.busy} />
 }
-
 ```
 
 Projects that treat omitted props and explicit undefined alike can opt in for all SPA JSX call sites. Include the following module augmentation in the consuming project's TypeScript configuration.
@@ -241,7 +232,6 @@ declare module "@atom.io/spa/jsx-runtime" {
 		type LibraryManagedAttributes<_Component, Props> = ForwardableProps<Props>
 	}
 }
-
 ```
 
 This augmentation widens JSX call sites across the project. SPA still preserves explicitly present keys. If a component uses a property-presence check to narrow an optional prop, check its value instead or use the per-component approach above.
@@ -257,7 +247,6 @@ Add a host element in index.html, then mount the same counter from main.tsx:
 		<script type="module" src="/main.tsx"></script>
 	</body>
 </html>
-
 ```
 
 ```tsx
@@ -266,7 +255,6 @@ import { render } from "@atom.io/spa"
 import Counter from "./Counter.tsx"
 
 render(() => <Counter />, document.getElementById(`app`)!)
-
 ```
 
 The development plugin keeps SPA and atom.io outside dependency prebundling so renderer entrypoints, component hooks, and stores share one runtime, including Astro adapter environments. Component-only JSX modules refresh affected roots against their existing atom.io stores; production builds omit hot registration. Components and render computations are synchronous. Modern browsers with ES2022 and DOM Range support are the target.
@@ -281,7 +269,6 @@ Define persistent tokens in their own state module:
 import { atom } from "atom.io"
 
 export const editCountAtom = atom<number>({ key: `editCount`, default: 0 })
-
 ```
 
 Import the token from a component-only view. Editing this view's JSX or handler preserves the counter value:
@@ -305,7 +292,6 @@ export default function HotCounter(): SpaElement {
 		</button>
 	)
 }
-
 ```
 
 ### Storybook
@@ -325,7 +311,6 @@ export default {
 		return mergeConfig(config, { plugins: [spa()] })
 	},
 } satisfies StorybookConfig
-
 ```
 
 Pass the SPA component to stage from @atom.io/spa/storybook and use the result as the story's render function. Declare argTypes to provide Controls and describe props in Autodocs. The HTML preview reads these definitions directly.
@@ -360,7 +345,6 @@ export default meta
 export const Default = {
 	args: { label: "Welcome" },
 } satisfies StoryObj<WelcomeArgs>
-
 ```
 
 Storybook arg updates flow through SPA's reactive props and preserve the mounted component and its state, including when an HTML decorator wraps the story again. Storybook's reload action gives the story a fresh SPA root. After a host has left the document, SPA disposes the root and its subscriptions at the next microtask. SPA reserves the atom-io-spa-story custom element in the preview window.
@@ -420,7 +404,6 @@ export default function Caption(): SpaElement {
 		</p>
 	)
 }
-
 ```
 
 Call onCommit during setup. Its read function tracks state and compares the result with the last applied value using Object.is. The untracked apply callback receives the value and the previous applied value, which is undefined on mount. It runs after ref publication, mount callbacks, controlled form restoration, and capability commits. A flush inside a controlled form handler defers apply until restoration can finish. Children run before parents, with sibling callbacks in setup order.
@@ -473,7 +456,6 @@ export function TimelineExample(): SpaElement {
 		</section>
 	)
 }
-
 ```
 
 HTML and SVG use native DOM properties and attributes, plus className/htmlFor aliases. Events use onClick/onInput-style names, with Capture suffixes and onDoubleClick support. Styles are objects. Mutable atom values still invalidate their consumers; project primitive fields for precise DOM writes. Refs attach once per element instance.
@@ -508,7 +490,6 @@ function Slider() {
 }
 
 render(() => <Slider />, document.getElementById(`app`)!)
-
 ```
 
 Values are passed to CSS as written; SPA adds no units. The types follow csstype: a length other than 0 needs a unit, while unitless properties such as opacity and z-index accept numbers. Custom properties accept any string or number. Declarations use the default priority; put important declarations in a stylesheet.
@@ -551,7 +532,6 @@ export function InspectCount(): SpaElement {
 		</button>
 	)
 }
-
 ```
 
 For family-member disposal, useDisposal() captures this store and returns a bound disposal command; see [ambient UI state](#ambient-ui-state-and-ownership). Capture the store during component setup or an owned onMount callback, then pass it to other store-aware atom.io operations or integrations. Getting the store creates no subscription. Direct reads such as getFromStore do not participate in SPA's dependency tracking; useGetter and useLoadable provide tracked reads. The returned object is a store, not a Silo or a new wrapper.
@@ -608,7 +588,6 @@ export default function Documents(props: {
 		</>
 	)
 }
-
 ```
 
 Root shares its parent's scheduler and uses normal child markers and adds no DOM element. Components passed as children bind their hooks to the store where they mount. The boundary captures options at setup, so give it a new key to replace its store. Removing the boundary releases owned subscriptions and refs. The borrowed store remains available.
@@ -671,7 +650,6 @@ export function mountDemo(host: Element): SpaRoot {
 		{ capabilities: [motionCapability()] },
 	)
 }
-
 ```
 
 Create the capability instances and their list once at module scope so library components share them. SPA calls each instance's beforeUpdate hook once per update batch.
@@ -735,7 +713,6 @@ export default function Counters(props: {
 		</section>
 	)
 }
-
 ```
 
 Use props.key as the family key to keep the binding and the component's identity in sync. When the key changes, the new instance binds to the new member during setup. A tuple can include a family key alongside a discriminator when the same member appears more than once among siblings. Ref ownership and subscription cleanup follow the member just as they do for individual tokens. useTransaction takes an individual transaction token.
@@ -850,7 +827,6 @@ export default function HelpToolbar(props: { id?: string }): SpaElement {
 		</nav>
 	)
 }
-
 ```
 
 The reconciliation key identifies a component among siblings. The family key identifies application state across the whole store: the tuple includes both the toolbar ID and help topic so separate toolbars do not share visibility by accident. The toolbar ID must be unique within that store. The renderer consumes key; pass the state identity as an ordinary prop.
@@ -892,7 +868,6 @@ export function Greeting(): SpaElement {
 		</section>
 	)
 }
-
 ```
 
 Call useLoadable during setup and read its accessor inside JSX. It also accepts a readable family and fixed key, with an optional third fallback argument. Without a fallback, the accessor returns LOADING until it observes a settled value, then an object containing loading and value. Refreshes retain the last observed value while loading. Null, undefined, and the literal string LOADING are valid settled values.
@@ -962,7 +937,6 @@ const prepare: AstroStorePreparation<{ message: string }> = async (
 }
 Greeting.isolate = true
 Greeting.prepareStore = prepare
-
 ```
 
 AstroApplicationContext, AstroStoreContext, AstroStoreFactory, AstroStorePreparation, and Island types are exported from @atom.io/spa/astro. Preparation runs before component setup, so use the context's cleanup registrar there; use SPA's onCleanup inside components. Preparation failures reject the Astro render or hydration operation, retaining cleanup errors alongside the original failure. The factory and preparation callback are awaited per render; component setup and the standalone renderToString API remain synchronous.
@@ -992,7 +966,6 @@ pnpm --filter @atom.io/spa exec playwright install chromium
 pnpm --filter @atom.io/spa test:browser
 pnpm --filter @atom.io/spa size
 pnpm --filter @atom.io/spa readme:check
-
 ```
 
 ## Package checks
@@ -1059,7 +1032,6 @@ export default function Editor(): SpaElement {
 		</Stage>
 	)
 }
-
 ```
 
 Konva owns hit testing, dragging, and draw batching. Write drag results back into atoms to keep document state synchronized. The exported konvaRenderer can also render into a borrowed container dedicated to its scene children.
@@ -1095,7 +1067,6 @@ export default function Scene(): SpaElement {
 		</Canvas>
 	)
 }
-
 ```
 
 Mesh and LineSegments accept optional constructor args typed from Three.js, including custom BufferGeometry and a Material or material array. Resources supplied in args are borrowed: their application owner disposes them after all consumers finish. JSX geometry/material children and implicit drawable defaults remain renderer-owned. Constructor args are fixed for the mounted instance; use a new reconciliation key to replace them.
@@ -1131,7 +1102,6 @@ export default function BoardCanvas(): SpaElement {
 		</Canvas>
 	)
 }
-
 ```
 
 Canvas defaults to a perspective camera at z = 5. Its optional camera prop borrows an external camera; a PerspectiveCamera child does not automatically become active. Width and height update the renderer and default camera. Canvas renders continuously by default. A renderWhen predicate can skip idle GPU draws while frame callbacks and pointer updates continue; the caller makes it true when drawing is needed, and Canvas checks it before onFrame. Canvas accepts an onFrame callback with scene, camera, renderer, delta seconds, and timestamp seconds. Controls and asset loading remain application-owned.
@@ -1149,7 +1119,6 @@ import { BrandMark } from "@atom.io/spa/brand"
 export function AppBrand(): SpaElement {
 	return <BrandMark size={32} />
 }
-
 ```
 
 Contributor tools can import the canonical geometry, camera and lighting helpers from @atom.io/spa/brand/model without importing the component or CSS.
@@ -1177,7 +1146,6 @@ import { MotionPanel } from "./motion.tsx"
 render(() => <MotionPanel />, document.getElementById(`app`)!, {
 	capabilities: [motionCapability()],
 })
-
 ```
 
 Use motion:initial, motion:animate, motion:exit, motion:transition, motion:whileHover, and motion:whileTap directly on native elements or custom tags. These are framework properties, separate from native attributes: they never become HTML attributes. An unregistered namespace or unsupported motion property produces an error. Standard XML, XMLNS, and XLink attribute namespaces retain their normal behavior.
@@ -1218,7 +1186,6 @@ export function MotionPanel(): SpaElement {
 		</section>
 	)
 }
-
 ```
 
 Motion targets update reactively without rerunning component setup. The target stays in atom.io; intermediate values and velocity remain in Motion. Spring transitions preserve motion-value continuity when retargeted. Duration-based tween transitions are also supported. Set initial to false to start at the animate target’s final value. DOM targets accept scalar CSS values and independent transforms, including custom CSS properties. DOM keyframe sequences and property-specific timing are supported as described below. Use motion:layout for layout changes and motion:layoutId for shared element transitions.
@@ -1263,7 +1230,6 @@ export function SpringCube(): SpaElement {
 		</Canvas>
 	)
 }
-
 ```
 
 When the motion capability is installed, Canvas draws in Motion's post-render phase after animated scene values update. Without it, Canvas uses requestAnimationFrame. Both drawing subscriptions and animations end with their owners. The base runtime imports no motion engine or retention coordinator. Motion and CSS presence share an optional retention coordinator. The client budget includes controlled form restoration, native event normalization, and per-declaration style updates. The full client budget is 6,400 bytes.
@@ -1309,7 +1275,6 @@ export default function DismissiblePanel(): SpaElement {
 }
 
 DismissiblePanel.capabilities = [motionCapability()]
-
 ```
 
 In the repository, the runnable source lives in [examples/motion](https://github.com/jeremybanka/atom.io/tree/main/packages/spa/examples/motion), including its standalone Vite entrypoint and visual recorder. Run the package’s example:motion script to start it locally.
@@ -1365,7 +1330,6 @@ export default function DismissiblePanel(): SpaElement {
 }
 
 DismissiblePanel.capabilities = [cssPresenceCapability()]
-
 ```
 
 ```css
@@ -1389,7 +1353,6 @@ DismissiblePanel.capabilities = [cssPresenceCapability()]
 		animation: panel-fade-out 120ms ease-in both;
 	}
 }
-
 ```
 
 The css:enter prop adds data-spa-enter when an element is inserted into a parent that was already mounted. Children that mount with their parent skip the entrance, including children created during mount callbacks in the same flush. The root's initial render, server markup, and hydration also leave the marker absent. It stays on the element until it leaves or the prop is disabled.
@@ -1416,7 +1379,6 @@ const root = render(() => <ReadinessBoard />, host, {
 })
 
 export const disposeBoard = root.dispose
-
 ```
 
 ```tsx
@@ -1482,7 +1444,6 @@ export default function ReadinessBoard(): SpaElement {
 ReadinessBoard.capabilities = [
 	motionCapability({ layoutTransition: { duration: 0.3, ease: `easeInOut` } }),
 ]
-
 ```
 
 motion:layout enables position and size projection; position or size restricts the animated dimensions. motion:layoutId enables layout animation implicitly and carries a visual identity between outgoing/incoming nodes, while reconciliation keys continue to own component instances. Shared identities are isolated by root and by an explicit motion:layoutGroup on each shared node; group is not inherited. Use distinct group values for separate boards in one root. Reusing an ID within a group coordinates a shared transition, with the latest mounted member leading.
@@ -1499,7 +1460,6 @@ The optional @atom.io/spa/floating entrypoint adapts @floating-ui/dom. Install F
 
 ```sh
 pnpm add @floating-ui/dom motion
-
 ```
 
 ```tsx
@@ -1512,7 +1472,6 @@ import { FloatingDetails } from "./floating.tsx"
 render(() => <FloatingDetails id="details" />, document.getElementById(`app`)!, {
 	capabilities: [floatingCapability(), motionCapability()],
 })
-
 ```
 
 Floating positions an HTML overlay using CSS translate. Motion can animate x, y, scale, rotation, and opacity on that same element through its separate transform property:
@@ -1570,7 +1529,6 @@ export function FloatingDetails(props: { id: string }): SpaElement {
 		</>
 	)
 }
-
 ```
 
 | Attribute           | Behavior                                                                                            |
@@ -1645,5 +1603,4 @@ export default function TurnBanner(): SpaElement {
 }
 
 TurnBanner.capabilities = [motionCapability()]
-
 ```

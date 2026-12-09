@@ -16,7 +16,6 @@ Install this package alongside `atom.io` and React 18 or 19. Read state with `us
 
 ```sh
 pnpm add atom.io @atom.io/react react
-
 ```
 
 ## Usage
@@ -42,7 +41,6 @@ export function Counter(): ReactNode {
 		</button>
 	)
 }
-
 ```
 
 ## Effects

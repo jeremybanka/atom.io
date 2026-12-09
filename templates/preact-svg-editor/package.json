@@ -40,7 +40,7 @@
 		"@atom.io/eslint-plugin": "workspace:*",
 		"@dprint/json": "0.28.3",
 		"@dprint/markdown": "0.30.3",
-		"@dprint/oxc": "0.54.1",
+		"@dprint/oxc": "0.55.0",
 		"@preact/preset-vite": "2.10.6",
 		"@typescript-eslint/eslint-plugin": "8.75.0",
 		"@typescript-eslint/parser": "8.75.0",

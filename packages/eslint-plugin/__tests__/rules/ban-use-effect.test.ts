@@ -128,12 +128,14 @@ it(`the public plugin reports both guides without offering an automatic rewrite`
 	})
 	expect(messages).toHaveLength(1)
 	expect(messages[0]?.message).toContain(
-		`https://atom.io.fyi/docs/against-use-effect`,
+		`https://atom.io.fyi/docs/you-dont-need-use-effect`,
 	)
 	expect(messages[0]?.message).toContain(
-		`node_modules/atom.io/docs/packages/against-use-effect.md`,
+		`node_modules/atom.io/docs/packages/you-dont-need-use-effect.md`,
 	)
 	expect(messages[0]?.fix).toBeUndefined()
 	expect(messages[0]?.suggestions).toBeUndefined()
-	expect(rule.meta.docs?.url).toBe(`https://atom.io.fyi/docs/against-use-effect`)
+	expect(rule.meta.docs?.url).toBe(
+		`https://atom.io.fyi/docs/you-dont-need-use-effect`,
+	)
 })

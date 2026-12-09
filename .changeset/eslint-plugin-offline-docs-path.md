@@ -2,4 +2,4 @@
 "@atom.io/eslint-plugin": patch
 ---
 
-Update the offline guide path in the `ban-use-effect` diagnostic to match the published atom.io docs.
+Update the online and offline guide links in the `ban-use-effect` diagnostic to point to the renamed You don't need useEffect guide.

@@ -149,7 +149,7 @@
 		"happy-dom": "21.0.4",
 		"lasertag": "0.10.1",
 		"playwright": "1.65.2",
-		"postgres": "4.2.0",
+		"postgres": "4.3.0",
 		"preact": "11.3.0",
 		"react": "19.3.1",
 		"react-docgen": "8.0.4",

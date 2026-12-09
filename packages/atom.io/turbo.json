@@ -54,7 +54,7 @@
 				"docs/examples/**",
 				"docs/index.md",
 				"docs/manifest.json",
-				"docs/packages/**"
+				"docs/pages/**"
 			]
 		},
 		"storybook:build": {

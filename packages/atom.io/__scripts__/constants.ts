@@ -15,5 +15,5 @@ export const GENERATED_DOCS = [
 	`examples`,
 	`index.md`,
 	`manifest.json`,
-	`packages`,
+	`pages`,
 ] as const

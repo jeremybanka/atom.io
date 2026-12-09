@@ -42,7 +42,7 @@ try {
 		`examples`,
 		`index.md`,
 		`manifest.json`,
-		`packages`,
+		`pages`,
 	])
 	execFileSync(process.execPath, [join(appRoot, `core-only.ts`)], {
 		stdio: `inherit`,

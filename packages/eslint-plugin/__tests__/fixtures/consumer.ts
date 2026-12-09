@@ -85,7 +85,7 @@ for (const name of Object.keys(plugins)) {
 			`https://atom.io.fyi/docs/you-dont-need-use-effect`,
 		) ||
 		!effectMessages[0].message.includes(
-			`node_modules/atom.io/docs/packages/you-dont-need-use-effect.md`,
+			`node_modules/atom.io/docs/pages/you-dont-need-use-effect.md`,
 		)
 	) {
 		throw new Error(JSON.stringify(effectMessages))

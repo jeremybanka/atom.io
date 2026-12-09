@@ -131,7 +131,7 @@ it(`the public plugin reports both guides without offering an automatic rewrite`
 		`https://atom.io.fyi/docs/you-dont-need-use-effect`,
 	)
 	expect(messages[0]?.message).toContain(
-		`node_modules/atom.io/docs/packages/you-dont-need-use-effect.md`,
+		`node_modules/atom.io/docs/pages/you-dont-need-use-effect.md`,
 	)
 	expect(messages[0]?.fix).toBeUndefined()
 	expect(messages[0]?.suggestions).toBeUndefined()

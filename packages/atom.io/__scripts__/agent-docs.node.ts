@@ -997,12 +997,10 @@ async function main(): Promise<void> {
 	const docEntries = []
 	for (const page of DOC_PAGES) {
 		const contents = await renderDocPage(page)
-		await writeFile(
-			path.join(PACKAGE_DOCS_ROOT, `packages`, page.output),
-			contents,
-		)
+		const output = `pages/${page.output}`
+		await writeFile(path.join(PACKAGE_DOCS_ROOT, output), contents)
 		docEntries.push({
-			output: `packages/${page.output}`,
+			output,
 			source: page.source,
 			title: page.title,
 			url: page.url,
@@ -1049,7 +1047,7 @@ async function main(): Promise<void> {
 			``,
 			`This directory is generated from atom.io-owned docs source for AI agents working in projects that use atom.io.`,
 			`Use these files when you need to implement, debug, review, or repair atom.io code without browsing the web.`,
-			`The corpus is plain Markdown, easy to grep, and organized around concepts, package guides, patterns, and source-linked examples.`,
+			`The corpus is plain Markdown, easy to grep, and organized into concepts, website pages, and source-linked examples.`,
 			``,
 			`Start with:`,
 			``,
@@ -1058,11 +1056,11 @@ async function main(): Promise<void> {
 			`- concepts/transaction.md for coordinated state changes`,
 			`- concepts/timeline.md for undo and redo`,
 			`- concepts/join.md for relations across atom families`,
-			`- packages/atom.io.md for the main package docs`,
-			`- packages/atom.io-react.md for React bindings`,
-			`- packages/you-dont-need-use-effect.md for twenty React effect patterns and their atom.io alternatives`,
-			`- packages/remote-data.md for fetched, queried, and RPC-backed state`,
-			`- packages/typesafe-router.md for typesafe router guidance with TreeTrunks`,
+			`- pages/atom.io.md for the main package docs`,
+			`- pages/atom.io-react.md for React bindings`,
+			`- pages/you-dont-need-use-effect.md for twenty React effect patterns and their atom.io alternatives`,
+			`- pages/remote-data.md for fetched, queried, and RPC-backed state`,
+			`- pages/typesafe-router.md for typesafe router guidance with TreeTrunks`,
 			`- examples/ for original exhibit source files`,
 			`- manifest.json for a deterministic index of every generated doc`,
 			``,

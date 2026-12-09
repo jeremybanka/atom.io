@@ -12,11 +12,11 @@ Read the documentation shipped with the project's installed `atom.io` version be
 These paths are relative to `docs/` in the installed package.
 
 - Start with `index.md` for an overview or search `manifest.json` for the full list of published guides and examples.
-- `packages/atom.io.md` covers the core API. Use `concepts/` for individual primitives and `examples/` for source-linked exhibits.
-- `packages/atom.io-react.md` and `packages/atom.io-solid.md` cover framework bindings.
-- `packages/you-dont-need-use-effect.md` maps common React effects to atom.io patterns.
-- `packages/remote-data.md` covers queries, RPC-backed state, and loading flows.
-- `packages/typesafe-router.md` covers typed routing with TreeTrunks.
+- `pages/atom.io.md` covers the core API. Use `concepts/` for individual primitives and `examples/` for source-linked exhibits.
+- `pages/atom.io-react.md` and `pages/atom.io-solid.md` cover framework bindings.
+- `pages/you-dont-need-use-effect.md` maps common React effects to atom.io patterns.
+- `pages/remote-data.md` covers queries, RPC-backed state, and loading flows.
+- `pages/typesafe-router.md` covers typed routing with TreeTrunks.
 
 ## Work with loadables
 

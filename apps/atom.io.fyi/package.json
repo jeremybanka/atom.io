@@ -33,7 +33,7 @@
 		"@atom.io/spa": "workspace:*",
 		"@babel/parser": "8.1.5",
 		"@babel/types": "8.1.5",
-		"@pierre/highlights": "0.6.0",
+		"@pierre/highlights": "0.7.0",
 		"@solidjs/web": "2.0.5",
 		"astro": "7.4.14",
 		"atom.io": "workspace:*",

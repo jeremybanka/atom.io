@@ -42,7 +42,7 @@
 		"@atom.io/eslint-plugin": "workspace:*",
 		"@dprint/json": "0.28.3",
 		"@dprint/markdown": "0.30.3",
-		"@dprint/oxc": "0.54.1",
+		"@dprint/oxc": "0.55.0",
 		"@playwright/test": "1.65.2",
 		"@testing-library/dom": "10.4.2",
 		"@testing-library/react": "16.3.3",

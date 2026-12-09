@@ -258,8 +258,8 @@ importers:
         specifier: 0.66.2
         version: 0.66.2
       dprint-plugin-malva:
-        specifier: 0.16.1
-        version: 0.16.1
+        specifier: 0.16.2
+        version: 0.16.2
       dprint-plugin-markup:
         specifier: 0.28.0
         version: 0.28.0
@@ -1140,8 +1140,8 @@ importers:
         specifier: 0.66.2
         version: 0.66.2
       dprint-plugin-malva:
-        specifier: 0.16.1
-        version: 0.16.1
+        specifier: 0.16.2
+        version: 0.16.2
       eslint:
         specifier: 10.16.0
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
@@ -1225,8 +1225,8 @@ importers:
         specifier: 0.66.2
         version: 0.66.2
       dprint-plugin-malva:
-        specifier: 0.16.1
-        version: 0.16.1
+        specifier: 0.16.2
+        version: 0.16.2
       eslint:
         specifier: 10.16.0
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
@@ -1307,8 +1307,8 @@ importers:
         specifier: 0.66.2
         version: 0.66.2
       dprint-plugin-malva:
-        specifier: 0.16.1
-        version: 0.16.1
+        specifier: 0.16.2
+        version: 0.16.2
       eslint:
         specifier: 10.16.0
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
@@ -1410,8 +1410,8 @@ importers:
         specifier: 0.66.2
         version: 0.66.2
       dprint-plugin-malva:
-        specifier: 0.16.1
-        version: 0.16.1
+        specifier: 0.16.2
+        version: 0.16.2
       eslint:
         specifier: 10.16.0
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
@@ -1480,8 +1480,8 @@ importers:
         specifier: 0.66.2
         version: 0.66.2
       dprint-plugin-malva:
-        specifier: 0.16.1
-        version: 0.16.1
+        specifier: 0.16.2
+        version: 0.16.2
       eslint:
         specifier: 10.16.0
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
@@ -5951,8 +5951,8 @@ packages:
     resolution: {integrity: sha512-IPzF4w4/Rd94bA9imS68tZBaYyBWSCE47V1RGuMrB94iyTOIEwRmVL2x/4An+6mETpLrKJ5hQkB8W4kFAadeIQ==}
     engines: {node: '>=12'}
 
-  dprint-plugin-malva@0.16.1:
-    resolution: {integrity: sha512-127dmuyhx/A19KBLEi6NPIPTHG6XGlmdItPkw1dFdQx+4KeXu9FQ0WYZ7VXTWm1v1AemgsraaTAQYm1j29sTAg==}
+  dprint-plugin-malva@0.16.2:
+    resolution: {integrity: sha512-Tj57NtSX0D1jgyScT/XZsd2nXgp7m4wYNo/wIkLrjmca+FnvKurNkDkO1sZThlYS94vcATHlR9sS+T4gN4nWPQ==}
 
   dprint-plugin-markup@0.28.0:
     resolution: {integrity: sha512-iL+Bc3BSukiYKLLQcFNns/6uBSVoEZ7V3JXFwmlu3ivLyS4HFGtzqeQJrodwebWtRFg9h4nrR3mAukGePfQ4rw==}
@@ -12925,7 +12925,7 @@ snapshots:
 
   dotenv@16.3.1: {}
 
-  dprint-plugin-malva@0.16.1: {}
+  dprint-plugin-malva@0.16.2: {}
 
   dprint-plugin-markup@0.28.0: {}
 

@@ -54,7 +54,8 @@
 	"types": "./dist/index.d.ts",
 	"files": [
 		"dist",
-		"src"
+		"src",
+		"skills"
 	],
 	"scripts": {
 		"build": "tsdown && node scripts/size.ts",

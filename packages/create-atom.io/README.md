@@ -6,7 +6,6 @@ Scaffold a fresh `atom.io` app without starting from a blank Vite project.
 
 ```sh
 npm create atom.io@latest my-app
-
 ```
 
 `create-atom.io` asks which template you want, copies it into a new directory,
@@ -34,14 +33,12 @@ npm create atom.io@latest my-app
 pnpm create atom.io my-app
 bun create atom.io my-app
 yarn create atom.io my-app
-
 ```
 
 Pass options when you already know what you want:
 
 ```sh
 npm create atom.io@latest my-app -- --templateName=preact-svg-editor --packageManager=pnpm --useMise=true
-
 ```
 
 | Option             | Aliases                               | Values                                                                                                                                              |
@@ -65,7 +62,6 @@ command-line arguments or answer the interactive prompts.
 cd my-app
 mise install # if you kept mise enabled
 npm run dev
-
 ```
 
 Swap in `pnpm dev`, `bun run dev`, or `yarn dev` if you chose a different

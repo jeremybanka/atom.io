@@ -2,7 +2,7 @@ import type { TSESTree } from "@typescript-eslint/utils"
 import { ASTUtils, ESLintUtils } from "@typescript-eslint/utils"
 
 const GUIDE_URL = `https://atom.io.fyi/docs/against-use-effect`
-const LOCAL_GUIDE = `node_modules/atom.io/docs/agent/packages/against-use-effect.md`
+const LOCAL_GUIDE = `node_modules/atom.io/docs/packages/against-use-effect.md`
 const createRule = ESLintUtils.RuleCreator(() => GUIDE_URL)
 
 function isTypeOnly(node: TSESTree.Node): boolean {

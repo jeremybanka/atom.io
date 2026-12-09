@@ -131,7 +131,7 @@ it(`the public plugin reports both guides without offering an automatic rewrite`
 		`https://atom.io.fyi/docs/against-use-effect`,
 	)
 	expect(messages[0]?.message).toContain(
-		`node_modules/atom.io/docs/agent/packages/against-use-effect.md`,
+		`node_modules/atom.io/docs/packages/against-use-effect.md`,
 	)
 	expect(messages[0]?.fix).toBeUndefined()
 	expect(messages[0]?.suggestions).toBeUndefined()

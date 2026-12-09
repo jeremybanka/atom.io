@@ -9,7 +9,7 @@ Read the documentation shipped with the project's installed `atom.io` version be
 
 ## Find the relevant docs
 
-These paths are relative to `docs/agent/` in the installed package.
+These paths are relative to `docs/` in the installed package.
 
 - Start with `index.md` for an overview or search `manifest.json` for the full list of published guides and examples.
 - `packages/atom.io.md` covers the core API. Use `concepts/` for individual primitives and `examples/` for source-linked exhibits.

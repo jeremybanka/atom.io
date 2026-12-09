@@ -88,7 +88,12 @@
 		"dist",
 		"src",
 		"oxlint.json",
-		"docs/agent",
+		"docs/README.md",
+		"docs/concepts",
+		"docs/examples",
+		"docs/index.md",
+		"docs/manifest.json",
+		"docs/packages",
 		"skills"
 	],
 	"scripts": {

@@ -1,5 +1,5 @@
 ---
-"atom.io": patch
+"atom.io": minor
 ---
 
-Ship an opt-in agent skill that guides coding agents to the installed atom.io documentation and explains how to work with loadables. The bundled documentation index is now the direct entry point at `docs/agent/index.md`.
+Ship an opt-in agent skill that guides coding agents to the installed atom.io documentation and explains how to work with loadables. The bundled guides, examples, and manifest move from `docs/agent/` to `docs/`, with `docs/index.md` as the entry point.

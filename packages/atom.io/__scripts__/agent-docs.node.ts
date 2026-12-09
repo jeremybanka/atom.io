@@ -9,6 +9,8 @@ import {
 	parseExhibitReference,
 } from "@atom.io/exhibits"
 
+import { GENERATED_DOCS } from "./constants.ts"
+
 type StructuredDoc = {
 	body: string
 	file: string
@@ -40,7 +42,7 @@ const ATOM_IO_ROOT = path.resolve(SCRIPT_ROOT, `..`)
 const WORKSPACE_ROOT = path.resolve(ATOM_IO_ROOT, `../..`)
 const ATOM_IO_FYI_ROOT = path.join(WORKSPACE_ROOT, `apps`, `atom.io.fyi`)
 const DOCS_SOURCE_ROOT = path.join(ATOM_IO_ROOT, `docs`, `source`)
-const PACKAGE_AGENT_DOCS_ROOT = path.join(ATOM_IO_ROOT, `docs`, `agent`)
+const PACKAGE_DOCS_ROOT = path.join(ATOM_IO_ROOT, `docs`)
 const SITE_AGENT_DOCS_ROOT = path.join(ATOM_IO_FYI_ROOT, `agent-docs`)
 const PUBLIC_ROOT = path.join(ATOM_IO_FYI_ROOT, `public`)
 const CONCEPTS_ROOT = path.join(DOCS_SOURCE_ROOT, `concepts`)
@@ -955,17 +957,6 @@ async function resetDirectory(directory: string): Promise<void> {
 	await fs.mkdir(directory, { recursive: true })
 }
 
-async function copyDirectory(from: string, to: string): Promise<void> {
-	await resetDirectory(to)
-	const files = await listFiles(from)
-	await Promise.all(
-		files.map(async (file) => {
-			const relative = path.relative(from, file)
-			await writeFile(path.join(to, relative), await fs.readFile(file, `utf8`))
-		}),
-	)
-}
-
 async function readPackageVersion(): Promise<string> {
 	const packageJson = JSON.parse(
 		await fs.readFile(path.join(ATOM_IO_ROOT, `package.json`), `utf8`),
@@ -974,7 +965,14 @@ async function readPackageVersion(): Promise<string> {
 }
 
 async function main(): Promise<void> {
-	await resetDirectory(PACKAGE_AGENT_DOCS_ROOT)
+	await Promise.all(
+		GENERATED_DOCS.map((entry) =>
+			fs.rm(path.join(PACKAGE_DOCS_ROOT, entry), {
+				force: true,
+				recursive: true,
+			}),
+		),
+	)
 
 	const conceptFiles = (await listFiles(CONCEPTS_ROOT)).filter((file) =>
 		file.endsWith(`.md`),
@@ -991,11 +989,7 @@ async function main(): Promise<void> {
 
 	for (const concept of concepts) {
 		await writeFile(
-			path.join(
-				PACKAGE_AGENT_DOCS_ROOT,
-				`concepts`,
-				`${concept.frontmatter.slug}.md`,
-			),
+			path.join(PACKAGE_DOCS_ROOT, `concepts`, `${concept.frontmatter.slug}.md`),
 			await renderStructuredDoc(concept),
 		)
 	}
@@ -1004,7 +998,7 @@ async function main(): Promise<void> {
 	for (const page of DOC_PAGES) {
 		const contents = await renderDocPage(page)
 		await writeFile(
-			path.join(PACKAGE_AGENT_DOCS_ROOT, `packages`, page.output),
+			path.join(PACKAGE_DOCS_ROOT, `packages`, page.output),
 			contents,
 		)
 		docEntries.push({
@@ -1026,10 +1020,7 @@ async function main(): Promise<void> {
 	const exampleEntries: ExampleDoc[] = []
 	for (const exampleFile of exampleFiles) {
 		const { doc, entry } = await renderExampleDoc(exampleFile)
-		await writeFile(
-			path.join(PACKAGE_AGENT_DOCS_ROOT, `examples`, entry.output),
-			doc,
-		)
+		await writeFile(path.join(PACKAGE_DOCS_ROOT, `examples`, entry.output), doc)
 		exampleEntries.push({
 			...entry,
 			output: `examples/${entry.output}`,
@@ -1088,15 +1079,24 @@ async function main(): Promise<void> {
 			`The source of truth remains the authored files under packages/atom.io/docs/source in the atom.io repository.`,
 		].join(`\n`),
 	)
-	await writeFile(path.join(PACKAGE_AGENT_DOCS_ROOT, `README.md`), index)
-	await writeFile(path.join(PACKAGE_AGENT_DOCS_ROOT, `index.md`), index)
+	await writeFile(path.join(PACKAGE_DOCS_ROOT, `README.md`), index)
+	await writeFile(path.join(PACKAGE_DOCS_ROOT, `index.md`), index)
 	await writeFile(
-		path.join(PACKAGE_AGENT_DOCS_ROOT, `manifest.json`),
+		path.join(PACKAGE_DOCS_ROOT, `manifest.json`),
 		`${JSON.stringify(manifest, null, `\t`)}\n`,
 	)
 
 	if (SHOULD_WRITE_SITE_OUTPUT) {
-		await copyDirectory(PACKAGE_AGENT_DOCS_ROOT, SITE_AGENT_DOCS_ROOT)
+		await resetDirectory(SITE_AGENT_DOCS_ROOT)
+		await Promise.all(
+			GENERATED_DOCS.map((entry) =>
+				fs.cp(
+					path.join(PACKAGE_DOCS_ROOT, entry),
+					path.join(SITE_AGENT_DOCS_ROOT, entry),
+					{ recursive: true },
+				),
+			),
+		)
 
 		const llmsTxt = normalizeMarkdown(
 			[
@@ -1115,7 +1115,7 @@ async function main(): Promise<void> {
 				`- You don't need useEffect: /docs/against-use-effect`,
 				`- Foundations and transceivers: /docs/foundations and /transceivers`,
 				``,
-				`The generated corpus is owned by atom.io, shipped in the atom.io package at docs/agent, and mirrored on atom.io.fyi for web access.`,
+				`The generated corpus is owned by atom.io, shipped in the atom.io package at docs, and mirrored on atom.io.fyi for web access.`,
 			].join(`\n`),
 		)
 		await writeFile(path.join(PUBLIC_ROOT, `llms.txt`), llmsTxt)

@@ -67,7 +67,7 @@
 		},
 		"build": {
 			"dependsOn": ["^build"],
-			"outputs": ["dist/**", "docs/agent/**", "agent-docs/**"],
+			"outputs": ["dist/**", "agent-docs/**"],
 			"inputs": [
 				"$TURBO_DEFAULT$",
 				"$TURBO_ROOT$/scripts/**"
@@ -219,11 +219,6 @@
 		"atom.io#build": {
 			"dependsOn": [
 				"^build"
-			],
-			"outputs": [
-				"dist/**",
-				"docs/agent/**",
-				"agent-docs/**"
 			],
 			"inputs": [
 				"$TURBO_DEFAULT$",

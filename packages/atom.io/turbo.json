@@ -49,7 +49,12 @@
 			],
 			"outputs": [
 				"dist/**",
-				"docs/agent/**"
+				"docs/README.md",
+				"docs/concepts/**",
+				"docs/examples/**",
+				"docs/index.md",
+				"docs/manifest.json",
+				"docs/packages/**"
 			]
 		},
 		"storybook:build": {

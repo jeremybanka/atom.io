@@ -85,7 +85,7 @@ for (const name of Object.keys(plugins)) {
 			`https://atom.io.fyi/docs/against-use-effect`,
 		) ||
 		!effectMessages[0].message.includes(
-			`node_modules/atom.io/docs/agent/packages/against-use-effect.md`,
+			`node_modules/atom.io/docs/packages/against-use-effect.md`,
 		)
 	) {
 		throw new Error(JSON.stringify(effectMessages))

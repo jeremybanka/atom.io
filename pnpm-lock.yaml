@@ -222,8 +222,8 @@ importers:
         specifier: 0.28.3
         version: 0.28.3
       '@dprint/markdown':
-        specifier: 0.30.3
-        version: 0.30.3
+        specifier: 0.31.0
+        version: 0.31.0
       '@dprint/oxc':
         specifier: 0.55.0
         version: 0.55.0
@@ -264,8 +264,8 @@ importers:
         specifier: 0.28.0
         version: 0.28.0
       dprint-plugin-mdx:
-        specifier: 0.1.3
-        version: 0.1.3
+        specifier: 0.1.4
+        version: 0.1.4
       dprint-plugin-yaml:
         specifier: 0.6.0
         version: 0.6.0
@@ -1107,8 +1107,8 @@ importers:
         specifier: 0.28.3
         version: 0.28.3
       '@dprint/markdown':
-        specifier: 0.30.3
-        version: 0.30.3
+        specifier: 0.31.0
+        version: 0.31.0
       '@dprint/oxc':
         specifier: 0.55.0
         version: 0.55.0
@@ -1207,8 +1207,8 @@ importers:
         specifier: 0.28.3
         version: 0.28.3
       '@dprint/markdown':
-        specifier: 0.30.3
-        version: 0.30.3
+        specifier: 0.31.0
+        version: 0.31.0
       '@dprint/oxc':
         specifier: 0.55.0
         version: 0.55.0
@@ -1280,8 +1280,8 @@ importers:
         specifier: 0.28.3
         version: 0.28.3
       '@dprint/markdown':
-        specifier: 0.30.3
-        version: 0.30.3
+        specifier: 0.31.0
+        version: 0.31.0
       '@dprint/oxc':
         specifier: 0.55.0
         version: 0.55.0
@@ -1374,8 +1374,8 @@ importers:
         specifier: 0.28.3
         version: 0.28.3
       '@dprint/markdown':
-        specifier: 0.30.3
-        version: 0.30.3
+        specifier: 0.31.0
+        version: 0.31.0
       '@dprint/oxc':
         specifier: 0.55.0
         version: 0.55.0
@@ -1465,8 +1465,8 @@ importers:
         specifier: 0.28.3
         version: 0.28.3
       '@dprint/markdown':
-        specifier: 0.30.3
-        version: 0.30.3
+        specifier: 0.31.0
+        version: 0.31.0
       '@dprint/oxc':
         specifier: 0.55.0
         version: 0.55.0
@@ -2269,6 +2269,9 @@ packages:
 
   '@dprint/markdown@0.30.3':
     resolution: {integrity: sha512-iUWl1Lpcm7qVPl1/zXz1Z2PLUHwGBilU4IVBbNO9j7D4aKFbUO29rG4hDWj0KPxsKdNI5I4MCAzF5C0sDoMePw==}
+
+  '@dprint/markdown@0.31.0':
+    resolution: {integrity: sha512-V1YQxnqqiLKCIE2JgkxaIM7GlEujICz5cxnv9HBl4CspFgJXvUkE1tG51Xaz8DTFNgFaN7bOUNOTKbNHkjYelQ==}
 
   '@dprint/oxc@0.55.0':
     resolution: {integrity: sha512-qTICdIaVId3o9xNlZ9zo6josgcA0xXMgqT/Y4BLc4GN7N99DdF6DGPiM3ugYyOxW0HdJZt3mMHRyt2PnFc5A/A==}
@@ -5954,8 +5957,8 @@ packages:
   dprint-plugin-markup@0.28.0:
     resolution: {integrity: sha512-iL+Bc3BSukiYKLLQcFNns/6uBSVoEZ7V3JXFwmlu3ivLyS4HFGtzqeQJrodwebWtRFg9h4nrR3mAukGePfQ4rw==}
 
-  dprint-plugin-mdx@0.1.3:
-    resolution: {integrity: sha512-FIgMvbD5QRAiQrC1aeIzmJecuRogqKtChKestIFMt82g/RABVO3q2PSLDGCMK+hLx3Lxvsycw6iI3tzpqXyPMA==}
+  dprint-plugin-mdx@0.1.4:
+    resolution: {integrity: sha512-rIjk1R/Im5LHvCth3KZLFF1fHBYpQdTrW3Z2XxfOMzxgPp2ssU768jNVIXCZX/HQPvm5qjHBvy1FwBtrSPaUHA==}
 
   dprint-plugin-yaml@0.6.0:
     resolution: {integrity: sha512-jFCM6LxutTjfiSR7BtDhbZA2OvuqYY9xksULg0vdu0nZV1hiaupvRfJHGZSiQS9aLmqMNc+5WcHpOBSwxCK7qQ==}
@@ -9614,6 +9617,8 @@ snapshots:
 
   '@dprint/markdown@0.30.3': {}
 
+  '@dprint/markdown@0.31.0': {}
+
   '@dprint/oxc@0.55.0': {}
 
   '@dprint/toml@0.11.3': {}
@@ -12924,7 +12929,7 @@ snapshots:
 
   dprint-plugin-markup@0.28.0: {}
 
-  dprint-plugin-mdx@0.1.3: {}
+  dprint-plugin-mdx@0.1.4: {}
 
   dprint-plugin-yaml@0.6.0: {}
 

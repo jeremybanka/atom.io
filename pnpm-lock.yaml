@@ -222,8 +222,8 @@ importers:
         specifier: 0.28.3
         version: 0.28.3
       '@dprint/markdown':
-        specifier: 0.31.0
-        version: 0.31.0
+        specifier: 0.31.1
+        version: 0.31.1
       '@dprint/oxc':
         specifier: 0.55.0
         version: 0.55.0
@@ -1107,8 +1107,8 @@ importers:
         specifier: 0.28.3
         version: 0.28.3
       '@dprint/markdown':
-        specifier: 0.31.0
-        version: 0.31.0
+        specifier: 0.31.1
+        version: 0.31.1
       '@dprint/oxc':
         specifier: 0.55.0
         version: 0.55.0
@@ -1207,8 +1207,8 @@ importers:
         specifier: 0.28.3
         version: 0.28.3
       '@dprint/markdown':
-        specifier: 0.31.0
-        version: 0.31.0
+        specifier: 0.31.1
+        version: 0.31.1
       '@dprint/oxc':
         specifier: 0.55.0
         version: 0.55.0
@@ -1280,8 +1280,8 @@ importers:
         specifier: 0.28.3
         version: 0.28.3
       '@dprint/markdown':
-        specifier: 0.31.0
-        version: 0.31.0
+        specifier: 0.31.1
+        version: 0.31.1
       '@dprint/oxc':
         specifier: 0.55.0
         version: 0.55.0
@@ -1374,8 +1374,8 @@ importers:
         specifier: 0.28.3
         version: 0.28.3
       '@dprint/markdown':
-        specifier: 0.31.0
-        version: 0.31.0
+        specifier: 0.31.1
+        version: 0.31.1
       '@dprint/oxc':
         specifier: 0.55.0
         version: 0.55.0
@@ -1465,8 +1465,8 @@ importers:
         specifier: 0.28.3
         version: 0.28.3
       '@dprint/markdown':
-        specifier: 0.31.0
-        version: 0.31.0
+        specifier: 0.31.1
+        version: 0.31.1
       '@dprint/oxc':
         specifier: 0.55.0
         version: 0.55.0
@@ -2278,8 +2278,8 @@ packages:
   '@dprint/markdown@0.30.3':
     resolution: {integrity: sha512-iUWl1Lpcm7qVPl1/zXz1Z2PLUHwGBilU4IVBbNO9j7D4aKFbUO29rG4hDWj0KPxsKdNI5I4MCAzF5C0sDoMePw==}
 
-  '@dprint/markdown@0.31.0':
-    resolution: {integrity: sha512-V1YQxnqqiLKCIE2JgkxaIM7GlEujICz5cxnv9HBl4CspFgJXvUkE1tG51Xaz8DTFNgFaN7bOUNOTKbNHkjYelQ==}
+  '@dprint/markdown@0.31.1':
+    resolution: {integrity: sha512-jaQTbt27O6OOnlf3q7aHF8syfmyzFwdwFB0Etch/WK7JlUn9lWGyxKwUgsJa0xiYeDF3qtGOjgB1du+m0PLGuA==}
 
   '@dprint/oxc@0.55.0':
     resolution: {integrity: sha512-qTICdIaVId3o9xNlZ9zo6josgcA0xXMgqT/Y4BLc4GN7N99DdF6DGPiM3ugYyOxW0HdJZt3mMHRyt2PnFc5A/A==}
@@ -9636,7 +9636,7 @@ snapshots:
 
   '@dprint/markdown@0.30.3': {}
 
-  '@dprint/markdown@0.31.0': {}
+  '@dprint/markdown@0.31.1': {}
 
   '@dprint/oxc@0.55.0': {}
 

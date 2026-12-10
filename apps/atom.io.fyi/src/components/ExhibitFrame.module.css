@@ -209,8 +209,7 @@ exhibit-frame.class {
 				visibility: hidden;
 			}
 			> pre {
-				/* Highlighted rows use a taller line box than the pre's line-height. */
-				min-block-size: calc(18 * 19px + 1.5em);
+				min-block-size: calc(19lh + 25.5px);
 			}
 		}
 		/* One layer keeps the grain aligned across the tabs and panels. */
@@ -220,7 +219,7 @@ exhibit-frame.class {
 			inset: 0;
 			z-index: 1;
 			pointer-events: none;
-			background: url(/noise.svg) center / 1024px repeat;
+			background: var(--noise-texture) center top repeat;
 			mix-blend-mode: soft-light;
 			@media (prefers-color-scheme: light) {
 				mix-blend-mode: multiply;
@@ -328,27 +327,18 @@ exhibit-frame.class {
 		z-index: 0;
 		border-radius: 0px 0px 3px 3px;
 		/* background-color: var(--bg-soft-glass-1); */
-		padding: 1em;
-		padding-top: 0.5em;
+		padding: 8.5px 17px 17px;
 		overflow: auto;
-		line-height: 1em;
-		* {
-			font-family: Theia, monospace;
-			font-weight: 500;
-			font-size: 13px;
+		/* Use one line box for plain text, blank lines, and highlighted tokens. */
+		font: 500 13px/18px Theia, monospace;
+		> code, > code * {
+			font: inherit;
 		}
 		> code {
-			/* Preserve the old renderer's blank-line metrics; spans use Theia. */
-			font-family: Consolas, Monaco, "Andale Mono", "Ubuntu Mono", monospace;
 			white-space: pre;
 			tab-size: 4;
-			line-height: 1em !important;
 			color: var(--code-color) !important;
 			text-shadow: none !important;
-			font-size: 13px !important;
-			span {
-				line-height: 17px !important;
-			}
 		}
 	}
 

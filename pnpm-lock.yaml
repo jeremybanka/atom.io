@@ -1510,11 +1510,11 @@ importers:
         specifier: workspace:*
         version: link:../../packages/spa
       '@trpc/client':
-        specifier: 11.36.8
-        version: 11.36.8(@trpc/server@11.36.8(@types/ws@8.18.2)(typescript@7.1.0-dev.20261202.1))(typescript@7.1.0-dev.20261202.1)
+        specifier: 11.36.9
+        version: 11.36.9(@trpc/server@11.36.9(@types/ws@8.18.2)(typescript@7.1.0-dev.20261202.1))(typescript@7.1.0-dev.20261202.1)
       '@trpc/server':
-        specifier: 11.36.8
-        version: 11.36.8(@types/ws@8.18.2)(typescript@7.1.0-dev.20261202.1)
+        specifier: 11.36.9
+        version: 11.36.9(@types/ws@8.18.2)(typescript@7.1.0-dev.20261202.1)
       astro:
         specifier: 7.4.14
         version: 7.4.14(@astrojs/markdown-remark@7.3.10(supports-color@10.2.2))(@azure/identity@4.13.2(supports-color@10.2.2))(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
@@ -4710,14 +4710,14 @@ packages:
       '@types/react-dom':
         optional: true
 
-  '@trpc/client@11.36.8':
-    resolution: {integrity: sha512-xooXQIPUEyhha7OteFue2dlAFgNyFOCa3bLAqXLmntmRy+RrGpnlf+65q6nNpmOTnwfS+Gp9IsSBCAHLmIz5DQ==}
+  '@trpc/client@11.36.9':
+    resolution: {integrity: sha512-nt+1L0PgIqrR3D6G0ZPOKMNFMIxJCvW2MUTttN3cfsi5mSLcqHtZrLhTUnO5JfPJNL2ZjyHwGtQhQDInkyiOiA==}
     peerDependencies:
-      '@trpc/server': 11.36.8
+      '@trpc/server': 11.36.9
       typescript: '>=5.7.2'
 
-  '@trpc/server@11.36.8':
-    resolution: {integrity: sha512-oX/hSySrSHEZUmywu4o5Y79v2SKvJ/jOQtTsAfoc2Pg1hAwpLG1FzLHGytfo9mmgaOjjLOv4J9s00HVuTI2vAg==}
+  '@trpc/server@11.36.9':
+    resolution: {integrity: sha512-lT5sMYx6yBu1xDwAIVdJGMvNGv+BpkMqMq3k0i7dQZZZOiCd/qE6Etl3TQN7/YmAHw48uZWyyNA1wJJVRax/sA==}
     peerDependencies:
       '@types/aws-lambda': '*'
       '@types/express': '*'
@@ -11683,12 +11683,12 @@ snapshots:
       '@types/react': 19.3.3
       '@types/react-dom': 19.3.0(@types/react@19.3.3)
 
-  '@trpc/client@11.36.8(@trpc/server@11.36.8(@types/ws@8.18.2)(typescript@7.1.0-dev.20261202.1))(typescript@7.1.0-dev.20261202.1)':
+  '@trpc/client@11.36.9(@trpc/server@11.36.9(@types/ws@8.18.2)(typescript@7.1.0-dev.20261202.1))(typescript@7.1.0-dev.20261202.1)':
     dependencies:
-      '@trpc/server': 11.36.8(@types/ws@8.18.2)(typescript@7.1.0-dev.20261202.1)
+      '@trpc/server': 11.36.9(@types/ws@8.18.2)(typescript@7.1.0-dev.20261202.1)
       typescript: 7.1.0-dev.20261202.1
 
-  '@trpc/server@11.36.8(@types/ws@8.18.2)(typescript@7.1.0-dev.20261202.1)':
+  '@trpc/server@11.36.9(@types/ws@8.18.2)(typescript@7.1.0-dev.20261202.1)':
     dependencies:
       typescript: 7.1.0-dev.20261202.1
     optionalDependencies:

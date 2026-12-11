@@ -24,9 +24,9 @@
 		"test:browser:install": "playwright install --only-shell chromium"
 	},
 	"dependencies": {
-		"@astrojs/cloudflare": "14.4.10",
-		"@astrojs/markdown-remark": "7.3.10",
-		"@astrojs/mdx": "8.1.6",
+		"@astrojs/cloudflare": "14.4.11",
+		"@astrojs/markdown-remark": "7.4.0",
+		"@astrojs/mdx": "8.2.0",
 		"@atom.io/devtools": "workspace:*",
 		"@atom.io/react": "workspace:*",
 		"@atom.io/solid": "workspace:*",
@@ -35,7 +35,7 @@
 		"@babel/types": "8.1.6",
 		"@pierre/highlights": "0.7.0",
 		"@solidjs/web": "2.0.5",
-		"astro": "7.4.14",
+		"astro": "7.5.0",
 		"atom.io": "workspace:*",
 		"motion": "15.0.2",
 		"react": "19.3.1",

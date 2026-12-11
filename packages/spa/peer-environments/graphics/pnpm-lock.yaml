@@ -15,8 +15,8 @@ importers:
         specifier: 0.187.0
         version: 0.187.0
       konva:
-        specifier: 10.13.0
-        version: 10.13.0
+        specifier: 10.14.0
+        version: 10.14.0
       motion:
         specifier: 15.0.2
         version: 15.0.2
@@ -197,8 +197,8 @@ packages:
       remix:
         optional: true
 
-  konva@10.13.0:
-    resolution: {integrity: sha512-PnEuosEJ+zg+/F/M7tP0r4y2ytk1r04qm212YqQXV21nuSc7HL8OuMx1GsGYOH3vtR/+w0fSnnmIt1TPmbhMVA==}
+  konva@10.14.0:
+    resolution: {integrity: sha512-D7ap6uop/JQ2HEPUK2MvQB8oky+YPknzE7RbsTNGIz/PSV+2S8Hba3R8Z/sU7VujOqdd3jc2WucfHTfGsztnPQ==}
     peerDependencies:
       '@napi-rs/canvas': ^1.1.0
       canvas: ^3.0.0
@@ -346,7 +346,7 @@ snapshots:
       motion-dom: 15.0.2
       motion-utils: 15.0.0
 
-  konva@10.13.0: {}
+  konva@10.14.0: {}
 
   meshoptimizer@1.1.1: {}
 

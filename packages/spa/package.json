@@ -208,7 +208,7 @@
 		"esbuild": "0.28.2",
 		"eslint": "10.16.0",
 		"happy-dom": "21.0.4",
-		"konva": "10.13.0",
+		"konva": "10.14.0",
 		"motion": "15.0.2",
 		"playwright": "1.65.2",
 		"preact": "11.3.0",

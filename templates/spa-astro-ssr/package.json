@@ -39,7 +39,7 @@
 		"@atom.io/spa": "workspace:*",
 		"@trpc/client": "11.36.11",
 		"@trpc/server": "11.36.11",
-		"astro": "7.5.0",
+		"astro": "7.5.1",
 		"atom.io": "workspace:*",
 		"resumability": "workspace:*",
 		"reylo": "0.11.1",

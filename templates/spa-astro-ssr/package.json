@@ -37,8 +37,8 @@
 	"dependencies": {
 		"@astrojs/node": "11.2.0",
 		"@atom.io/spa": "workspace:*",
-		"@trpc/client": "11.36.9",
-		"@trpc/server": "11.36.9",
+		"@trpc/client": "11.36.11",
+		"@trpc/server": "11.36.10",
 		"astro": "7.5.0",
 		"atom.io": "workspace:*",
 		"resumability": "workspace:*",

@@ -213,7 +213,7 @@
 		"playwright": "1.65.2",
 		"preact": "11.3.0",
 		"resumability": "workspace:*",
-		"rolldown": "1.4.0",
+		"rolldown": "1.5.0",
 		"storybook": "11.0.3",
 		"three": "0.187.0",
 		"tsdown": "0.23.10",

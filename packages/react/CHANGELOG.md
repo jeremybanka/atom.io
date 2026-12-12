@@ -1,5 +1,11 @@
 # @atom.io/react
 
+## 0.4.0
+
+### Minor Changes
+
+- 1916e1f: The React and Solid bindings now require atom.io 0.54. Applications using atom.io 0.53 should upgrade the SDK before upgrading their bindings.
+
 ## 0.3.1
 
 ### Patch Changes

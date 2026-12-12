@@ -1,5 +1,11 @@
 # @atom.io/devtools
 
+## 0.4.0
+
+### Minor Changes
+
+- 1916e1f: The optional React integration now requires @atom.io/react 0.4.
+
 ## 0.3.0
 
 ### Minor Changes

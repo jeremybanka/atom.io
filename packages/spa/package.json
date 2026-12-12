@@ -210,7 +210,7 @@
 		"happy-dom": "21.0.4",
 		"konva": "10.14.0",
 		"motion": "15.0.2",
-		"playwright": "1.65.2",
+		"playwright": "1.66.0",
 		"preact": "11.3.0",
 		"resumability": "workspace:*",
 		"rolldown": "1.5.0",

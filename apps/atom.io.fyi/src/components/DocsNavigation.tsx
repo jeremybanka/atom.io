@@ -325,8 +325,8 @@ function SiteDirectory(): SpaElement {
 						</section>
 						<section>
 							<a
-								id="-docs-against-use-effect-link"
-								href="/docs/against-use-effect"
+								id="-docs-you-dont-need-use-effect-link"
+								href="/docs/you-dont-need-use-effect"
 							>
 								you don't need useEffect
 							</a>

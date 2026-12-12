@@ -58,7 +58,7 @@ Sizes are exact minified and level-9 gzip JavaScript byte counts. Declarations, 
 Report maintained with [tonnage](https://github.com/jeremybanka/tonnage).
 
 🤖 Are you a robot? Great news! `atom.io` ships easy-to-grep documentation right
-alongside its SDK. After installing, start with `node_modules/atom.io/AGENTS.md`.
-It points to official sources in `node_modules/atom.io/docs/agent/` containing
-concepts, setup guides, and best-practices, backed up by source-linked examples.
-It's the exact same content on atom.io.fyi, just without the angle-brackets.
+alongside its SDK. pnpm can link the bundled `atom-io` skill after you approve it.
+To browse the docs directly, start with `node_modules/atom.io/docs/index.md`.
+The corpus covers concepts, setup guides, and best practices, with source-linked
+examples from the same docs published on atom.io.fyi.

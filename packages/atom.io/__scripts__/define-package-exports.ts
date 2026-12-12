@@ -2,7 +2,7 @@ import { execSync } from "node:child_process"
 import fs from "node:fs"
 import url from "node:url"
 
-import { PACKAGE_JSON_PATH } from "./constants.ts"
+import { GENERATED_DOCS, PACKAGE_JSON_PATH } from "./constants.ts"
 import discoverSubmodules from "./discover-submodules.ts"
 import { createLogger } from "./logger.ts"
 
@@ -32,8 +32,8 @@ export default function main(mode: string): void {
 		`dist`,
 		`src`,
 		`oxlint.json`,
-		`AGENTS.md`,
-		`docs/agent`,
+		...GENERATED_DOCS.map((entry) => `docs/${entry}`),
+		`skills`,
 	]
 
 	newPackageJson.exports = {

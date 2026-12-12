@@ -1,5 +1,11 @@
 # resumability
 
+## 0.0.4
+
+### Patch Changes
+
+- aab21f2: Ship an opt-in agent skill covering Astro and Bun setup, the compiler boundary, and browser seed ownership.
+
 ## 0.0.3
 
 ### Patch Changes

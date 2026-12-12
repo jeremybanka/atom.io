@@ -1,5 +1,15 @@
 # @atom.io/template-preact-svg-editor
 
+## 0.1.23
+
+### Patch Changes
+
+- Updated dependencies [aab21f2]
+- Updated dependencies [aab21f2]
+  - atom.io@0.54.22
+  - @atom.io/react@0.3.1
+  - @atom.io/realtime@0.2.1
+
 ## 0.1.22
 
 ### Patch Changes

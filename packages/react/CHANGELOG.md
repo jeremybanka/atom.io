@@ -1,5 +1,11 @@
 # @atom.io/react
 
+## 0.3.1
+
+### Patch Changes
+
+- aab21f2: Move the You don't need useEffect guide to `/docs/you-dont-need-use-effect`, redirect its previous URL, and update the link in the React package README.
+
 ## 0.3.0
 
 ### Minor Changes

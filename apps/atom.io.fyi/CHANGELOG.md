@@ -1,5 +1,19 @@
 # atom.io.fyi
 
+## 0.2.129
+
+### Patch Changes
+
+- aab21f2: Move the You don't need useEffect guide to `/docs/you-dont-need-use-effect`, redirect its previous URL, and update the link in the React package README.
+- Updated dependencies [aab21f2]
+- Updated dependencies [aab21f2]
+- Updated dependencies [aab21f2]
+  - atom.io@0.54.22
+  - @atom.io/spa@0.0.17
+  - @atom.io/react@0.3.1
+  - @atom.io/devtools@0.3.0
+  - @atom.io/solid@0.2.0
+
 ## 0.2.128
 
 ### Patch Changes

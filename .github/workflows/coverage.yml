@@ -24,6 +24,7 @@ defaults:
 
 jobs:
   Internal:
+    name: Internal Coverage
     runs-on: ubuntu-26.04
     timeout-minutes: 9
     env:
@@ -39,6 +40,7 @@ jobs:
           RECOVERAGE_CLOUD_TOKEN: ${{ secrets.RECOVERAGE_CLOUD_TOKEN }}
 
   Public:
+    name: Public Coverage
     runs-on: ubuntu-26.04
     timeout-minutes: 9
     steps:

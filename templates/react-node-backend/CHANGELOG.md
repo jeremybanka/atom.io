@@ -1,5 +1,14 @@
 # @atom.io/template-react-node-backend
 
+## 0.0.120
+
+### Patch Changes
+
+- Updated dependencies [aab21f2]
+- Updated dependencies [aab21f2]
+  - atom.io@0.54.22
+  - @atom.io/react@0.3.1
+
 ## 0.0.119
 
 ### Patch Changes

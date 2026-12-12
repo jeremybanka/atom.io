@@ -1,5 +1,11 @@
 # @atom.io/spa
 
+## 0.0.17
+
+### Patch Changes
+
+- aab21f2: Support resumability 0.0.4 as a peer dependency.
+
 ## 0.0.16
 
 ### Patch Changes

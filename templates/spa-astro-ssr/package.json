@@ -51,7 +51,7 @@
 		"galley.md": "0.4.0",
 		"oxlint": "1.97.0",
 		"oxlint-tsgolint": "7.0.2009",
-		"playwright": "1.65.2",
+		"playwright": "1.66.0",
 		"typescript": "7.1.0-dev.20261202.1",
 		"vite": "8.4.2"
 	},

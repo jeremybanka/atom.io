@@ -449,7 +449,7 @@ importers:
         version: 11.0.3(@vitest/browser-playwright@5.1.2)(@vitest/browser@5.1.2)(react@19.3.1)(storybook@11.0.3(@types/react@19.3.3)(react@19.3.1))(vitest@5.1.2)
       '@storybook/react-vite':
         specifier: 11.0.3
-        version: 11.0.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-docgen@8.0.4(supports-color@10.2.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@11.0.3(@types/react@19.3.3)(react@19.3.1))(typescript@7.0.2)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+        version: 11.0.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-docgen@8.0.5(supports-color@10.2.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@11.0.3(@types/react@19.3.3)(react@19.3.1))(typescript@7.0.2)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
       '@tanstack/react-query':
         specifier: 5.108.7
         version: 5.108.7(@types/react@19.3.3)(react@19.3.1)
@@ -511,8 +511,8 @@ importers:
         specifier: 19.3.1
         version: 19.3.1
       react-docgen:
-        specifier: 8.0.4
-        version: 8.0.4(supports-color@10.2.2)
+        specifier: 8.0.5
+        version: 8.0.5(supports-color@10.2.2)
       react-dom:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
@@ -7855,8 +7855,8 @@ packages:
   rationality@0.1.1:
     resolution: {integrity: sha512-tfoMbmEp12q3sX77sY/qyIcvIsYa5HaUA9nqUAKU7Oai1YilucgtedWsWiTfebFueRNpKP/ZgOpqDF6nDrdtpA==}
 
-  react-docgen@8.0.4:
-    resolution: {integrity: sha512-gIYjtVTU4NCWZnb/LXVSWfClZXnjzX3+xxi69Tkfu4YsmYuqiOk8giLkKt/WwxWqh+U66CTh8Kqbha1uPv8/qQ==}
+  react-docgen@8.0.5:
+    resolution: {integrity: sha512-Msnq+qK+OqSG1dHOYUROyEwiq0oW58cQyIy72AkgEyq4r9RQ2m5cwBvYzc1gk3uIPUqjc2z1GPZcYnUgn9h45w==}
     engines: {node: ^20.9.0 || >=22}
 
   react-dom@19.3.1:
@@ -11886,22 +11886,22 @@ snapshots:
     dependencies:
       react: 19.3.1
 
-  '@storybook/react-vite@11.0.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-docgen@8.0.4(supports-color@10.2.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@11.0.3(@types/react@19.3.3)(react@19.3.1))(typescript@7.0.2)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))':
+  '@storybook/react-vite@11.0.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-docgen@8.0.5(supports-color@10.2.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@11.0.3(@types/react@19.3.3)(react@19.3.1))(typescript@7.0.2)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))':
     dependencies:
       '@storybook/builder-vite': 11.0.3(storybook@11.0.3(@types/react@19.3.3)(react@19.3.1))(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
-      '@storybook/react': 11.0.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-docgen@8.0.4(supports-color@10.2.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@11.0.3(@types/react@19.3.3)(react@19.3.1))(typescript@7.0.2)
+      '@storybook/react': 11.0.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-docgen@8.0.5(supports-color@10.2.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@11.0.3(@types/react@19.3.3)(react@19.3.1))(typescript@7.0.2)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
       storybook: 11.0.3(@types/react@19.3.3)(react@19.3.1)
       typescript: 7.0.2
       vite: 8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
     optionalDependencies:
-      react-docgen: 8.0.4(supports-color@10.2.2)
+      react-docgen: 8.0.5(supports-color@10.2.2)
     transitivePeerDependencies:
       - '@types/react'
       - '@types/react-dom'
 
-  '@storybook/react@11.0.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-docgen@8.0.4(supports-color@10.2.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@11.0.3(@types/react@19.3.3)(react@19.3.1))(typescript@7.0.2)':
+  '@storybook/react@11.0.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-docgen@8.0.5(supports-color@10.2.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@11.0.3(@types/react@19.3.3)(react@19.3.1))(typescript@7.0.2)':
     dependencies:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -11910,7 +11910,7 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.3
       '@types/react-dom': 19.3.0(@types/react@19.3.3)
-      react-docgen: 8.0.4(supports-color@10.2.2)
+      react-docgen: 8.0.5(supports-color@10.2.2)
 
   '@t3-oss/env-core@0.13.11(arktype@2.2.8)(typescript@6.0.3)(zod@4.6.7)':
     optionalDependencies:
@@ -15363,13 +15363,14 @@ snapshots:
 
   rationality@0.1.1: {}
 
-  react-docgen@8.0.4(supports-color@10.2.2):
+  react-docgen@8.0.5(supports-color@10.2.2):
     dependencies:
       '@babel/core': 7.29.7(supports-color@10.2.2)
       '@babel/traverse': 7.29.8(supports-color@10.2.2)
       '@babel/types': 7.29.8
       '@types/babel__core': 7.20.5
       '@types/babel__traverse': 7.28.0
+      '@types/convert-source-map': 2.0.3
       '@types/doctrine': 0.0.9
       '@types/resolve': 1.20.6
       doctrine: 3.0.0

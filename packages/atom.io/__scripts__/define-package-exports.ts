@@ -2,7 +2,7 @@ import { execSync } from "node:child_process"
 import fs from "node:fs"
 import url from "node:url"
 
-import { PACKAGE_JSON_PATH, GENERATED_DOCS } from "./constants.ts"
+import { GENERATED_DOCS, PACKAGE_JSON_PATH } from "./constants.ts"
 import discoverSubmodules from "./discover-submodules.ts"
 import { createLogger } from "./logger.ts"
 

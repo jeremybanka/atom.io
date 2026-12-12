@@ -6,7 +6,7 @@
 	"type": "module",
 	"dependencies": {
 		"@atom.io/spa": "0.0.10",
-		"atom.io": "0.54.17"
+		"atom.io": "0.54.22"
 	},
 	"devDependencies": {
 		"@types/node": "26.6.12",

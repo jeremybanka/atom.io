@@ -85,7 +85,9 @@ function copyEvent<T extends RecordedEvent>(
 	event: T,
 	transferValue: (value: unknown) => unknown,
 ): T {
-	const copy = { ...event }
+	// A timeline's transaction outcome holds its group under a symbol key, which the
+	// standalone wire cannot encode. Its sequence travels as timelineOutcomeSequence.
+	const copy = Object.fromEntries(Object.entries(event)) as T
 	const sequence = historyOutcomeSequence(event)
 	if (sequence !== undefined) copy.timelineOutcomeSequence = sequence
 	if (`subEvents` in copy)

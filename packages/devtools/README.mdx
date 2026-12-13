@@ -23,6 +23,7 @@ import RemoteDevelopment from "./exhibits/remote-development.ts" with {
 import RemoteControlHost from "./exhibits/remote-control-host.ts" with {
   type: "code",
 };
+import Terminal from "./exhibits/terminal.sh" with { type: "code" };
 import WorkerMain from "./exhibits/worker/main.ts" with { type: "code" };
 import WorkerStore from "./exhibits/worker/worker.ts" with { type: "code" };
 import WorkerDemo from "./exhibits/worker/demo.sh" with { type: "code" };
@@ -74,6 +75,18 @@ For a local language server, bind its HTTP listener to loopback alongside its LS
 Set ATOM_IO_DEVTOOLS_TOKEN in the CLI environment to the same token and pass the target URL as its argument. For example, run pnpm exec atom-io-devtools http://127.0.0.1:4319 for a local listener or supply the HTTPS origin of a deployed service. The CLI uses /atom-io-devtools when the URL has no path. If you configure a different path on the host, include it in the URL. Use HTTPS or WSS for any target outside loopback.
 
 The CLI verifies the target connection and prints a private loopback URL for the browser. The local viewer uses an available port by default. Pass --port to choose one. The CLI forwards store updates and commands between the browser and the target over WebSockets. The browser can edit supported state, evaluate selectors, and move timelines under the existing remote control rules.
+
+### Read a store from the terminal
+
+The same CLI reads a target's store from the terminal, for scripts and coding agents. Each command takes the target URL and the same token as the viewer. Output is text by default and JSON with --json.
+
+<Terminal />
+
+The snapshot command lists every state with a short preview of its cached value, its observer count, and its direct dependencies, followed by families, transactions, and timelines. The get command prints one state's full cached value, what it depends on, what reads it, and the transactions and timelines that touch it. The trace command prints the dependency tree from one state up to its root atoms. The record command stays connected for --for seconds, ten by default, then prints the transactions that ran with their writes, the values each changed state passed through, the states created and removed, and each timeline's movement. Interrupt it to end the recording early and print what it holds. Use --filter and --limit to narrow long output.
+
+These commands send the target no commands, so they change no state and evaluate no selector. A selector that has not been evaluated prints as uncached, and its dependencies stay unknown until something reads it. The target records what a transaction writes only while a client is connected, so snapshot and get list those writes once a viewer or a recording has observed the transaction run. The endpoint still grants control to anyone holding the token.
+
+The package ships an atom-io-devtools agent skill covering these commands. pnpm can link it after you approve it.
 
 ## Web Worker stores
 

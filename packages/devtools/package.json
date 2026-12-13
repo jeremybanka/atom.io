@@ -52,7 +52,8 @@
 	},
 	"files": [
 		"dist",
-		"src"
+		"src",
+		"skills"
 	],
 	"scripts": {
 		"build": "tsdown",

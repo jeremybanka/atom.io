@@ -147,6 +147,23 @@ Set ATOM\_IO\_DEVTOOLS\_TOKEN in the CLI environment to the same token and pass 
 
 The CLI verifies the target connection and prints a private loopback URL for the browser. The local viewer uses an available port by default. Pass --port to choose one. The CLI forwards store updates and commands between the browser and the target over WebSockets. The browser can edit supported state, evaluate selectors, and move timelines under the existing remote control rules.
 
+### Read a store from the terminal
+
+The same CLI reads a target's store from the terminal, for scripts and coding agents. Each command takes the target URL and the same token as the viewer. Output is text by default and JSON with --json.
+
+```sh
+pnpm exec atom-io-devtools snapshot http://127.0.0.1:4319 --filter todo
+pnpm exec atom-io-devtools get http://127.0.0.1:4319 'todo("a")'
+pnpm exec atom-io-devtools trace http://127.0.0.1:4319 visibleTodos
+pnpm exec atom-io-devtools record http://127.0.0.1:4319 --for 5
+```
+
+The snapshot command lists every state with a short preview of its cached value, its observer count, and its direct dependencies, followed by families, transactions, and timelines. The get command prints one state's full cached value, what it depends on, what reads it, and the transactions and timelines that touch it. The trace command prints the dependency tree from one state up to its root atoms. The record command stays connected for --for seconds, ten by default, then prints the transactions that ran with their writes, the values each changed state passed through, the states created and removed, and each timeline's movement. Interrupt it to end the recording early and print what it holds. Use --filter and --limit to narrow long output.
+
+These commands send the target no commands, so they change no state and evaluate no selector. A selector that has not been evaluated prints as uncached, and its dependencies stay unknown until something reads it. The target records what a transaction writes only while a client is connected, so snapshot and get list those writes once a viewer or a recording has observed the transaction run. The endpoint still grants control to anyone holding the token.
+
+The package ships an atom-io-devtools agent skill covering these commands. pnpm can link it after you approve it.
+
 ## Web Worker stores
 
 The worker entry adapts a dedicated MessagePort. The example enables control explicitly for an isolated demo Silo containing sample data. The worker executes edits, selector generation, family member disposal, and timeline undo and redo. Transactions retain up to 200 outcomes per transaction recorded since the connection opened. State values are transferred when structured-cloneable, and editable values must be JSON data. Full-store Ecology snapshots and updates include transaction, timeline, and timeline family metadata. The operation records are optional in protocol version 1 so either endpoint can still read frames from older versions.

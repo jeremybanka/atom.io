@@ -20,7 +20,7 @@ These paths are relative to `docs/` in the installed package.
 
 ## Inspect a running store
 
-When the project installs `@atom.io/devtools` and its process exposes the Devtools endpoint, the `atom-io-devtools` CLI prints live state, dependency traces, and what a transaction wrote. Use that package's `atom-io-devtools` skill, or run the CLI with `--help`.
+This package's `atom.io` command prints a running store's live state, dependency traces, and what a transaction wrote. It runs with the `@atom.io/devtools` installed in the project, and reaches a browser tab through the dev server or a Node process through its Devtools endpoint. Use that package's `atom-io-devtools` skill, or run `atom.io --help` through the project's package manager.
 
 ## Work with loadables
 

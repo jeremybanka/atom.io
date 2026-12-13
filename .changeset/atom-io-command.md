@@ -2,4 +2,4 @@
 "atom.io": patch
 ---
 
-Point the `atom-io` agent skill to the `atom-io-devtools` CLI for inspecting a running store.
+Add an `atom.io` command. It runs the commands of the `@atom.io/devtools` installed in the project, which inspect a running store from the terminal, and says what to install when that package is absent. Point the `atom-io` agent skill to it.

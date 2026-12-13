@@ -442,8 +442,8 @@ importers:
         specifier: 11.0.5
         version: 11.0.5(@types/react@19.3.3)(storybook@11.0.5(@types/react@19.3.3)(react@19.3.1))
       '@storybook/addon-onboarding':
-        specifier: 11.0.4
-        version: 11.0.4(storybook@11.0.5(@types/react@19.3.3)(react@19.3.1))
+        specifier: 11.0.5
+        version: 11.0.5(storybook@11.0.5(@types/react@19.3.3)(react@19.3.1))
       '@storybook/addon-vitest':
         specifier: 11.0.5
         version: 11.0.5(@vitest/browser-playwright@5.1.2)(@vitest/browser@5.1.2)(react@19.3.1)(storybook@11.0.5(@types/react@19.3.3)(react@19.3.1))(vitest@5.1.2)
@@ -4734,10 +4734,10 @@ packages:
       '@types/react':
         optional: true
 
-  '@storybook/addon-onboarding@11.0.4':
-    resolution: {integrity: sha512-gWmMfqRxRoMLidFEEXnsikborLHL2B9IPP5PgrkTI/97r4Ucm9aerG2i1qtkXtndBrcQEmtosbVXb09ck9Ojbg==}
+  '@storybook/addon-onboarding@11.0.5':
+    resolution: {integrity: sha512-4ZX2YMwyaY1SWViK5yhkkDVp1uoiSUxmBEnA2QjaXaYA753qPtDn3UXU3w/XHjn+09mGQ3zkz0M0pheh3hwEQw==}
     peerDependencies:
-      storybook: ^11.0.4
+      storybook: ^11.0.5
 
   '@storybook/addon-vitest@11.0.5':
     resolution: {integrity: sha512-ANsStCmNJu7fNRXvRPWS/wefB/YWmBhW7/nH9+U5Q7XZZJXd/qDR+PauusMz8d/bJiGSbUEH91eiVAD4Mqv2lg==}
@@ -11819,7 +11819,7 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.3
 
-  '@storybook/addon-onboarding@11.0.4(storybook@11.0.5(@types/react@19.3.3)(react@19.3.1))':
+  '@storybook/addon-onboarding@11.0.5(storybook@11.0.5(@types/react@19.3.3)(react@19.3.1))':
     dependencies:
       storybook: 11.0.5(@types/react@19.3.3)(react@19.3.1)
 

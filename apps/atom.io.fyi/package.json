@@ -31,7 +31,7 @@
 		"@atom.io/react": "workspace:*",
 		"@atom.io/solid": "workspace:*",
 		"@atom.io/spa": "workspace:*",
-		"@babel/parser": "8.1.6",
+		"@babel/parser": "8.1.7",
 		"@babel/types": "8.1.6",
 		"@pierre/highlights": "0.7.0",
 		"@solidjs/web": "2.0.5",

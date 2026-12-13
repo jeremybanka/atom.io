@@ -77,7 +77,7 @@
 		"build:browser": "astro build --root __tests__/astro"
 	},
 	"dependencies": {
-		"@babel/core": "8.1.5",
+		"@babel/core": "8.1.7",
 		"parse5-sax-parser": "8.0.1"
 	},
 	"devDependencies": {

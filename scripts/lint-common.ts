@@ -1,6 +1,6 @@
 export const LINT_IGNORES: string[] = [
 	`**/.astro/**`,
-	`**/.wrangler/**`,
+	`**/.cloudflare/**`,
 	`**/build/**`,
 	`**/coverage/**`,
 	`**/coverage-public/**`,

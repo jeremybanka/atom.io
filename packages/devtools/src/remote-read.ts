@@ -89,9 +89,9 @@ export function readRemoteStore(
 
 type State = RemoteStoreSnapshot[`states`][number]
 type Transaction = RemoteStoreSnapshot[`transactions`][number]
-export type RecordedOutcome = Transaction[`history`][number]
+type RecordedOutcome = Transaction[`history`][number]
 /** One state's appearances in update frames: how many, and the latest few. */
-export type RecordedTrail = { frames: number; recent: State[] }
+type RecordedTrail = { frames: number; recent: State[] }
 
 export interface StoreRecording {
 	/** The store when the recording began. */
@@ -116,7 +116,7 @@ function splice<Event>(
 	return previous.slice(start, start + length).concat(append)
 }
 
-/** Keep a store snapshot current as its updates arrive. */
+/** @internal Keep a store snapshot current as its updates arrive. Exported for tests. */
 export function followStore(before: RemoteStoreSnapshot): {
 	outcomes: RecordedOutcome[]
 	trails: Map<string, RecordedTrail>

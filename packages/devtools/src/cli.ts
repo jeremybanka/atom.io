@@ -10,31 +10,107 @@ import {
 	helpOption,
 	optional,
 	options,
+	parseBooleanOption,
+	required,
 } from "comline"
 
+import { readRemoteStore } from "./remote-read.ts"
 import { serveRemoteViewer } from "./remote-viewer.ts"
+import { reportSnapshot, reportState, reportTrace } from "./store-report.ts"
 
 const helpOptions = helpOption(`Show command help.`)
+const { help: helpConfig } = helpOptions.optionConfigs
+const count = (argument: string) =>
+	/^\d+$/.test(argument) ? Number(argument) : NaN
+const json = {
+	description: `Print JSON instead of text.`,
+	example: `--json`,
+	required: false,
+	parse: parseBooleanOption,
+} as const
+const limit = (description: string) =>
+	({
+		description,
+		example: `--limit 500`,
+		required: false,
+		parse: count,
+	}) as const
 const parse = cli({
 	cliName: `atom-io-devtools`,
-	cliDescription: `Connect to an Atom.io Devtools server and open its viewer.`,
-	routes: optional({ $target: null }),
+	cliDescription: `Open a viewer for an Atom.io Devtools server, or read its store from the terminal. Set ATOM_IO_DEVTOOLS_TOKEN to the target's token.`,
+	routes: optional({
+		$target: null,
+		snapshot: required({ $target: null }),
+		get: required({ $target: required({ $key: null }) }),
+		trace: required({ $target: required({ $key: null }) }),
+	}),
 	routeOptions: {
 		"": helpOptions,
 		$target: options(
-			`Pass an HTTP(S) or WebSocket target URL. Set ATOM_IO_DEVTOOLS_TOKEN to the target's token.`,
+			`Open the viewer for an HTTP(S) or WebSocket target URL.`,
 			type({
 				"help?": `boolean`,
 				"port?": `0 <= number.integer <= 65535`,
 			}),
 			{
-				help: helpOptions.optionConfigs.help,
+				help: helpConfig,
 				port: {
 					description: `Loopback port. Use 0 or omit it to pick an available port.`,
 					example: `--port 8123`,
 					required: false,
-					parse: (argument) => (/^\d+$/.test(argument) ? Number(argument) : NaN),
+					parse: count,
 				},
+			},
+		),
+		"snapshot/$target": options(
+			`List states with value previews, families, transactions, and timelines.`,
+			type({
+				"help?": `boolean`,
+				"json?": `boolean`,
+				"filter?": `string`,
+				"limit?": `number.integer >= 0`,
+			}),
+			{
+				help: helpConfig,
+				json,
+				filter: {
+					description: `Keep records whose key contains this text.`,
+					example: `--filter todo`,
+					required: false,
+					parse: String,
+				},
+				limit: limit(`Most states to list. Defaults to 100.`),
+			},
+		),
+		"get/$target/$key": options(
+			`Print one state's cached value and what reads, writes, and tracks it.`,
+			type({
+				"help?": `boolean`,
+				"json?": `boolean`,
+				"max-chars?": `number.integer >= 0`,
+			}),
+			{
+				help: helpConfig,
+				json,
+				"max-chars": {
+					description: `Most characters of the value to print as text. Defaults to 8000.`,
+					example: `--max-chars 40000`,
+					required: false,
+					parse: count,
+				},
+			},
+		),
+		"trace/$target/$key": options(
+			`Print the dependency tree from one state up to its root atoms.`,
+			type({
+				"help?": `boolean`,
+				"json?": `boolean`,
+				"limit?": `number.integer >= 0`,
+			}),
+			{
+				help: helpConfig,
+				json,
+				limit: limit(`Most tree lines to print. Defaults to 100.`),
 			},
 		),
 	},
@@ -47,19 +123,35 @@ async function main(): Promise<void> {
 		process.stdout.write(help(parse.definition) + `\n`)
 		return
 	}
-	if (inputs.case !== `$target` || !inputs.params.target) {
+	if (inputs.case === `` || !inputs.params.target) {
 		throw new Error(
 			`Provide a Devtools target URL. Run atom-io-devtools --help for usage.`,
 		)
 	}
 	const { target } = inputs.params
-	const { port = 0 } = inputs.opts
-	const viewer = await serveRemoteViewer(
-		target,
-		process.env[`ATOM_IO_DEVTOOLS_TOKEN`],
-		port,
-	)
-	process.stdout.write(viewer.url.href + `\n`)
+	const token = process.env[`ATOM_IO_DEVTOOLS_TOKEN`]
+	if (inputs.case === `$target`) {
+		const { port = 0 } = inputs.opts
+		const viewer = await serveRemoteViewer(target, token, port)
+		process.stdout.write(viewer.url.href + `\n`)
+		return
+	}
+	const store = await readRemoteStore(target, token)
+	let report: string
+	switch (inputs.case) {
+		case `snapshot/$target`:
+			report = reportSnapshot(store, inputs.opts)
+			break
+		case `get/$target/$key`:
+			report = reportState(store, inputs.params.key, {
+				json: inputs.opts.json,
+				maxChars: inputs.opts[`max-chars`],
+			})
+			break
+		case `trace/$target/$key`:
+			report = reportTrace(store, inputs.params.key, inputs.opts)
+	}
+	process.stdout.write(report + `\n`)
 }
 
 try {

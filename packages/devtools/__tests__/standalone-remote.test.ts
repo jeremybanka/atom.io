@@ -12,11 +12,13 @@ import {
 	type DevtoolsWebSocketOptions,
 	MAX_COMMAND_BYTES,
 } from "../src/devtools-websocket.ts"
+import { readRemoteStore } from "../src/remote-read.ts"
 import * as remoteStore from "../src/remote-store.ts"
 import { serveRemoteViewer } from "../src/remote-viewer.ts"
 import {
 	decodeStandaloneFrame,
 	DEVTOOLS_SOCKET_PROTOCOL,
+	encodeStandaloneFrame,
 } from "../src/standalone-wire.ts"
 
 const token = `synthetic-test-token`
@@ -123,6 +125,73 @@ it(`authenticates the target and relays an edit to its production Silo`, async (
 	await vi.waitFor(() => {
 		expect(silo.store.observation).toBeUndefined()
 	})
+})
+
+it(`reads a store once and leaves no observer on the target`, async () => {
+	const { url, silo, countAtom } = await target()
+	silo.timeline({ key: `history`, scope: [countAtom] })
+	const incrementTransaction = silo.transaction<() => void>({
+		key: `increment`,
+		do: ({ set }) => {
+			set(countAtom, 2)
+		},
+	})
+	// A timeline's copy of a transaction outcome carries a symbol-keyed group.
+	silo.runTransaction(incrementTransaction)()
+	const store = await readRemoteStore(url.href, token)
+	expect(store.states).toMatchObject([
+		{ token: { key: `count` }, cache: { status: `value`, value: 2 } },
+	])
+	expect(store.timelines[0].history).toMatchObject([
+		{ type: `transaction_outcome`, timelineOutcomeSequence: expect.any(Number) },
+	])
+	await vi.waitFor(() => {
+		expect(silo.store.observation).toBeUndefined()
+	})
+	expect(silo.getState(countAtom)).toBe(2)
+	await expect(readRemoteStore(url.href, `wrong-token`)).rejects.toThrow(
+		/Could not connect to the Devtools target.*403/,
+	)
+})
+
+it(`reports a target that sends no readable store`, async () => {
+	const replies: ((socket: WebSocket) => void)[] = [
+		(socket) => {
+			socket.close()
+		},
+		(socket) => {
+			socket.send(encodeStandaloneFrame({ type: `close` }))
+		},
+		(socket) => {
+			socket.send(`["not a frame"`)
+		},
+		(socket) => {
+			socket.send(Buffer.from(`{}`))
+		},
+		(socket) => {
+			socket.send(JSON.stringify([{ type: 1, version: 2 }, `store`, 2]))
+		},
+		() => {},
+	]
+	const server = createServer()
+	const detach = bindDevtoolsSockets(
+		server,
+		`/debug`,
+		() => true,
+		(socket) => {
+			replies.shift()!(socket)
+		},
+	)
+	const address = new URL(`/debug`, await listen(server, detach)).href
+	await expect(readRemoteStore(address, token)).rejects.toThrow(
+		/closed the connection before sending its store/,
+	)
+	for (let unreadable = 0; unreadable < 4; unreadable++)
+		await expect(readRemoteStore(address, token)).rejects.toThrow(
+			/sent a store this CLI cannot read/,
+		)
+	await expect(readRemoteStore(address, token, 20)).rejects.toThrow(/Timed out/)
+	expect(replies).toHaveLength(0)
 })
 
 it(`validates remote addresses and requires an explicit production grant`, async () => {

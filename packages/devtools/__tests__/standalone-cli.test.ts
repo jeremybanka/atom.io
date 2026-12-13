@@ -4,14 +4,24 @@ import { writeSync } from "node:fs"
 
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
+import type { RemoteStoreSnapshot } from "../src/remote-protocol.ts"
+import { readRemoteStore } from "../src/remote-read.ts"
 import { serveRemoteViewer } from "../src/remote-viewer.ts"
+import { reportSnapshot, reportState, reportTrace } from "../src/store-report.ts"
 
 vi.mock(`node:fs`, { spy: true })
+vi.mock(`../src/remote-read.ts`, () => ({ readRemoteStore: vi.fn() }))
 vi.mock(`../src/remote-viewer.ts`, () => ({ serveRemoteViewer: vi.fn() }))
+vi.mock(`../src/store-report.ts`, () => ({
+	reportSnapshot: vi.fn(),
+	reportState: vi.fn(),
+	reportTrace: vi.fn(),
+}))
 
 const target = `https://example.test`
 const exit = new Error(`CLI exited`)
 const url = new URL(`http://127.0.0.1:12345/viewer/`)
+const store = { control: true } as RemoteStoreSnapshot
 
 beforeEach(() => {
 	vi.resetModules()
@@ -24,6 +34,9 @@ beforeEach(() => {
 		url,
 		close: vi.fn(async () => {}),
 	})
+	vi.mocked(readRemoteStore).mockResolvedValue(store)
+	for (const report of [reportSnapshot, reportState, reportTrace])
+		vi.mocked(report).mockReturnValue(`report`)
 })
 
 afterEach(() => {
@@ -89,6 +102,61 @@ it(`reports a startup rejection before exiting`, async () => {
 	expect(writeSync).toHaveBeenCalledWith(
 		process.stderr.fd,
 		`Address unavailable\n`,
+	)
+	expect(process.exit).toHaveBeenCalledWith(1)
+})
+
+it.each([
+	[[`snapshot`, target], reportSnapshot, [{}]],
+	[
+		[`snapshot`, target, `--json`, `--filter`, `todo`, `--limit`, `5`],
+		reportSnapshot,
+		[{ json: true, filter: `todo`, limit: 5 }],
+	],
+	[[`get`, target, `count`], reportState, [`count`, {}]],
+	[
+		[`get`, target, `count`, `--json`, `--max-chars=20`],
+		reportState,
+		[`count`, { json: true, maxChars: 20 }],
+	],
+	[[`trace`, target, `sum`, `--limit=3`], reportTrace, [`sum`, { limit: 3 }]],
+] as const)(
+	`reads the target's store for %j`,
+	async (args, report, expected) => {
+		vi.stubEnv(`ATOM_IO_DEVTOOLS_TOKEN`, `test-token`)
+		await launch(...args)
+		expect(readRemoteStore).toHaveBeenCalledWith(target, `test-token`)
+		expect(report).toHaveBeenCalledExactlyOnceWith(store, ...expected)
+		expect(process.stdout.write).toHaveBeenCalledWith(`report\n`)
+		expect(serveRemoteViewer).not.toHaveBeenCalled()
+		expect(process.exit).not.toHaveBeenCalled()
+	},
+)
+
+it.each([
+	[[`get`, target], /\$key/],
+	[[`snapshot`, target, `--limit`, `many`], /limit/],
+	[[`trace`, target, `sum`, `--max-chars=5`], /not valid for command/],
+] as const)(
+	`rejects read invocation %j without connecting`,
+	async (args, diagnostic) => {
+		await expect(launch(...args)).rejects.toBe(exit)
+		expect(writeSync).toHaveBeenCalledWith(
+			process.stderr.fd,
+			expect.stringMatching(diagnostic),
+		)
+		expect(readRemoteStore).not.toHaveBeenCalled()
+	},
+)
+
+it(`reports a state that is not in the store before exiting`, async () => {
+	vi.mocked(reportState).mockImplementationOnce(() => {
+		throw new Error(`No state with key "missing".`)
+	})
+	await expect(launch(`get`, target, `missing`)).rejects.toBe(exit)
+	expect(writeSync).toHaveBeenCalledWith(
+		process.stderr.fd,
+		`No state with key "missing".\n`,
 	)
 	expect(process.exit).toHaveBeenCalledWith(1)
 })

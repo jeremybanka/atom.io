@@ -14,9 +14,14 @@ import {
 	required,
 } from "comline"
 
-import { readRemoteStore } from "./remote-read.ts"
+import { readRemoteStore, recordRemoteStore } from "./remote-read.ts"
 import { serveRemoteViewer } from "./remote-viewer.ts"
-import { reportSnapshot, reportState, reportTrace } from "./store-report.ts"
+import {
+	reportRecording,
+	reportSnapshot,
+	reportState,
+	reportTrace,
+} from "./store-report.ts"
 
 const helpOptions = helpOption(`Show command help.`)
 const { help: helpConfig } = helpOptions.optionConfigs
@@ -27,6 +32,12 @@ const json = {
 	example: `--json`,
 	required: false,
 	parse: parseBooleanOption,
+} as const
+const filter = {
+	description: `Keep records whose key contains this text.`,
+	example: `--filter todo`,
+	required: false,
+	parse: String,
 } as const
 const limit = (description: string) =>
 	({
@@ -43,6 +54,7 @@ const parse = cli({
 		snapshot: required({ $target: null }),
 		get: required({ $target: required({ $key: null }) }),
 		trace: required({ $target: required({ $key: null }) }),
+		record: required({ $target: null }),
 	}),
 	routeOptions: {
 		"": helpOptions,
@@ -73,12 +85,7 @@ const parse = cli({
 			{
 				help: helpConfig,
 				json,
-				filter: {
-					description: `Keep records whose key contains this text.`,
-					example: `--filter todo`,
-					required: false,
-					parse: String,
-				},
+				filter,
 				limit: limit(`Most states to list. Defaults to 100.`),
 			},
 		),
@@ -113,6 +120,30 @@ const parse = cli({
 				limit: limit(`Most tree lines to print. Defaults to 100.`),
 			},
 		),
+		"record/$target": options(
+			`Watch the store for a while, then print what changed and which transactions ran.`,
+			type({
+				"help?": `boolean`,
+				"json?": `boolean`,
+				"for?": `number > 0`,
+				"filter?": `string`,
+				"limit?": `number.integer >= 0`,
+			}),
+			{
+				help: helpConfig,
+				json,
+				for: {
+					description: `Seconds to watch. Defaults to 10. Interrupt to stop early.`,
+					example: `--for 5`,
+					required: false,
+					parse: Number,
+				},
+				filter,
+				limit: limit(
+					`Most transactions, and most states, to print. Defaults to 100.`,
+				),
+			},
+		),
 	},
 })
 
@@ -134,6 +165,21 @@ async function main(): Promise<void> {
 		const { port = 0 } = inputs.opts
 		const viewer = await serveRemoteViewer(target, token, port)
 		process.stdout.write(viewer.url.href + `\n`)
+		return
+	}
+	if (inputs.case === `record/$target`) {
+		const seconds = inputs.opts.for ?? 10
+		const recording = await recordRemoteStore(
+			target,
+			token,
+			seconds * 1000,
+			(stop) => {
+				process.once(`SIGINT`, stop)
+				process.once(`SIGTERM`, stop)
+				writeSync(process.stderr.fd, `recording for ${seconds}s\n`)
+			},
+		)
+		process.stdout.write(reportRecording(recording, inputs.opts) + `\n`)
 		return
 	}
 	const store = await readRemoteStore(target, token)

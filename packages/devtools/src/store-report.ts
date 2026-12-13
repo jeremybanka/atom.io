@@ -1,10 +1,14 @@
-import { inspect, types } from "node:util"
+import { inspect, isDeepStrictEqual, types } from "node:util"
 
 import type { EcologyNode, EcologyOperation } from "./ecology.ts"
 import { traceEcologyRoots } from "./ecology.ts"
 import type { RemoteStoreSnapshot } from "./remote-protocol.ts"
+import type { StoreRecording } from "./remote-read.ts"
 
 type State = RemoteStoreSnapshot[`states`][number]
+type Timeline = RemoteStoreSnapshot[`timelines`][number]
+type Outcome = RemoteStoreSnapshot[`transactions`][number][`history`][number]
+type OutcomeEvent = Outcome | Outcome[`subEvents`][number]
 type Operation = {
 	type: EcologyOperation[`type`]
 	key: string
@@ -52,11 +56,13 @@ function clip(text: string, limit: number): string {
 		: text
 }
 
-function preview(state: State): string {
-	if (state.cache.status !== `value`) return `(uncached)`
-	const text = show(state.cache.value, true)
+function brief(value: unknown): string {
+	const text = show(value, true)
 	return text.length > 80 ? text.slice(0, 79) + `…` : text
 }
+
+const preview = (state: State): string =>
+	state.cache.status === `value` ? brief(state.cache.value) : `(uncached)`
 
 /** Convert a decoded store value to plain JSON, tagging what JSON cannot express. */
 function jsonValue(value: unknown): unknown {
@@ -367,5 +373,223 @@ export function reportTrace(
 				truncated: `truncated; the graph is too large to trace fully`,
 			}[trace.status],
 	)
+	return lines.join(`\n`)
+}
+
+const sameCache = (a: State, b: State): boolean =>
+	a.cache.status === `value` && b.cache.status === `value`
+		? isDeepStrictEqual(a.cache.value, b.cache.value)
+		: a.cache.status === b.cache.status
+
+const cacheJson = (state: State) =>
+	state.cache.status === `value`
+		? { cached: true, value: jsonValue(state.cache.value) }
+		: { cached: false }
+
+const position = (timeline: Timeline) => ({
+	at: timeline.at,
+	length: timeline.history.length,
+})
+
+const eventKey = (event: Exclude<OutcomeEvent, Outcome>): string =>
+	`token` in event ? event.token.key : brief(event.key)
+
+function touches(event: OutcomeEvent, filter: string): boolean {
+	if (event.type !== `transaction_outcome`)
+		return eventKey(event).includes(filter)
+	return (
+		event.token.key.includes(filter) ||
+		event.subEvents.some((child) => touches(child, filter))
+	)
+}
+
+function outcomeLines(
+	event: OutcomeEvent,
+	depth: number,
+	lines: string[],
+): void {
+	const indent = `  `.repeat(depth)
+	if (event.type === `transaction_outcome`) {
+		lines.push(
+			`${indent}transaction ${event.token.key}` +
+				`(${event.params.map(brief).join(`, `)})` +
+				(event.output === undefined ? `` : ` → ${brief(event.output)}`),
+		)
+		for (const child of event.subEvents) outcomeLines(child, depth + 1, lines)
+	} else if (`update` in event)
+		lines.push(
+			`${indent}${event.token.key}: ` +
+				`${brief(event.update.oldValue)} → ${brief(event.update.newValue)}`,
+		)
+	else
+		lines.push(
+			`${indent}${event.type.replaceAll(`_`, ` `)} ${eventKey(event)}` +
+				(`value` in event ? ` = ${brief(event.value)}` : ``),
+		)
+}
+
+function outcomeJson(event: OutcomeEvent): unknown {
+	if (event.type === `transaction_outcome`)
+		return {
+			type: event.type,
+			key: event.token.key,
+			params: event.params.map(jsonValue),
+			output: jsonValue(event.output),
+			events: event.subEvents.map(outcomeJson),
+		}
+	return {
+		type: event.type,
+		key: eventKey(event),
+		...(`update` in event && {
+			before: jsonValue(event.update.oldValue),
+			after: jsonValue(event.update.newValue),
+		}),
+		...(`value` in event && { value: jsonValue(event.value) }),
+	}
+}
+
+export interface RecordingReportOptions {
+	json?: boolean | undefined
+	/** Keep states, timelines, and transactions that involve a key containing this text. */
+	filter?: string | undefined
+	/** Most transactions, and most states, to print. */
+	limit?: number | undefined
+}
+
+/** Describe what changed between the start and the end of a recording. */
+export function reportRecording(
+	recording: StoreRecording,
+	{ json, filter = ``, limit = 100 }: RecordingReportOptions = {},
+): string {
+	const { before, after } = recording
+	const keep = ({ token }: { token: { key: string } }) =>
+		token.key.includes(filter)
+	const earlier = new Map(before.states.map((state) => [state.token.key, state]))
+	const later = new Set(after.states.map((state) => state.token.key))
+	const changes: (
+		| { change: `changed`; before: State; after: State }
+		| { change: `created`; after: State }
+		| { change: `removed`; before: State }
+	)[] = []
+	for (const state of after.states.filter(keep)) {
+		const previous = earlier.get(state.token.key)
+		if (!previous) changes.push({ change: `created`, after: state })
+		else if (state.revision !== previous.revision || !sameCache(previous, state))
+			changes.push({ change: `changed`, before: previous, after: state })
+	}
+	for (const state of before.states.filter(keep))
+		if (!later.has(state.token.key))
+			changes.push({ change: `removed`, before: state })
+	const started = new Map(
+		before.timelines.map((timeline) => [timeline.token.key, timeline]),
+	)
+	const timelines: { key: string; before?: Timeline; after?: Timeline }[] = []
+	for (const timeline of after.timelines.filter(keep)) {
+		const { key } = timeline.token
+		const previous = started.get(key)
+		started.delete(key)
+		if (previous?.revision !== timeline.revision)
+			timelines.push({
+				key,
+				...(previous && { before: previous }),
+				after: timeline,
+			})
+	}
+	for (const timeline of [...started.values()].filter(keep))
+		timelines.push({ key: timeline.token.key, before: timeline })
+	const outcomes = recording.outcomes.filter((event) => touches(event, filter))
+	/** The previews a changed state passed through, without consecutive repeats. */
+	const path = (from: State, to: State): string[] => {
+		const trail = recording.trails.get(to.token.key)
+		const recent = trail?.recent ?? [to]
+		const steps = [
+			preview(from),
+			...(trail && trail.frames > recent.length ? [`…`] : []),
+			...recent.map(preview),
+		]
+		return steps.filter((step, at) => step !== steps[at - 1])
+	}
+	const shownChanges = changes.slice(0, limit)
+	const shownOutcomes = outcomes.slice(0, limit)
+	if (json)
+		return JSON.stringify({
+			elapsedMs: Math.round(recording.elapsed),
+			ended: recording.ended,
+			updates: recording.updates,
+			transactionCount: outcomes.length,
+			transactions: shownOutcomes.map(outcomeJson),
+			stateCount: changes.length,
+			states: shownChanges.map((entry) => {
+				const { token, revision } = `after` in entry ? entry.after : entry.before
+				return {
+					change: entry.change,
+					key: token.key,
+					type: token.type,
+					...(`before` in entry && { before: cacheJson(entry.before) }),
+					...(`after` in entry && { after: cacheJson(entry.after) }),
+					...(entry.change === `changed` && {
+						updates: revision,
+						path: path(entry.before, entry.after),
+					}),
+				}
+			}),
+			timelines: timelines.map((entry) => ({
+				key: entry.key,
+				before: entry.before ? position(entry.before) : null,
+				after: entry.after ? position(entry.after) : null,
+			})),
+		})
+	const lines = [
+		`recorded ${(recording.elapsed / 1000).toFixed(1)}s · ` +
+			`updates ${recording.updates}` +
+			{
+				closed: ` · the target closed the connection`,
+				duration: ``,
+				stopped: ` · stopped early`,
+			}[recording.ended] +
+			(filter ? ` (showing keys containing "${filter}")` : ``),
+	]
+	for (const outcome of shownOutcomes) outcomeLines(outcome, 0, lines)
+	if (outcomes.length > shownOutcomes.length)
+		lines.push(
+			`… ${outcomes.length - shownOutcomes.length} more transactions; narrow with --filter or raise --limit`,
+		)
+	for (const entry of shownChanges) {
+		if (entry.change !== `changed`) {
+			const state = entry.change === `created` ? entry.after : entry.before
+			lines.push(
+				`${entry.change} ${kindOf(state)} ${state.token.key}` +
+					(entry.change === `created` ? ` = ` : ` · was `) +
+					preview(state),
+			)
+			continue
+		}
+		const label = `${kindOf(entry.after)} ${entry.after.token.key}`
+		const steps = path(entry.before, entry.after)
+		const { revision } = entry.after
+		const updates = `${revision} update${revision === 1 ? `` : `s`}`
+		// Say how many updates there were when the path does not show each one.
+		const shown = steps.filter((step) => step !== `…`).length
+		lines.push(
+			steps.length > 1
+				? `${label}: ${steps.join(` → `)}` +
+						(revision >= shown ? ` · ${updates}` : ``)
+				: `${label} = ${steps[0]} · ` +
+						(sameCache(entry.before, entry.after)
+							? `no net change after ${updates}`
+							: `changed beyond this preview; use --json for the values`),
+		)
+	}
+	if (changes.length > shownChanges.length)
+		lines.push(
+			`… ${changes.length - shownChanges.length} more states; narrow with --filter or raise --limit`,
+		)
+	const place = (timeline: Timeline | undefined) =>
+		timeline ? `${timeline.at}/${timeline.history.length}` : `none`
+	for (const entry of timelines)
+		lines.push(
+			`timeline ${entry.key}: at ${place(entry.before)} → ${place(entry.after)}`,
+		)
+	if (lines.length === 1) lines.push(`no changes`)
 	return lines.join(`\n`)
 }

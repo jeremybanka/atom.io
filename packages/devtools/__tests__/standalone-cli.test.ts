@@ -5,14 +5,24 @@ import { writeSync } from "node:fs"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 import type { RemoteStoreSnapshot } from "../src/remote-protocol.ts"
-import { readRemoteStore } from "../src/remote-read.ts"
+import type { StoreRecording } from "../src/remote-read.ts"
+import { readRemoteStore, recordRemoteStore } from "../src/remote-read.ts"
 import { serveRemoteViewer } from "../src/remote-viewer.ts"
-import { reportSnapshot, reportState, reportTrace } from "../src/store-report.ts"
+import {
+	reportRecording,
+	reportSnapshot,
+	reportState,
+	reportTrace,
+} from "../src/store-report.ts"
 
 vi.mock(`node:fs`, { spy: true })
-vi.mock(`../src/remote-read.ts`, () => ({ readRemoteStore: vi.fn() }))
+vi.mock(`../src/remote-read.ts`, () => ({
+	readRemoteStore: vi.fn(),
+	recordRemoteStore: vi.fn(),
+}))
 vi.mock(`../src/remote-viewer.ts`, () => ({ serveRemoteViewer: vi.fn() }))
 vi.mock(`../src/store-report.ts`, () => ({
+	reportRecording: vi.fn(),
 	reportSnapshot: vi.fn(),
 	reportState: vi.fn(),
 	reportTrace: vi.fn(),
@@ -22,6 +32,7 @@ const target = `https://example.test`
 const exit = new Error(`CLI exited`)
 const url = new URL(`http://127.0.0.1:12345/viewer/`)
 const store = { control: true } as RemoteStoreSnapshot
+const recording = { updates: 0 } as StoreRecording
 
 beforeEach(() => {
 	vi.resetModules()
@@ -35,7 +46,13 @@ beforeEach(() => {
 		close: vi.fn(async () => {}),
 	})
 	vi.mocked(readRemoteStore).mockResolvedValue(store)
-	for (const report of [reportSnapshot, reportState, reportTrace])
+	vi.mocked(recordRemoteStore).mockResolvedValue(recording)
+	for (const report of [
+		reportRecording,
+		reportSnapshot,
+		reportState,
+		reportTrace,
+	])
 		vi.mocked(report).mockReturnValue(`report`)
 })
 
@@ -133,7 +150,51 @@ it.each([
 	},
 )
 
+it(`records the target's store until its time is up or a signal arrives`, async () => {
+	vi.stubEnv(`ATOM_IO_DEVTOOLS_TOKEN`, `test-token`)
+	const once = vi.spyOn(process, `once`).mockReturnThis()
+	const stop = vi.fn()
+	vi.mocked(recordRemoteStore).mockImplementationOnce((...args) => {
+		args[3]?.(stop)
+		return Promise.resolve(recording)
+	})
+	await launch(`record`, target)
+	expect(recordRemoteStore).toHaveBeenCalledWith(
+		target,
+		`test-token`,
+		10_000,
+		expect.any(Function),
+	)
+	expect(once.mock.calls).toEqual([
+		[`SIGINT`, stop],
+		[`SIGTERM`, stop],
+	])
+	expect(writeSync).toHaveBeenCalledWith(
+		process.stderr.fd,
+		`recording for 10s\n`,
+	)
+	expect(reportRecording).toHaveBeenCalledExactlyOnceWith(recording, {})
+	expect(process.stdout.write).toHaveBeenCalledWith(`report\n`)
+
+	vi.resetModules()
+	await launch(`record`, target, `--for`, `2.5`, `--json`, `--filter=todo`)
+	expect(recordRemoteStore).toHaveBeenLastCalledWith(
+		target,
+		`test-token`,
+		2500,
+		expect.any(Function),
+	)
+	expect(reportRecording).toHaveBeenLastCalledWith(recording, {
+		for: 2.5,
+		json: true,
+		filter: `todo`,
+	})
+	expect(readRemoteStore).not.toHaveBeenCalled()
+	expect(process.exit).not.toHaveBeenCalled()
+})
+
 it.each([
+	[[`record`, target, `--for=0`], /for/],
 	[[`get`, target], /\$key/],
 	[[`snapshot`, target, `--limit`, `many`], /limit/],
 	[[`trace`, target, `sum`, `--max-chars=5`], /not valid for command/],

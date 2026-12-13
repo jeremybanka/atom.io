@@ -22,7 +22,7 @@
 		"**/pnpm-lock.yaml",
 		"**/.astro/**",
 		"**/.turbo/**",
-		"**/.wrangler/**",
+		"**/.cloudflare/**",
 		"**/app/**",
 		"**/coverage/**",
 		"**/coverage-public/**",

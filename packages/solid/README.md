@@ -10,7 +10,7 @@
 
 <h3 align="center"><a href="https://atom.io.fyi/docs/solid">📖 Read the docs at atom.io.fyi</a></h3>
 
-Install this package alongside `atom.io` and `solid-js` 1.9 or 2.x. Read state with `useGetter`, write it with `useSetter`, and control its history with `useTimeline`.
+Install this package alongside `atom.io` 0.54 and `solid-js` 1.9 or 2.x. Read state with `useGetter`, write it with `useSetter`, and control its history with `useTimeline`.
 
 ## Install
 

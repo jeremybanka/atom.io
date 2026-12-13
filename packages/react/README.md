@@ -10,7 +10,7 @@
 
 <h3 align="center"><a href="https://atom.io.fyi/docs/react">📖 Read the docs at atom.io.fyi</a></h3>
 
-Install this package alongside `atom.io` and React 18 or 19. Read state with `useValue`, write it with `useSetter`, and control its history with `useTimeline`.
+Install this package alongside `atom.io` 0.54 and React 18 or 19. Read state with `useValue`, write it with `useSetter`, and control its history with `useTimeline`.
 
 ## Install
 

@@ -1,6 +1,6 @@
 {
 	"name": "@atom.io/solid",
-	"version": "0.2.0",
+	"version": "0.3.0",
 	"description": "Solid bindings for atom.io.",
 	"homepage": "https://atom.io.fyi/docs/solid",
 	"repository": {
@@ -49,7 +49,7 @@
 		"@vitest/coverage-v8": "5.1.2",
 		"atom.io": "workspace:*",
 		"breakage": "0.10.3",
-		"eslint": "10.16.0",
+		"eslint": "10.17.0",
 		"happy-dom": "21.0.4",
 		"recoverage": "0.1.20",
 		"solid-js": "2.0.5",
@@ -59,7 +59,7 @@
 		"vitest": "5.1.2"
 	},
 	"peerDependencies": {
-		"atom.io": "^0.53.3 || ^0.54.0",
+		"atom.io": "^0.54.0",
 		"solid-js": "^1.9.0 || ^2.0.0"
 	},
 	"publishConfig": {

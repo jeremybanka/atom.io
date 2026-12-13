@@ -1,6 +1,6 @@
 {
 	"name": "@atom.io/template-preact-realtime-vector-editor",
-	"version": "0.1.22",
+	"version": "0.1.23",
 	"description": "A realtime collaborative vector editor built with Atom.io Mosaic Domains and Preact.",
 	"repository": {
 		"type": "git",
@@ -47,7 +47,7 @@
 		"concurrently": "10.1.0",
 		"dprint": "0.66.3",
 		"dprint-plugin-malva": "0.16.2",
-		"eslint": "10.16.0",
+		"eslint": "10.17.0",
 		"happy-dom": "21.0.4",
 		"lasertag": "0.10.1",
 		"oxlint": "1.97.0",

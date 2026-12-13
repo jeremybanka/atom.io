@@ -1,6 +1,6 @@
 {
 	"name": "create-atom.io",
-	"version": "0.1.89",
+	"version": "0.1.90",
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/jeremybanka/atom.io.git",
@@ -43,7 +43,7 @@
 	"devDependencies": {
 		"@types/bun": "npm:bun-types@1.4.5",
 		"@types/node": "26.6.12",
-		"eslint": "10.16.0",
+		"eslint": "10.17.0",
 		"tsdown": "0.23.10",
 		"typescript": "7.0.2"
 	},

@@ -74,7 +74,10 @@ async function assertFrameworkLockup(
 	}
 }
 
-const directory = resolve(import.meta.dirname, `../dist/client`)
+const directory = resolve(
+	import.meta.dirname,
+	`../.cloudflare/output/v1/workers/default/assets`,
+)
 const server = createServer(async (request, response) => {
 	const pathname = decodeURIComponent(
 		new URL(request.url ?? `/`, `http://localhost`).pathname,

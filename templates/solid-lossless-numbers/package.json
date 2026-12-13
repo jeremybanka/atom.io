@@ -1,6 +1,6 @@
 {
 	"name": "@atom.io/template-solid-lossless-numbers",
-	"version": "0.0.72",
+	"version": "0.0.73",
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/jeremybanka/atom.io.git",
@@ -35,7 +35,7 @@
 		"@types/node": "26.6.12",
 		"dprint": "0.66.3",
 		"dprint-plugin-malva": "0.16.2",
-		"eslint": "10.16.0",
+		"eslint": "10.17.0",
 		"oxlint": "1.97.0",
 		"oxlint-tsgolint": "7.0.2009",
 		"typescript": "npm:@typescript/typescript6@6.0.2",

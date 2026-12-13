@@ -1,5 +1,21 @@
 # atom.io.fyi
 
+## 0.2.131
+
+### Patch Changes
+
+- 5127556: Migrate the documentation site to version 15 of the Astro Cloudflare adapter and use the Cloudflare CLI for preview and production deployments.
+
+## 0.2.130
+
+### Patch Changes
+
+- Updated dependencies [1916e1f]
+- Updated dependencies [1916e1f]
+  - @atom.io/devtools@0.4.0
+  - @atom.io/react@0.4.0
+  - @atom.io/solid@0.3.0
+
 ## 0.2.129
 
 ### Patch Changes

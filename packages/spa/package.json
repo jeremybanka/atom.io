@@ -206,7 +206,7 @@
 		"atom.io": "workspace:*",
 		"breakage": "0.10.3",
 		"esbuild": "0.28.2",
-		"eslint": "10.16.0",
+		"eslint": "10.17.0",
 		"happy-dom": "21.0.4",
 		"konva": "10.14.0",
 		"motion": "15.0.2",

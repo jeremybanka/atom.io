@@ -1,5 +1,5 @@
-import { deepEqual } from "node:assert/strict"
-import { execFileSync } from "node:child_process"
+import { deepEqual, match } from "node:assert/strict"
+import { execFileSync, spawnSync } from "node:child_process"
 import { cp, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
@@ -48,6 +48,21 @@ try {
 		stdio: `inherit`,
 	})
 	console.log(`The packed SDK works without framework or realtime peers.`)
+	// The command comes with the SDK, and says what it needs when Devtools is absent.
+	const command = spawnSync(
+		join(appRoot, `node_modules/.bin/atom.io`),
+		[`snapshot`],
+		{
+			cwd: appRoot,
+			encoding: `utf8`,
+		},
+	)
+	deepEqual(command.status, 1)
+	match(
+		command.stderr,
+		/@atom\.io\/devtools, which this project has not installed/,
+	)
+	console.log(`The packed SDK's command runs without any other package.`)
 } finally {
 	await rm(fixtureRoot, { recursive: true, force: true })
 }

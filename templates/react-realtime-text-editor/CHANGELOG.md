@@ -1,5 +1,14 @@
 # @atom.io/template-react-realtime-text-editor
 
+## 0.0.35
+
+### Patch Changes
+
+- Updated dependencies [1916e1f]
+- Updated dependencies [1916e1f]
+  - @atom.io/react@0.4.0
+  - @atom.io/realtime@0.2.2
+
 ## 0.0.34
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.73
+
+### Patch Changes
+
+- Updated dependencies [1916e1f]
+  - @atom.io/solid@0.3.0
+
 ## 0.0.72
 
 ### Patch Changes

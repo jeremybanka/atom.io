@@ -11,9 +11,9 @@
 		"build:icons:spa": "node scripts/render-spa-icons.ts",
 		"build:docs": "node ../../packages/atom.io/__scripts__/agent-docs.node.ts --site",
 		"build:astro": "astro build",
-		"preview": "wrangler dev",
-		"deploy": "wrangler deploy",
-		"deploy:preview": "wrangler versions upload --preview-alias main",
+		"preview": "astro preview",
+		"deploy": "cf deploy --prebuilt",
+		"deploy:preview": "cf workers versions create --prebuilt --preview-alias main",
 		"astro": "astro",
 		"lint:eslint": "eslint",
 		"lint:oxlint": "oxlint",
@@ -50,13 +50,13 @@
 		"@types/react": "19.3.3",
 		"@types/react-dom": "19.3.0",
 		"@types/three": "0.187.0",
+		"cf": "1.1.0",
 		"esbuild": "0.28.2",
 		"eslint": "10.17.0",
 		"lasertag": "0.10.1",
 		"playwright": "1.66.0",
 		"tsdoc.json": "0.6.12",
-		"typescript": "7.0.2",
-		"wrangler": "4.173.1"
+		"typescript": "7.0.2"
 	},
 	"engines": {
 		"node": "26.15.0"

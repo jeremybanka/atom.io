@@ -1,8 +1,0 @@
-{
-	"name": "atom-io-fyi",
-	"compatibility_date": "2025-10-01",
-	"preview_urls": true,
-	"assets": {
-		"directory": "./dist/client",
-	},
-}

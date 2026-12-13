@@ -114,7 +114,7 @@ function visible(key: string): boolean {
 /** Owns subscriptions and state operations for a fully exposed Silo. */
 export function exposeWholeStore(
 	transport: DevtoolsStoreTransport,
-	silo: Silo,
+	silo: Pick<Silo, `getState` | `redo` | `setState` | `store` | `undo`>,
 	control: boolean,
 	prepareValue?: (value: unknown) => unknown,
 ): () => void {

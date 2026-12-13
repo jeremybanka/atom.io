@@ -23,6 +23,14 @@
 			"types": "./dist/css.d.ts",
 			"default": "./dist/devtools.css"
 		},
+		"./bridge": {
+			"types": "./dist/bridge.d.ts",
+			"import": "./dist/bridge.js"
+		},
+		"./cli": {
+			"types": "./dist/cli.d.ts",
+			"node": "./dist/cli.js"
+		},
 		"./ecology": {
 			"types": "./dist/ecology.d.ts",
 			"import": "./dist/ecology.js"
@@ -39,6 +47,10 @@
 			"types": "./dist/standalone.d.ts",
 			"node": "./dist/standalone.js"
 		},
+		"./vite": {
+			"types": "./dist/vite.d.ts",
+			"node": "./dist/vite.js"
+		},
 		"./worker": {
 			"types": "./dist/worker.d.ts",
 			"import": "./dist/worker.js"
@@ -48,7 +60,7 @@
 	"main": "./dist/index.js",
 	"types": "./dist/index.d.ts",
 	"bin": {
-		"atom-io-devtools": "./dist/cli.js"
+		"atom-io-devtools": "./dist/bin.js"
 	},
 	"files": [
 		"dist",
@@ -109,6 +121,7 @@
 		"react-dom": "19.3.1",
 		"tsdown": "0.23.10",
 		"typescript": "7.0.2",
+		"vite": "8.4.2",
 		"vitest": "5.1.2"
 	},
 	"peerDependencies": {

@@ -26,6 +26,13 @@ function resolveTarget(address: string): URL {
 	return target
 }
 
+/** The address of a route beneath a relay target, such as one browser store. */
+export function relayAddress(address: string, route: string): string {
+	const target = resolveTarget(address)
+	target.pathname = target.pathname.replace(/\/$/, ``) + route
+	return target.href
+}
+
 /** Validate a target once, then open an authenticated socket to it on each call. */
 export function targetConnector(
 	address: string,

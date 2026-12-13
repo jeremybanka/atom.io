@@ -86,36 +86,57 @@ try {
 		)
 		pnpm(appRoot, `install`, `--ignore-scripts`, `--no-frozen-lockfile`)
 		const require = createRequire(join(appRoot, `package.json`))
+		const sdkManifest = require.resolve(`atom.io/package.json`)
 		if (version === null) {
-			const help = execFileSync(`pnpm`, [`exec`, `atom-io-devtools`, `--help`], {
-				cwd: appRoot,
-				encoding: `utf8`,
-				timeout: 10_000,
-			})
-			assert.match(help, /atom-io-devtools <target>/)
-			assert.match(help, /--port/)
-			assert.match(help, /ATOM_IO_DEVTOOLS_TOKEN/)
+			// atom.io's command runs the installed Devtools, as does the earlier command name.
+			for (const command of [`atom.io`, `atom-io-devtools`]) {
+				const help = execFileSync(`pnpm`, [`exec`, command, `--help`], {
+					cwd: appRoot,
+					encoding: `utf8`,
+					timeout: 10_000,
+				})
+				assert.match(help, /atom\.io get <key>/)
+				assert.match(help, /--target/)
+				assert.match(help, /--port/)
+				assert.match(help, /ATOM_IO_DEVTOOLS_TOKEN/)
+			}
 
 			const installed = dirname(
 				require.resolve(`@atom.io/devtools/package.json`),
 			)
-			const startup = spawnSync(
-				process.execPath,
+			for (const [entry, ...args] of [
+				[join(installed, `dist/bin.js`), `./check.ts`],
+				[join(installed, `dist/bin.js`), `gui`, `--target`, `./check.ts`],
 				[
-					`--import`,
-					`data:text/javascript,setInterval(() => {}, 1000)`,
-					join(installed, `dist/cli.js`),
+					join(dirname(sdkManifest), `dist/cli/atom.x.js`),
+					`gui`,
+					`--target`,
 					`./check.ts`,
 				],
-				{
-					cwd: appRoot,
-					encoding: `utf8`,
-					timeout: 10_000,
-				},
-			)
-			assert.ifError(startup.error)
-			assert.equal(startup.status, 1)
-			assert.match(startup.stderr, /Use an HTTP\(S\) or WebSocket URL/)
+			]) {
+				const startup = spawnSync(
+					process.execPath,
+					[
+						`--import`,
+						`data:text/javascript,setInterval(() => {}, 1000)`,
+						entry,
+						...args,
+					],
+					{
+						cwd: appRoot,
+						encoding: `utf8`,
+						timeout: 10_000,
+					},
+				)
+				assert.ifError(startup.error)
+				assert.equal(startup.status, 1)
+				assert.match(
+					startup.stderr,
+					args.length === 1
+						? /does not have a positional argument/
+						: /Use an HTTP\(S\) or WebSocket URL/,
+				)
+			}
 		}
 		const sdk = await realpath(require.resolve(`atom.io/package.json`))
 		for (const name of [

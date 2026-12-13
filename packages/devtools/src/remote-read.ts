@@ -1,5 +1,6 @@
 import type { WebSocket } from "ws"
 
+import type { RelayStore } from "./bridge-protocol.ts"
 import { projectRemoteEcology } from "./remote-ecology.ts"
 import type {
 	RemoteHistoryUpdate,
@@ -7,7 +8,7 @@ import type {
 	RemoteStoreUpdate,
 } from "./remote-protocol.ts"
 import { REMOTE_PROTOCOL_VERSION } from "./remote-protocol.ts"
-import { targetConnector } from "./remote-target.ts"
+import { relayAddress, targetConnector } from "./remote-target.ts"
 import { decodeStandaloneFrame } from "./standalone-wire.ts"
 
 const decode = (data: unknown, binary: boolean) => {
@@ -36,8 +37,12 @@ function openRemoteStore(
 	const timer = setTimeout(() => {
 		fail(`Timed out waiting for the Devtools target's store`)
 	}, timeout)
-	const closed = () => {
-		fail(`The Devtools target closed the connection before sending its store`)
+	const closed = (_: number, reason: Buffer) => {
+		// A relay says why it has no store to offer.
+		fail(
+			reason.toString() ||
+				`The Devtools target closed the connection before sending its store`,
+		)
 	}
 	socket.on(`error`, (error) => {
 		fail(`The connection to the Devtools target failed: ` + String(error), error)
@@ -84,6 +89,44 @@ export function readRemoteStore(
 			},
 			reject,
 		)
+	})
+}
+
+/** List the browser stores connected to a relay target. */
+export function listRelayStores(
+	address: string,
+	token: string | undefined,
+	timeout = 10_000,
+): Promise<RelayStore[]> {
+	const socket = targetConnector(relayAddress(address, `/stores`), token)()
+	return new Promise((resolve, reject) => {
+		const fail = (cause: unknown) => {
+			clearTimeout(timer)
+			socket.terminate()
+			reject(
+				new Error(
+					`Could not list stores. Only a relay for browser stores lists them: ` +
+						String(cause),
+					{ cause },
+				),
+			)
+		}
+		const timer = setTimeout(fail, timeout, `Timed out`)
+		socket.on(`error`, fail)
+		socket.once(`close`, () => {
+			fail(`The target closed the connection`)
+		})
+		socket.once(`message`, (data) => {
+			try {
+				const stores: unknown = JSON.parse((data as Buffer).toString())
+				if (!Array.isArray(stores)) throw new Error(`Expected a list`)
+				clearTimeout(timer)
+				socket.terminate()
+				resolve(stores as RelayStore[])
+			} catch (error) {
+				fail(error)
+			}
+		})
 	})
 }
 

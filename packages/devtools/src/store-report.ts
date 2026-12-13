@@ -1,5 +1,6 @@
 import { inspect, isDeepStrictEqual, types } from "node:util"
 
+import type { RelayStore } from "./bridge-protocol.ts"
 import type { EcologyNode, EcologyOperation } from "./ecology.ts"
 import { traceEcologyRoots } from "./ecology.ts"
 import type { RemoteStoreSnapshot } from "./remote-protocol.ts"
@@ -592,4 +593,23 @@ export function reportRecording(
 		)
 	if (lines.length === 1) lines.push(`no changes`)
 	return lines.join(`\n`)
+}
+
+/** List the browser stores a relay can reach. */
+export function reportStores(
+	stores: readonly RelayStore[],
+	{ json }: { json?: boolean | undefined } = {},
+	now = Date.now(),
+): string {
+	if (json) return JSON.stringify(stores)
+	if (stores.length === 0)
+		return `no browser stores are connected; open the app in a browser tab`
+	return stores
+		.map(
+			({ id, url, title, connectedAt }) =>
+				`${id}  ${url}` +
+				(title ? `  ${JSON.stringify(title)}` : ``) +
+				` · connected ${Math.max(0, Math.round((now - connectedAt) / 1000))}s ago`,
+		)
+		.join(`\n`)
 }

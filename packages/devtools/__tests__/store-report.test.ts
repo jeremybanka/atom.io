@@ -10,6 +10,7 @@ import {
 	reportRecording,
 	reportSnapshot,
 	reportState,
+	reportStores,
 	reportTrace,
 } from "../src/store-report.ts"
 import type { DevtoolsStoreTransport } from "../src/transport.ts"
@@ -742,5 +743,35 @@ it(`reports a quiet recording and changes it holds no trail for`, async () => {
 			`recorded 1.2s · updates 0 (showing keys containing "history")`,
 			`timeline history: at 0/0 → none`,
 		].join(`\n`),
+	)
+})
+
+it(`lists the browser stores behind a relay`, () => {
+	const stores = [
+		{
+			id: `3fa9c1`,
+			url: `http://localhost:5173/`,
+			title: `Todos`,
+			connectedAt: 0,
+		},
+		{
+			id: `b20e77`,
+			url: `http://localhost:5173/admin`,
+			title: ``,
+			connectedAt: 9_600,
+		},
+	]
+	expect(reportStores(stores, {}, 10_000)).toBe(
+		`3fa9c1  http://localhost:5173/  "Todos" · connected 10s ago\n` +
+			`b20e77  http://localhost:5173/admin · connected 0s ago`,
+	)
+	// A clock that differs from the relay's never reports a connection in the future.
+	expect(reportStores(stores.slice(1), undefined, 0)).toContain(
+		`connected 0s ago`,
+	)
+	expect(reportStores(stores.slice(0, 1))).toMatch(/connected \d+s ago$/)
+	expect(JSON.parse(reportStores(stores, { json: true }))).toEqual(stores)
+	expect(reportStores([])).toMatch(
+		/no browser stores are connected; open the app/,
 	)
 })

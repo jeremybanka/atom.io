@@ -40,7 +40,7 @@
 		"dprint": "0.66.3",
 		"dprint-plugin-malva": "0.16.2",
 		"eslint": "10.17.0",
-		"oxc-transform-react": "0.158.0",
+		"oxc-transform-react": "0.162.0",
 		"oxlint": "1.97.0",
 		"oxlint-tsgolint": "7.0.2009",
 		"typescript": "npm:@typescript/typescript6@6.0.2",

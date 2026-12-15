@@ -12,11 +12,14 @@ import {
 	type DevtoolsWebSocketOptions,
 	MAX_COMMAND_BYTES,
 } from "../src/devtools-websocket.ts"
+import type { RemoteStoreUpdate } from "../src/remote-protocol.ts"
+import { readRemoteStore, recordRemoteStore } from "../src/remote-read.ts"
 import * as remoteStore from "../src/remote-store.ts"
 import { serveRemoteViewer } from "../src/remote-viewer.ts"
 import {
 	decodeStandaloneFrame,
 	DEVTOOLS_SOCKET_PROTOCOL,
+	encodeStandaloneFrame,
 } from "../src/standalone-wire.ts"
 
 const token = `synthetic-test-token`
@@ -123,6 +126,229 @@ it(`authenticates the target and relays an edit to its production Silo`, async (
 	await vi.waitFor(() => {
 		expect(silo.store.observation).toBeUndefined()
 	})
+})
+
+it(`reads a store once and leaves no observer on the target`, async () => {
+	const { url, silo, countAtom } = await target()
+	silo.timeline({ key: `history`, scope: [countAtom] })
+	const incrementTransaction = silo.transaction<() => void>({
+		key: `increment`,
+		do: ({ set }) => {
+			set(countAtom, 2)
+		},
+	})
+	// A timeline's copy of a transaction outcome carries a symbol-keyed group.
+	silo.runTransaction(incrementTransaction)()
+	const store = await readRemoteStore(url.href, token)
+	expect(store.states).toMatchObject([
+		{ token: { key: `count` }, cache: { status: `value`, value: 2 } },
+	])
+	expect(store.timelines[0].history).toMatchObject([
+		{ type: `transaction_outcome`, timelineOutcomeSequence: expect.any(Number) },
+	])
+	await vi.waitFor(() => {
+		expect(silo.store.observation).toBeUndefined()
+	})
+	expect(silo.getState(countAtom)).toBe(2)
+	await expect(readRemoteStore(url.href, `wrong-token`)).rejects.toThrow(
+		/connection to the Devtools target failed.*403/,
+	)
+})
+
+it(`reports a target that sends no readable store`, async () => {
+	const replies: ((socket: WebSocket) => void)[] = [
+		(socket) => {
+			socket.close()
+		},
+		(socket) => {
+			socket.send(encodeStandaloneFrame({ type: `close` }))
+		},
+		(socket) => {
+			socket.send(`["not a frame"`)
+		},
+		(socket) => {
+			socket.send(Buffer.from(`{}`))
+		},
+		(socket) => {
+			socket.send(JSON.stringify([{ type: 1, version: 2 }, `store`, 2]))
+		},
+		() => {},
+	]
+	const server = createServer()
+	const detach = bindDevtoolsSockets(
+		server,
+		`/debug`,
+		() => true,
+		(socket) => {
+			replies.shift()!(socket)
+		},
+	)
+	const address = new URL(`/debug`, await listen(server, detach)).href
+	await expect(readRemoteStore(address, token)).rejects.toThrow(
+		/closed the connection before sending its store/,
+	)
+	for (let unreadable = 0; unreadable < 4; unreadable++)
+		await expect(readRemoteStore(address, token)).rejects.toThrow(
+			/sent a store this CLI cannot read/,
+		)
+	await expect(readRemoteStore(address, token, 20)).rejects.toThrow(/Timed out/)
+	expect(replies).toHaveLength(0)
+})
+
+it(`records a store's updates until its time is up or the target leaves`, async () => {
+	const { url, silo, countAtom, detach } = await target()
+	const incrementTransaction = silo.transaction<() => void>({
+		key: `increment`,
+		do: ({ set }) => {
+			set(countAtom, (count) => count + 1)
+		},
+	})
+	const recording = await recordRemoteStore(url.href, token, 250, () => {
+		void (async () => {
+			for (let run = 0; run < 7; run++) {
+				silo.runTransaction(incrementTransaction)()
+				await new Promise((resolve) => setImmediate(resolve))
+			}
+		})()
+	})
+	expect(recording).toMatchObject({ ended: `duration`, updates: 7 })
+	expect(recording.elapsed).toBeGreaterThanOrEqual(240)
+	expect(recording.before.states).toMatchObject([
+		{ token: { key: `count` }, cache: { value: 1 } },
+	])
+	expect(recording.after.states).toMatchObject([
+		{ token: { key: `count` }, cache: { value: 8 }, revision: 7 },
+	])
+	expect(recording.outcomes).toHaveLength(7)
+	expect(recording.outcomes[6]).toMatchObject({
+		token: { key: `increment` },
+		subEvents: [{ update: { oldValue: 7, newValue: 8 } }],
+	})
+	const trail = recording.trails.get(`count`)!
+	expect(trail.frames).toBe(7)
+	expect(trail.recent.map(({ cache }) => cache)).toMatchObject(
+		[4, 5, 6, 7, 8].map((value) => ({ value })),
+	)
+	// Recording recorded the transaction's writes, which a later read can show.
+	expect(recording.after.ecology.operations?.records).toMatchObject([
+		{ key: `increment`, targets: [{ kind: `state`, key: `count` }] },
+	])
+	await vi.waitFor(() => {
+		expect(silo.store.observation).toBeUndefined()
+	})
+	expect(silo.getState(countAtom)).toBe(8)
+
+	const quiet = await recordRemoteStore(url.href, token, 20)
+	expect(quiet).toMatchObject({ ended: `duration`, updates: 0, outcomes: [] })
+	const stopped = await recordRemoteStore(url.href, token, 60_000, (stop) => {
+		stop()
+	})
+	expect(stopped.ended).toBe(`stopped`)
+	const left = await recordRemoteStore(url.href, token, 60_000, detach)
+	expect(left.ended).toBe(`closed`)
+})
+
+it(`follows every part of an update and rejects one it cannot place`, async () => {
+	const { url, silo, countAtom } = await target()
+	silo.timeline({ key: `history`, scope: [countAtom] })
+	silo.transaction<() => void>({ key: `increment`, do: () => {} })
+	const snapshot = await readRemoteStore(url.href, token)
+	const [count] = snapshot.states
+	const [history] = snapshot.timelines
+	const [increment] = snapshot.transactions
+	const outcome = {
+		type: `transaction_outcome`,
+		token: increment.token,
+		id: `outcome`,
+		timestamp: 0,
+		params: [],
+		output: undefined,
+		subEvents: [],
+	} satisfies RemoteStoreUpdate[`transactions`][number][`history`][`append`][number]
+	const none = { start: 0, length: 0, append: [] }
+	const updates: RemoteStoreUpdate[] = [
+		{
+			states: [{ ...count, cache: { status: `value`, value: 5 }, revision: 1 }],
+			removedStates: [],
+			timelines: [
+				{ ...history, at: 0, history: none },
+				{ ...history, token: { key: `later`, type: `timeline` }, history: none },
+			],
+			removedTimelines: [],
+			transactions: [
+				{ token: increment.token, history: { ...none, append: [outcome] } },
+				{
+					token: { key: `fresh`, type: `transaction` },
+					history: { ...none, append: [outcome] },
+				},
+			],
+			ecology: { nodes: { upsert: [], remove: [`count`] } },
+		},
+		{
+			states: [],
+			removedStates: [`count`],
+			timelines: [],
+			removedTimelines: [`history`],
+			transactions: [
+				{ token: increment.token, history: { start: 0, length: 1, append: [] } },
+			],
+		},
+	]
+	const store = encodeStandaloneFrame({ type: `store`, version: 1, snapshot })
+	const update = (sequence: number) =>
+		encodeStandaloneFrame({
+			type: `store-update`,
+			sequence,
+			update: updates[sequence - 1],
+		})
+	const replies: ((socket: WebSocket) => void)[] = [
+		(socket) => {
+			socket.send(store)
+			socket.send(update(1))
+			socket.send(encodeStandaloneFrame({ type: `edit-error`, message: `No` }))
+			socket.send(update(2))
+			socket.send(encodeStandaloneFrame({ type: `close` }))
+		},
+		(socket) => {
+			socket.send(store)
+			socket.send(update(2))
+		},
+		(socket) => {
+			socket.send(store)
+			socket.send(`["not a frame"`)
+		},
+		() => {},
+	]
+	const server = createServer()
+	const detach = bindDevtoolsSockets(
+		server,
+		`/debug`,
+		() => true,
+		(socket) => {
+			replies.shift()!(socket)
+		},
+	)
+	const address = new URL(`/debug`, await listen(server, detach)).href
+	const recording = await recordRemoteStore(address, token, 60_000)
+	expect(recording).toMatchObject({ ended: `closed`, updates: 2 })
+	expect(recording.after).toMatchObject({
+		states: [],
+		timelines: [{ token: { key: `later` }, history: [] }],
+		transactions: [
+			{ token: { key: `increment` }, history: [outcome] },
+			{ token: { key: `fresh` }, history: [outcome] },
+		],
+	})
+	expect(recording.after.ecology.nodes).toEqual([])
+	expect(recording.outcomes).toEqual([outcome, outcome])
+	for (let unreadable = 0; unreadable < 2; unreadable++)
+		await expect(recordRemoteStore(address, token, 60_000)).rejects.toThrow(
+			/sent an update this CLI cannot read/,
+		)
+	await expect(
+		recordRemoteStore(address, token, 60_000, undefined, 20),
+	).rejects.toThrow(/Timed out/)
+	expect(replies).toHaveLength(0)
 })
 
 it(`validates remote addresses and requires an explicit production grant`, async () => {

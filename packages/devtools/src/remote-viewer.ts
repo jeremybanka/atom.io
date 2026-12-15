@@ -1,36 +1,15 @@
 import { once } from "node:events"
 
-import { WebSocket } from "ws"
+import type { WebSocket } from "ws"
 
 import {
 	bindDevtoolsSockets,
-	DEVTOOLS_ENDPOINT,
-	devtoolsToken,
 	MAX_COMMAND_BYTES,
 	MAX_STORE_FRAME_BYTES,
 	sendWebSocketFrames,
 } from "./devtools-websocket.ts"
-import { DEVTOOLS_SOCKET_PROTOCOL } from "./standalone-wire.ts"
+import { targetConnector } from "./remote-target.ts"
 import { serveViewer, type StandaloneDevtools } from "./viewer-server.ts"
-
-function resolveTarget(address: string): URL {
-	if (!/^(?:https?|wss?):\/\//i.test(address))
-		throw new Error(`Use an HTTP(S) or WebSocket URL for the Devtools target`)
-	const target = new URL(address)
-	if (target.protocol === `https:`) target.protocol = `wss:`
-	if (target.protocol === `http:`) target.protocol = `ws:`
-	if (target.username || target.password || target.search || target.hash)
-		throw new Error(
-			`Use a Devtools target URL without credentials, a query, or a fragment`,
-		)
-	if (
-		target.protocol === `ws:` &&
-		![`localhost`, `127.0.0.1`, `[::1]`].includes(target.hostname)
-	)
-		throw new Error(`Use HTTPS or WSS for a Devtools target outside loopback`)
-	if (target.pathname === `/`) target.pathname = DEVTOOLS_ENDPOINT
-	return target
-}
 
 function relay(upstream: WebSocket, browser: WebSocket): void {
 	const stop = () => {
@@ -67,16 +46,7 @@ export async function serveRemoteViewer(
 	token: string | undefined,
 	port: number,
 ): Promise<StandaloneDevtools> {
-	const target = resolveTarget(address)
-	const authorization = `Bearer ` + devtoolsToken(token)
-	const connect = () =>
-		new WebSocket(target, DEVTOOLS_SOCKET_PROTOCOL, {
-			headers: { authorization },
-			handshakeTimeout: 5_000,
-			followRedirects: false,
-			perMessageDeflate: false,
-			maxPayload: MAX_STORE_FRAME_BYTES,
-		})
+	const connect = targetConnector(address, token)
 
 	// Verify the target before printing a local viewer URL. Each tab gets its own stream.
 	const probe = connect()

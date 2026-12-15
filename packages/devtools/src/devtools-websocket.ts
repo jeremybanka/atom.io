@@ -25,7 +25,7 @@ const MAX_PENDING_BYTES = 8 * 1024 * 1024
 const revision = `number.integer >= 0` as const
 const generate = type({ key: `string`, "watch?": revision })
 const release = type({ key: `string`, watch: revision })
-const panelFrame = generate
+export const panelFrame = generate
 	.merge({ type: `'generate'` })
 	.or(release.merge({ type: `'release'` }))
 	.or({ type: `'observe'`, key: `string`, observed: `boolean` })
@@ -50,6 +50,33 @@ export function devtoolsToken(value: string | undefined): string {
 			`Set ATOM_IO_DEVTOOLS_TOKEN to a nonempty token without whitespace`,
 		)
 	return value
+}
+
+/** The upgrade path an endpoint listens on. */
+export function endpointPath(path = DEVTOOLS_ENDPOINT): string {
+	if (!/^\/(?!\/)[^?#\s]+$/.test(path))
+		throw new Error(
+			`Provide an absolute Devtools WebSocket path without a query or fragment`,
+		)
+	return path
+}
+
+/** Compare a secret to the expected one without leaking where they differ. */
+export function secretCheck(expected: string): (secret: string) => boolean {
+	const digest = createHash(`sha256`).update(devtoolsToken(expected)).digest()
+	return (secret) =>
+		timingSafeEqual(digest, createHash(`sha256`).update(secret).digest())
+}
+
+/** Accept requests that carry the token as a bearer credential. */
+export function bearerCheck(
+	token: string,
+): (request: IncomingMessage) => boolean {
+	const matches = secretCheck(token)
+	return ({ headers }) => {
+		const bearer = /^Bearer (\S+)$/i.exec(headers.authorization ?? ``)?.[1]
+		return !!bearer && matches(bearer)
+	}
 }
 
 export function sendWebSocketFrames(socket: WebSocket, limit: number) {
@@ -165,25 +192,12 @@ export function attachDevtoolsWebSocket(
 		throw new Error(
 			`Devtools WebSocket requires explicit control access in production`,
 		)
-	const path = options.path ?? DEVTOOLS_ENDPOINT
-	if (!/^\/(?!\/)[^?#\s]+$/.test(path))
-		throw new Error(
-			`Provide an absolute Devtools WebSocket path without a query or fragment`,
-		)
-	const expected = createHash(`sha256`)
-		.update(devtoolsToken(options.token))
-		.digest()
+	const path = endpointPath(options.path)
+	const authorized = bearerCheck(options.token)
 	return bindDevtoolsSockets(
 		server,
 		path,
-		({ headers }) => {
-			const bearer = /^Bearer (\S+)$/i.exec(headers.authorization ?? ``)?.[1]
-			return (
-				!!bearer &&
-				canControl() &&
-				timingSafeEqual(expected, createHash(`sha256`).update(bearer).digest())
-			)
-		},
+		(request) => canControl() && authorized(request),
 		(socket) => {
 			try {
 				exposeWholeStore(

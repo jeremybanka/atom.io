@@ -23,6 +23,11 @@ import RemoteDevelopment from "./exhibits/remote-development.ts" with {
 import RemoteControlHost from "./exhibits/remote-control-host.ts" with {
   type: "code",
 };
+import Terminal from "./exhibits/terminal.sh" with { type: "code" };
+import TerminalTarget from "./exhibits/terminal-target.sh" with { type: "code" };
+import TerminalStores from "./exhibits/terminal-stores.sh" with { type: "code" };
+import ViteBridge from "./exhibits/vite.config.ts" with { type: "code" };
+import Bridge from "./exhibits/bridge.ts" with { type: "code" };
 import WorkerMain from "./exhibits/worker/main.ts" with { type: "code" };
 import WorkerStore from "./exhibits/worker/worker.ts" with { type: "code" };
 import WorkerDemo from "./exhibits/worker/demo.sh" with { type: "code" };
@@ -71,9 +76,49 @@ Use attachDevtoolsWebSocket from @atom.io/devtools/standalone to add a control e
 
 For a local language server, bind its HTTP listener to loopback alongside its LSP transport. For a deployed app, use the HTTP server behind your HTTPS proxy and enable WebSocket upgrades on the endpoint. Call the returned function to detach the endpoint and disconnect its clients when access ends.
 
-Set ATOM_IO_DEVTOOLS_TOKEN in the CLI environment to the same token and pass the target URL as its argument. For example, run pnpm exec atom-io-devtools http://127.0.0.1:4319 for a local listener or supply the HTTPS origin of a deployed service. The CLI uses /atom-io-devtools when the URL has no path. If you configure a different path on the host, include it in the URL. Use HTTPS or WSS for any target outside loopback.
+Set ATOM_IO_DEVTOOLS_TOKEN in the command's environment to the same token, then open the viewer with the gui command of the atom.io command described below. Name the target with --target: a local listener such as http://127.0.0.1:4319, or the HTTPS origin of a deployed service. The command uses /atom-io-devtools when the URL has no path. If you configure a different path on the host, include it in the URL. Use HTTPS or WSS for any target outside loopback.
 
-The CLI verifies the target connection and prints a private loopback URL for the browser. The local viewer uses an available port by default. Pass --port to choose one. The CLI forwards store updates and commands between the browser and the target over WebSockets. The browser can edit supported state, evaluate selectors, and move timelines under the existing remote control rules.
+The gui command verifies the target connection and prints a private loopback URL for the browser. The local viewer uses an available port by default. Pass --port to choose one. The command forwards store updates and commands between the browser and the target over WebSockets. The browser can edit supported state, evaluate selectors, and move timelines under the existing remote control rules.
+
+## The atom.io command
+
+The atom.io package provides a command named atom.io, and this package provides what it runs. Install both in a project, then run the command through your package manager. It finds the @atom.io/devtools installed in the project and runs that version's commands, so the command and the store it reads always agree. Run it with --help to list the commands and options of the installed version.
+
+<Terminal />
+
+The snapshot command lists every state with a short preview of its cached value, its observer count, and its direct dependencies, followed by families, transactions, and timelines. The get command prints one state's full cached value, what it depends on, what reads it, and the transactions and timelines that touch it. The trace command prints the dependency tree from one state up to its root atoms. The record command stays connected for --for seconds, ten by default, then prints the transactions that ran with their writes, the values each changed state passed through, the states created and removed, and each timeline's movement. Interrupt it to end the recording early and print what it holds. Use --filter and --limit to narrow long output. Output is text by default and JSON with --json. The gui command opens the browser viewer described above.
+
+These reading commands send the target no commands, so they change no state and evaluate no selector. A selector that has not been evaluated prints as uncached, and its dependencies stay unknown until something reads it. The target records what a transaction writes only while a client is connected, so snapshot and get list those writes once a viewer or a recording has observed the transaction run.
+
+### Choose a target
+
+Every command reads one store. Name its target with --target, or -t for short. Without it, the command uses ATOM_IO_DEVTOOLS_TARGET from the environment. Without that, it uses the bridge of a dev server running in the project, which the next section sets up. A target you name takes its token from ATOM_IO_DEVTOOLS_TOKEN.
+
+<TerminalTarget />
+
+### Read a store in a browser tab
+
+A store in a browser page cannot accept a connection, so the page connects out to a relay on your dev server and the command reaches the store through it. With Vite, add the plugin from @atom.io/devtools/vite.
+
+<ViteBridge />
+
+The plugin runs only in the dev server and adds nothing to a build. It hosts the relay on the dev server, connects every page the server serves, and reconnects a page when the server restarts. Each page exposes atom.io's implicit store. While the server runs, the plugin keeps the relay's address and a generated token in node_modules/.atom.io/devtools.json, a file only your user can read. A command started anywhere in the project finds that file, so it needs no target and no token.
+
+A page grants inspect access by default: commands and the viewer can read its store but cannot edit it, evaluate a selector, or move a timeline. Pass access set to control to the plugin to let the viewer do those.
+
+The stores command lists the pages connected to the relay. With one page connected, every command reads that page. With several, pass the id of one to --store, or -s for short. An id stays with its tab when the tab reloads.
+
+<TerminalStores />
+
+For a store other than the implicit one, or a dev server other than Vite, connect the page yourself with connectDevtoolsBridge from @atom.io/devtools/bridge and host the relay with attachDevtoolsRelay from @atom.io/devtools/standalone. The relay takes the token that commands present and a second secret that it accepts only from pages served from its own origin. Pass that page secret to the page in the token query parameter of the relay's page URL, which is /atom-io-devtools/page on your server. The bridge refuses a production store.
+
+<Bridge />
+
+### The earlier command name
+
+The atom-io-devtools command that this package shipped before remains, and takes the same commands and options. Given a target URL as its only argument, it still opens the viewer.
+
+The package ships an atom-io-devtools agent skill covering these commands. pnpm can link it after you approve it.
 
 ## Web Worker stores
 

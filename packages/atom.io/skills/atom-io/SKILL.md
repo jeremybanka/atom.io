@@ -18,6 +18,10 @@ These paths are relative to `docs/` in the installed package.
 - `pages/remote-data.md` covers queries, RPC-backed state, and loading flows.
 - `pages/typesafe-router.md` covers typed routing with TreeTrunks.
 
+## Inspect a running store
+
+This package's `atom.io` command prints a running store's live state, dependency traces, and what a transaction wrote. It runs with the `@atom.io/devtools` installed in the project, and reaches a browser tab through the dev server or a Node process through its Devtools endpoint. Use that package's `atom-io-devtools` skill, or run `atom.io --help` through the project's package manager.
+
 ## Work with loadables
 
 - In React, read with `useLoadable` during render to observe and hydrate the state.

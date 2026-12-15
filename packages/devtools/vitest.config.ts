@@ -18,21 +18,28 @@ const config = defineOurVitestConfig({
 })
 config.root = import.meta.dirname
 config.plugins = [spa({ include: /\/(?:devtools|spa)\/.*\.tsx$/ })]
-const socketsTest = `__tests__/standalone-remote.test.ts`
+// These tests open sockets, signal processes, or replace modules that the tests of the
+// first project also load, so each runs in a process of its own.
+const socketsTests = [
+	`__tests__/standalone-remote.test.ts`,
+	`__tests__/bridge-relay.test.ts`,
+	`__tests__/discovery.test.ts`,
+	`__tests__/vite.test.ts`,
+]
 config.test!.projects = [
 	{
 		extends: true,
 		test: {
 			name: `devtools`,
 			include: [`__tests__/**/*.test.{ts,tsx}`],
-			exclude: [...configDefaults.exclude, socketsTest],
+			exclude: [...configDefaults.exclude, ...socketsTests],
 		},
 	},
 	{
 		extends: true,
 		test: {
 			name: `devtools-sockets`,
-			include: [socketsTest],
+			include: socketsTests,
 			environment: `node`,
 			pool: `forks`,
 		},

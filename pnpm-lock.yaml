@@ -498,6 +498,9 @@ importers:
       lasertag:
         specifier: 0.10.1
         version: 0.10.1(@solidjs/web@2.0.5(solid-js@2.0.5))(@types/react@19.3.3)(arktype@3.0.6)(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(happy-dom@21.0.4)(preact@11.3.0)(solid-js@2.0.5)(supports-color@10.2.2)
+      local-pkg:
+        specifier: 2.0.0
+        version: 2.0.0
       playwright:
         specifier: 1.66.0
         version: 1.66.0
@@ -689,6 +692,9 @@ importers:
       typescript:
         specifier: 7.0.2
         version: 7.0.2
+      vite:
+        specifier: 8.4.2
+        version: 8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))

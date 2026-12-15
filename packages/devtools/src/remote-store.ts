@@ -85,7 +85,9 @@ function copyEvent<T extends RecordedEvent>(
 	event: T,
 	transferValue: (value: unknown) => unknown,
 ): T {
-	const copy = { ...event }
+	// A timeline's transaction outcome holds its group under a symbol key, which the
+	// standalone wire cannot encode. Its sequence travels as timelineOutcomeSequence.
+	const copy = Object.fromEntries(Object.entries(event)) as T
 	const sequence = historyOutcomeSequence(event)
 	if (sequence !== undefined) copy.timelineOutcomeSequence = sequence
 	if (`subEvents` in copy)
@@ -112,7 +114,7 @@ function visible(key: string): boolean {
 /** Owns subscriptions and state operations for a fully exposed Silo. */
 export function exposeWholeStore(
 	transport: DevtoolsStoreTransport,
-	silo: Silo,
+	silo: Pick<Silo, `getState` | `redo` | `setState` | `store` | `undo`>,
 	control: boolean,
 	prepareValue?: (value: unknown) => unknown,
 ): () => void {

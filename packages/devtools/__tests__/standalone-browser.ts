@@ -32,7 +32,9 @@ try {
 	const cli = spawn(
 		process.execPath,
 		[
-			fileURLToPath(new URL(`../dist/cli.js`, import.meta.url)),
+			fileURLToPath(new URL(`../dist/bin.js`, import.meta.url)),
+			`gui`,
+			`--target`,
 			`http://127.0.0.1:` + address.port,
 		],
 		{

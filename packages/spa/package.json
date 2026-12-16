@@ -209,7 +209,7 @@
 		"eslint": "10.17.0",
 		"happy-dom": "21.0.4",
 		"konva": "10.14.0",
-		"motion": "15.0.2",
+		"motion": "15.0.3",
 		"playwright": "1.66.0",
 		"preact": "11.3.0",
 		"resumability": "workspace:*",

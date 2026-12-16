@@ -35,7 +35,7 @@
 		"@babel/types": "8.1.8",
 		"@pierre/highlights": "0.7.0",
 		"@solidjs/web": "2.0.5",
-		"astro": "7.5.1",
+		"astro": "7.5.2",
 		"atom.io": "workspace:*",
 		"motion": "15.0.3",
 		"react": "19.3.1",

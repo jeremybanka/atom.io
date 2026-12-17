@@ -1525,8 +1525,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/resumability
       reylo:
-        specifier: 0.11.1
-        version: 0.11.1
+        specifier: 0.12.0
+        version: 0.12.0
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -4127,47 +4127,47 @@ packages:
   '@quansync/fs@1.0.0':
     resolution: {integrity: sha512-4TJ3DFtlf1L5LDMaM6CanJ/0lckGNtJcMjQ1NAV6zDmA0tEHKZtxNKin8EgPaVX1YzljbxckyT2tJrpQKAtngQ==}
 
-  '@reylosql/engine-darwin-arm64@0.11.1':
-    resolution: {integrity: sha512-aNYPvws1PP6JipZYDI1Vc2qGU2CU/A2DtjQl0ABsSxnZaFMQuhODBiBendKfLCHNpmfekBmwngns/kkKr6MDZw==}
+  '@reylosql/engine-darwin-arm64@0.12.0':
+    resolution: {integrity: sha512-Kt4zVPIkzmSjjfYqlO39YjbD1T5NBbLEawUJbH1dadxEP8fhzwXLHMD9081aFqNjZY60vGs9v/M3la9h7+nPYQ==}
     cpu: [arm64]
     os: [darwin]
 
-  '@reylosql/engine-darwin-x64@0.11.1':
-    resolution: {integrity: sha512-Et/mRCjSzD7D6yyAsnXn4duHEQdjnwS6QrkrGbp2Pe3z4RAW+zCIoinpzOrMGaXu9OtrlZjYI9kOf6xciZK4aQ==}
+  '@reylosql/engine-darwin-x64@0.12.0':
+    resolution: {integrity: sha512-cLw9C/01Q0WE34fQ2RRJcTxZjNakhTYGc0tQQx/8DR//TEVkjm7RI27+8zt2DVhEOr9t8VFGN/SNRJlJI7CAnQ==}
     cpu: [x64]
     os: [darwin]
 
-  '@reylosql/engine-linux-arm64-musl@0.11.1':
-    resolution: {integrity: sha512-5vJ5xdv9DU1qsdnljkk6emN/722o5TVkVFPamG9/SerT7/kKzmEcgABK3T3gDsM6eCEMXn47BPnHe2wza2W03g==}
+  '@reylosql/engine-linux-arm64-musl@0.12.0':
+    resolution: {integrity: sha512-ar0gskcWRHwp15RW50EHmhjgjYK3CiewvSa/J8TMu2eQ1E5MPFvuUPEnFxVvQXo8tVydVp8PolX6u/tn6dM7kQ==}
     cpu: [arm64]
     os: [linux]
     libc: [musl]
 
-  '@reylosql/engine-linux-arm64@0.11.1':
-    resolution: {integrity: sha512-EfuSQ1w6BVzjrZbUYnZgXo1JjJ0RVyaUYZDUrn1u4zzADTafdiSXqx2ZLTlcjY4TttMA4lqYawNiZehpEfgYsA==}
+  '@reylosql/engine-linux-arm64@0.12.0':
+    resolution: {integrity: sha512-N3765OBnvwwb+ZV5UjgSqum2LCpr2XOqPjZmyZKAUBlum1dhw5q+fNWC50EswKd/jNIWepeSvBLIV4NX+Y3vEw==}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
 
-  '@reylosql/engine-linux-x64-musl@0.11.1':
-    resolution: {integrity: sha512-SdTUDaLH0yImbIqIWaKt6ngaphE6Y/+JcTYSx32PdyO616p8xc/E+riCn4XvJHN0M/tpNU8LtRiYeKyyAI6xNw==}
+  '@reylosql/engine-linux-x64-musl@0.12.0':
+    resolution: {integrity: sha512-kA/Xy8QwfZBOBW/efFTvAvB54Evv5lJTiZfSQtpSQLm01DizWT13a+kA7MAb8llSoxHgWOhzG//Cgq5axt/X6w==}
     cpu: [x64]
     os: [linux]
     libc: [musl]
 
-  '@reylosql/engine-linux-x64@0.11.1':
-    resolution: {integrity: sha512-+X8gfozch4uxzVF569NBcJe6F1Xd6xFy+woUfwPNL5EcaT/obdfvzo2nRw6NhwxzYuaNR8pzoHLgTuPAKVm+1Q==}
+  '@reylosql/engine-linux-x64@0.12.0':
+    resolution: {integrity: sha512-mSYs/Z8BGrQ3IQz+9chkaMNMBEzyOlV3yWMfqdSv7PfIqoAl2rVglOh16oh8PoZE63oSm0348wthqYfJKliCeA==}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
 
-  '@reylosql/engine-win32-arm64@0.11.1':
-    resolution: {integrity: sha512-rt3IE5T5vajDicfG4BK9SLyZCwTuxD8zaeWMfkS5NIRZzm4Zgx/zerZM5YzX30xAGMbT9aRwXhjlQgxYU2ncNQ==}
+  '@reylosql/engine-win32-arm64@0.12.0':
+    resolution: {integrity: sha512-ajDkvdIOn0GBEeamPSy3bXuzsWUQvm7V71v3Zrmox7hBbOsl7H2+lEYKOY9/N/J6jMQYsQdTW9GCzD4yIUv03g==}
     cpu: [arm64]
     os: [win32]
 
-  '@reylosql/engine-win32-x64@0.11.1':
-    resolution: {integrity: sha512-wvaCw6dN9bHKnW1f+iY9ygMropFfgGsG/Mj4u0hvIKm8eh/0mwE0mIdSvOWz2JS0Cl4mAP9yOgocyY6egufONw==}
+  '@reylosql/engine-win32-x64@0.12.0':
+    resolution: {integrity: sha512-4PT3FkX2tubKZYim5ueLmUkWM25mX/oZT7oucIQy9w9+ClW5ct942T74m62Zt3idmTJG5QgYmwVNEOnnZ7eA7A==}
     cpu: [x64]
     os: [win32]
 
@@ -7938,8 +7938,8 @@ packages:
     resolution: {integrity: sha512-g6QUff04oZpHs0eG5p83rFLhHeV00ug/Yf9nZM6fLeUrPguBTkTQOdpAWWspMh55TZfVQDPaN3NQJfbVRAxdIw==}
     engines: {iojs: '>=1.0.0', node: '>=0.10.0'}
 
-  reylo@0.11.1:
-    resolution: {integrity: sha512-dl7BwR9MlxCIyFpLNCRJ8z9DQSDeAMPEH1xRk1iyP3SyHh8qkQj1EY8m2Pbo2gdkiNIwc1785po2X9ZzuFlBhQ==}
+  reylo@0.12.0:
+    resolution: {integrity: sha512-m5j0dfx5rCHfRQsSZwMOWJht8UAOkLfHfVdUgzVYMb7saZIV7AkKRkpYCa7V9TXjU9DxjhsN/uLEw0vsWde6eA==}
     engines: {node: '>=24'}
     hasBin: true
     peerDependencies:
@@ -11449,28 +11449,28 @@ snapshots:
     dependencies:
       quansync: 1.0.0
 
-  '@reylosql/engine-darwin-arm64@0.11.1':
+  '@reylosql/engine-darwin-arm64@0.12.0':
     optional: true
 
-  '@reylosql/engine-darwin-x64@0.11.1':
+  '@reylosql/engine-darwin-x64@0.12.0':
     optional: true
 
-  '@reylosql/engine-linux-arm64-musl@0.11.1':
+  '@reylosql/engine-linux-arm64-musl@0.12.0':
     optional: true
 
-  '@reylosql/engine-linux-arm64@0.11.1':
+  '@reylosql/engine-linux-arm64@0.12.0':
     optional: true
 
-  '@reylosql/engine-linux-x64-musl@0.11.1':
+  '@reylosql/engine-linux-x64-musl@0.12.0':
     optional: true
 
-  '@reylosql/engine-linux-x64@0.11.1':
+  '@reylosql/engine-linux-x64@0.12.0':
     optional: true
 
-  '@reylosql/engine-win32-arm64@0.11.1':
+  '@reylosql/engine-win32-arm64@0.12.0':
     optional: true
 
-  '@reylosql/engine-win32-x64@0.11.1':
+  '@reylosql/engine-win32-x64@0.12.0':
     optional: true
 
   '@rolldown/binding-android-arm-eabi@1.2.15':
@@ -15636,16 +15636,16 @@ snapshots:
 
   reusify@1.1.0: {}
 
-  reylo@0.11.1:
+  reylo@0.12.0:
     optionalDependencies:
-      '@reylosql/engine-darwin-arm64': 0.11.1
-      '@reylosql/engine-darwin-x64': 0.11.1
-      '@reylosql/engine-linux-arm64': 0.11.1
-      '@reylosql/engine-linux-arm64-musl': 0.11.1
-      '@reylosql/engine-linux-x64': 0.11.1
-      '@reylosql/engine-linux-x64-musl': 0.11.1
-      '@reylosql/engine-win32-arm64': 0.11.1
-      '@reylosql/engine-win32-x64': 0.11.1
+      '@reylosql/engine-darwin-arm64': 0.12.0
+      '@reylosql/engine-darwin-x64': 0.12.0
+      '@reylosql/engine-linux-arm64': 0.12.0
+      '@reylosql/engine-linux-arm64-musl': 0.12.0
+      '@reylosql/engine-linux-x64': 0.12.0
+      '@reylosql/engine-linux-x64-musl': 0.12.0
+      '@reylosql/engine-win32-arm64': 0.12.0
+      '@reylosql/engine-win32-x64': 0.12.0
 
   rolldown-plugin-dts@0.31.0(rolldown@1.5.0)(typescript@6.0.3):
     dependencies:

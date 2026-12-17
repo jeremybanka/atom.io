@@ -225,8 +225,8 @@ importers:
         specifier: 0.31.1
         version: 0.31.1
       '@dprint/oxc':
-        specifier: 0.55.0
-        version: 0.55.0
+        specifier: 0.56.0
+        version: 0.56.0
       '@dprint/toml':
         specifier: 0.11.3
         version: 0.11.3
@@ -1110,8 +1110,8 @@ importers:
         specifier: 0.31.1
         version: 0.31.1
       '@dprint/oxc':
-        specifier: 0.55.0
-        version: 0.55.0
+        specifier: 0.56.0
+        version: 0.56.0
       '@preact/preset-vite':
         specifier: 2.10.6
         version: 2.10.6(@babel/core@7.29.7(supports-color@10.2.2))(preact@11.3.0)(supports-color@10.2.2)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -1210,8 +1210,8 @@ importers:
         specifier: 0.31.1
         version: 0.31.1
       '@dprint/oxc':
-        specifier: 0.55.0
-        version: 0.55.0
+        specifier: 0.56.0
+        version: 0.56.0
       '@preact/preset-vite':
         specifier: 2.10.6
         version: 2.10.6(@babel/core@7.29.7(supports-color@10.2.2))(preact@11.3.0)(supports-color@10.2.2)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -1283,8 +1283,8 @@ importers:
         specifier: 0.31.1
         version: 0.31.1
       '@dprint/oxc':
-        specifier: 0.55.0
-        version: 0.55.0
+        specifier: 0.56.0
+        version: 0.56.0
       '@types/node':
         specifier: 26.6.12
         version: 26.6.12
@@ -1377,8 +1377,8 @@ importers:
         specifier: 0.31.1
         version: 0.31.1
       '@dprint/oxc':
-        specifier: 0.55.0
-        version: 0.55.0
+        specifier: 0.56.0
+        version: 0.56.0
       '@playwright/test':
         specifier: 1.66.0
         version: 1.66.0
@@ -1468,8 +1468,8 @@ importers:
         specifier: 0.31.1
         version: 0.31.1
       '@dprint/oxc':
-        specifier: 0.55.0
-        version: 0.55.0
+        specifier: 0.56.0
+        version: 0.56.0
       '@solidjs/vite-plugin':
         specifier: 3.0.1
         version: 3.0.1(@babel/core@8.1.8)(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -2363,8 +2363,8 @@ packages:
   '@dprint/markdown@0.31.1':
     resolution: {integrity: sha512-jaQTbt27O6OOnlf3q7aHF8syfmyzFwdwFB0Etch/WK7JlUn9lWGyxKwUgsJa0xiYeDF3qtGOjgB1du+m0PLGuA==}
 
-  '@dprint/oxc@0.55.0':
-    resolution: {integrity: sha512-qTICdIaVId3o9xNlZ9zo6josgcA0xXMgqT/Y4BLc4GN7N99DdF6DGPiM3ugYyOxW0HdJZt3mMHRyt2PnFc5A/A==}
+  '@dprint/oxc@0.56.0':
+    resolution: {integrity: sha512-yU5cakCUKlH6M5i1dSv4hFSbS6A5etT6rosg62suXcVMSIIsfi09AnI1RLJVEPKeSvof09GmM5xME0Tj6xLoSQ==}
 
   '@dprint/toml@0.11.3':
     resolution: {integrity: sha512-1K8lSK2UzsI5O6zPdq2/6zbN4LA4ghrnZ10/1c6mFdT5DYOT9YLrx41nC0OQlUxTVgw+rsHyqg5M8RBeBy1GmQ==}
@@ -9902,7 +9902,7 @@ snapshots:
 
   '@dprint/markdown@0.31.1': {}
 
-  '@dprint/oxc@0.55.0': {}
+  '@dprint/oxc@0.56.0': {}
 
   '@dprint/toml@0.11.3': {}
 

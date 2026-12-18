@@ -315,8 +315,8 @@ importers:
         specifier: 2.11.17
         version: 2.11.17
       typescript:
-        specifier: 7.0.2
-        version: 7.0.2
+        specifier: 7.1.2
+        version: 7.1.2
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -415,8 +415,8 @@ importers:
         specifier: 0.6.12
         version: 0.6.12(react@19.3.1)
       typescript:
-        specifier: 7.0.2
-        version: 7.0.2
+        specifier: 7.1.2
+        version: 7.1.2
 
   packages/atom.io:
     devDependencies:
@@ -449,7 +449,7 @@ importers:
         version: 11.0.7(@vitest/browser-playwright@5.1.2)(@vitest/browser@5.1.2)(react@19.3.1)(storybook@11.0.7(@types/react@19.3.4)(react@19.3.1))(vitest@5.1.2)
       '@storybook/react-vite':
         specifier: 11.0.7
-        version: 11.0.7(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-docgen@8.0.5(supports-color@10.2.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@11.0.7(@types/react@19.3.4)(react@19.3.1))(typescript@7.0.2)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+        version: 11.0.7(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-docgen@8.0.5(supports-color@10.2.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@11.0.7(@types/react@19.3.4)(react@19.3.1))(typescript@7.1.2)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
       '@tanstack/react-query':
         specifier: 5.108.8
         version: 5.108.8(@types/react@19.3.4)(react@19.3.1)
@@ -518,7 +518,7 @@ importers:
         version: 19.3.1(react@19.3.1)
       recoverage:
         specifier: 0.1.20
-        version: 0.1.20(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.7)
+        version: 0.1.20(supports-color@10.2.2)(typescript@7.1.2)(zod@4.6.7)
       solid-js:
         specifier: 2.0.5
         version: 2.0.5
@@ -533,10 +533,10 @@ importers:
         version: 0.1.13
       tsdown:
         specifier: 0.23.10
-        version: 0.23.10(@tsdown/css@0.23.10)(typescript@7.0.2)
+        version: 0.23.10(@tsdown/css@0.23.10)(typescript@7.1.2)
       typescript:
-        specifier: 7.0.2
-        version: 7.0.2
+        specifier: 7.1.2
+        version: 7.1.2
       typescript-eslint:
         specifier: 8.76.0
         version: 8.76.0(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)
@@ -600,10 +600,10 @@ importers:
         version: 10.17.0(jiti@2.7.0)(supports-color@11.0.0)
       tsdown:
         specifier: 0.23.10
-        version: 0.23.10(@tsdown/css@0.23.10)(typescript@7.0.2)
+        version: 0.23.10(@tsdown/css@0.23.10)(typescript@7.1.2)
       typescript:
-        specifier: 7.0.2
-        version: 7.0.2
+        specifier: 7.1.2
+        version: 7.1.2
 
   packages/devtools:
     dependencies:
@@ -637,7 +637,7 @@ importers:
         version: 0.1.0(breakage@0.10.3(supports-color@10.2.2)(zod@4.6.7))
       '@tsdown/css':
         specifier: 0.23.10
-        version: 0.23.10(jiti@2.7.0)(postcss@8.5.35)(tsdown@0.23.10)(typescript@7.0.2)(yaml@2.9.1)
+        version: 0.23.10(jiti@2.7.0)(postcss@8.5.35)(tsdown@0.23.10)(typescript@7.1.2)(yaml@2.9.1)
       '@types/node':
         specifier: 26.6.12
         version: 26.6.12
@@ -685,10 +685,10 @@ importers:
         version: 19.3.1(react@19.3.1)
       tsdown:
         specifier: 0.23.10
-        version: 0.23.10(@tsdown/css@0.23.10)(typescript@7.0.2)
+        version: 0.23.10(@tsdown/css@0.23.10)(typescript@7.1.2)
       typescript:
-        specifier: 7.0.2
-        version: 7.0.2
+        specifier: 7.1.2
+        version: 7.1.2
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -778,13 +778,13 @@ importers:
         version: 19.3.1(react@19.3.1)
       recoverage:
         specifier: 0.1.20
-        version: 0.1.20(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.7)
+        version: 0.1.20(supports-color@10.2.2)(typescript@7.1.2)(zod@4.6.7)
       tsdown:
         specifier: 0.23.10
-        version: 0.23.10(@tsdown/css@0.23.10)(typescript@7.0.2)
+        version: 0.23.10(@tsdown/css@0.23.10)(typescript@7.1.2)
       typescript:
-        specifier: 7.0.2
-        version: 7.0.2
+        specifier: 7.1.2
+        version: 7.1.2
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -802,10 +802,10 @@ importers:
         version: link:../spa
       '@lexical/react':
         specifier: 0.54.0
-        version: 0.54.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2)
+        version: 0.54.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.1.2)
       '@lexical/selection':
         specifier: 0.54.0
-        version: 0.54.0(typescript@7.0.2)
+        version: 0.54.0(typescript@7.1.2)
       '@testing-library/dom':
         specifier: 10.4.2
         version: 10.4.2
@@ -838,7 +838,7 @@ importers:
         version: 21.0.4
       lexical:
         specifier: 0.54.0
-        version: 0.54.0(typescript@7.0.2)
+        version: 0.54.0(typescript@7.1.2)
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -847,7 +847,7 @@ importers:
         version: 19.3.1(react@19.3.1)
       recoverage:
         specifier: 0.1.20
-        version: 0.1.20(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.7)
+        version: 0.1.20(supports-color@10.2.2)(typescript@7.1.2)(zod@4.6.7)
       socket.io:
         specifier: 4.8.4
         version: 4.8.4(supports-color@10.2.2)
@@ -859,10 +859,10 @@ importers:
         version: 2.0.5
       tsdown:
         specifier: 0.23.10
-        version: 0.23.10(@tsdown/css@0.23.10)(typescript@7.0.2)
+        version: 0.23.10(@tsdown/css@0.23.10)(typescript@7.1.2)
       typescript:
-        specifier: 7.0.2
-        version: 7.0.2
+        specifier: 7.1.2
+        version: 7.1.2
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -920,10 +920,10 @@ importers:
         version: 1.66.0
       tsdown:
         specifier: 0.23.10
-        version: 0.23.10(@tsdown/css@0.23.10)(typescript@7.0.2)
+        version: 0.23.10(@tsdown/css@0.23.10)(typescript@7.1.2)
       typescript:
-        specifier: 7.0.2
-        version: 7.0.2
+        specifier: 7.1.2
+        version: 7.1.2
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -956,7 +956,7 @@ importers:
         version: 21.0.4
       recoverage:
         specifier: 0.1.20
-        version: 0.1.20(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.7)
+        version: 0.1.20(supports-color@10.2.2)(typescript@7.1.2)(zod@4.6.7)
       solid-js:
         specifier: 2.0.5
         version: 2.0.5
@@ -965,10 +965,10 @@ importers:
         version: solid-js@1.9.21
       tsdown:
         specifier: 0.23.10
-        version: 0.23.10(@tsdown/css@0.23.10)(typescript@7.0.2)
+        version: 0.23.10(@tsdown/css@0.23.10)(typescript@7.1.2)
       typescript:
-        specifier: 7.0.2
-        version: 7.0.2
+        specifier: 7.1.2
+        version: 7.1.2
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -1011,7 +1011,7 @@ importers:
         version: 11.0.7(storybook@11.0.7(@types/react@19.3.4)(react@19.3.1))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
       '@tsdown/css':
         specifier: 0.23.10
-        version: 0.23.10(jiti@2.7.0)(postcss@8.5.35)(tsdown@0.23.10)(typescript@7.0.2)(yaml@2.9.1)
+        version: 0.23.10(jiti@2.7.0)(postcss@8.5.35)(tsdown@0.23.10)(typescript@7.1.2)(yaml@2.9.1)
       '@types/node':
         specifier: 26.6.12
         version: 26.6.12
@@ -1065,10 +1065,10 @@ importers:
         version: 0.187.0
       tsdown:
         specifier: 0.23.10
-        version: 0.23.10(@tsdown/css@0.23.10)(typescript@7.0.2)
+        version: 0.23.10(@tsdown/css@0.23.10)(typescript@7.1.2)
       typescript:
-        specifier: 7.0.2
-        version: 7.0.2
+        specifier: 7.1.2
+        version: 7.1.2
       vite:
         specifier: 8.4.4
         version: 8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
@@ -1511,10 +1511,10 @@ importers:
         version: link:../../packages/spa
       '@trpc/client':
         specifier: 11.36.17
-        version: 11.36.17(@trpc/server@11.36.17(@types/ws@8.18.2)(typescript@7.1.0-dev.20261202.1))(typescript@7.1.0-dev.20261202.1)
+        version: 11.36.17(@trpc/server@11.36.17(@types/ws@8.18.2)(typescript@7.1.2))(typescript@7.1.2)
       '@trpc/server':
         specifier: 11.36.17
-        version: 11.36.17(@types/ws@8.18.2)(typescript@7.1.0-dev.20261202.1)
+        version: 11.36.17(@types/ws@8.18.2)(typescript@7.1.2)
       astro:
         specifier: 7.5.2
         version: 7.5.2(@astrojs/markdown-remark@7.4.0(supports-color@10.2.2))(@azure/identity@4.13.2(supports-color@10.2.2))(@types/node@26.6.12)(@typescript-eslint/types@8.76.0)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
@@ -1550,8 +1550,8 @@ importers:
         specifier: 1.66.0
         version: 1.66.0
       typescript:
-        specifier: 7.1.0-dev.20261202.1
-        version: 7.1.0-dev.20261202.1
+        specifier: 7.1.2
+        version: 7.1.2
       vite:
         specifier: 8.4.4
         version: 8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
@@ -5176,6 +5176,18 @@ packages:
     cpu: [ppc64]
     os: [aix]
 
+  '@typescript/typescript-aix-ppc64@7.1.2':
+    resolution: {integrity: sha512-YsNgZa+GznqU44qLeZgixR7cwSCJO9WHuI0bf7CtPV8Z1knfzy5kIU/I+P5b4BLtNNLyz6OAbDHLzCFN+jJLpg==}
+    engines: {node: '>=16.20.0'}
+    cpu: [ppc64]
+    os: [aix]
+
+  '@typescript/typescript-android-arm64@7.1.2':
+    resolution: {integrity: sha512-n2PyVOnlJtU4vqVxi2U3DknIcKjuGwGgXBiOjo3UOmF2isK3a14iZGTeNBjUZSGcmaU2t8OBuEXOtq3oPv5Iqw==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [android]
+
   '@typescript/typescript-darwin-arm64@7.0.2':
     resolution: {integrity: sha512-gowzar9MwS/aRWp6f3a4KUqzRjAZjOsmGNCM6LcTgXum+dBfgsBVMN+AgvOCCbguXyick6LJhpBszxMebJ8syA==}
     engines: {node: '>=16.20.0'}
@@ -5190,6 +5202,12 @@ packages:
 
   '@typescript/typescript-darwin-arm64@7.1.0-dev.20261202.1':
     resolution: {integrity: sha512-OC7P6SdrYo82xE+x3XUMBUONFMyM5vjAWIQrCAnt9HpmVbjpXw9Dqqd0dr+o+OdlSUAjSCwAiuNeGenc6Ps5Dg==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@typescript/typescript-darwin-arm64@7.1.2':
+    resolution: {integrity: sha512-ROVgh8dtipoZEPF/9iT0KXjmSYYqEvJkE0lZ04hCOXuJM7aaZk/cqorkjTTxTg5flNNmgTkinIMKLso7xsqQAA==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [darwin]
@@ -5212,14 +5230,32 @@ packages:
     cpu: [x64]
     os: [darwin]
 
+  '@typescript/typescript-darwin-x64@7.1.2':
+    resolution: {integrity: sha512-M6lYqP/RRk/R7qhC1/1w529Ta9j+xPmPC07VVqJffPRDcSeV6gapFu3z6kpjv8pt5D3ukjjonG7OZ+6laa4A9Q==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [darwin]
+
   '@typescript/typescript-freebsd-arm64@7.0.2':
     resolution: {integrity: sha512-W5NH4y/J0plIIS5b2xvTEkU7JFxyqdMAOgf+Ilhl0vHQXKO5dZoxd+C/jEtq56c4F3wk71RB4BMRQ2XdI+bwYQ==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [freebsd]
 
+  '@typescript/typescript-freebsd-arm64@7.1.2':
+    resolution: {integrity: sha512-HwXqnoIqGZw5Tqkg6rErOfs2LSsvQDJ1+QwoPVVVlS5UI9mUIc0/h+yAO6guvSn4gg9RqfcvxP2kcIIV4CxGGw==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [freebsd]
+
   '@typescript/typescript-freebsd-x64@7.0.2':
     resolution: {integrity: sha512-UMGDx5sTpzNw3WiPebH7l90IWfJggEd+egHt/q6p7/Cm3zqoV7VxkGXt+3DxPIw8CcmvAB0j3sVVfbhX+M4Tpw==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [freebsd]
+
+  '@typescript/typescript-freebsd-x64@7.1.2':
+    resolution: {integrity: sha512-rrb0b6dPAgqvLCu6/dz7+urwmnikpWlbo7f75GjZTL1yZzM0KTiDH3o+2uKorWW0U2+EoUHnzDxMKKWOFXB/0A==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [freebsd]
@@ -5242,6 +5278,12 @@ packages:
     cpu: [arm64]
     os: [linux]
 
+  '@typescript/typescript-linux-arm64@7.1.2':
+    resolution: {integrity: sha512-zq0kYEeJC23DfgGqh8muxOJEAhNxbWpsHpjz1iSex7sO7mX5tGZsLPmIGQO7IkJPQYNLxSQRX4FHpvH094uT1w==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [linux]
+
   '@typescript/typescript-linux-arm@7.0.2':
     resolution: {integrity: sha512-gffT3xPz9sR7j/YJExkyPntrI0P2EP9XbOyWzth2/Gs0RstK+90RBcO0ncXoXy/beYll1SXw846Nf2zdnEz0QQ==}
     engines: {node: '>=16.20.0'}
@@ -5260,8 +5302,20 @@ packages:
     cpu: [arm]
     os: [linux]
 
+  '@typescript/typescript-linux-arm@7.1.2':
+    resolution: {integrity: sha512-FyanH4+/SarhqHEKDgTEObfKxoIWAlyMCwU37gAoZY9S3Fz6IOttqXQzL4QWac2hGZglbLw8RWyNiDcU9gGO0Q==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm]
+    os: [linux]
+
   '@typescript/typescript-linux-loong64@7.0.2':
     resolution: {integrity: sha512-uEHck9i8hoAzXPiYRib1O7miOnz23SxIeVl6F4LXox+qov1K35jHcEW6VHKvZI+pyvl7fZEP4MCU5LYvIq1GuQ==}
+    engines: {node: '>=16.20.0'}
+    cpu: [loong64]
+    os: [linux]
+
+  '@typescript/typescript-linux-loong64@7.1.2':
+    resolution: {integrity: sha512-0KSGwfqibTsLMvWZ7Y7jqZNeGYLpi8ckcbW9Ucm9/nuyIrbo305TcQcpDw0Cr+Mq5+LNnCLyYBjAsqtOb9q13w==}
     engines: {node: '>=16.20.0'}
     cpu: [loong64]
     os: [linux]
@@ -5272,8 +5326,20 @@ packages:
     cpu: [mips64el]
     os: [linux]
 
+  '@typescript/typescript-linux-mips64el@7.1.2':
+    resolution: {integrity: sha512-XOOBsphHfdsTli6N7YE7NjkEVimdEABnlM1uebgI7nkmPJfJNjWcx9+y90UnKL/vY6w84XriVtClZySTb4VUTQ==}
+    engines: {node: '>=16.20.0'}
+    cpu: [mips64el]
+    os: [linux]
+
   '@typescript/typescript-linux-ppc64@7.0.2':
     resolution: {integrity: sha512-DORx5b3sd/4S7eayxm4FQv+A7CrkUIGRaHiwI8oiHTAI1fAPWhF4J0vAlkC8biAlHSVVwxMQ3tjZ2/DVbnQiiA==}
+    engines: {node: '>=16.20.0'}
+    cpu: [ppc64]
+    os: [linux]
+
+  '@typescript/typescript-linux-ppc64@7.1.2':
+    resolution: {integrity: sha512-39qp4v0NxL4XMmTpFks6IMSgsDmJnXKXCF7X/QQav3saRdETDIqd2CVN+z3zr/h9xywlwSt3/d+Wf7lmcn3Yow==}
     engines: {node: '>=16.20.0'}
     cpu: [ppc64]
     os: [linux]
@@ -5284,8 +5350,20 @@ packages:
     cpu: [riscv64]
     os: [linux]
 
+  '@typescript/typescript-linux-riscv64@7.1.2':
+    resolution: {integrity: sha512-DLoZiLLG20x0PijSJ6dNzxrrzyTNRSzxg5tJQitP1kUp7noNuaZgVR2LGBnv0/wZQzvTNJZZ1JY5Accsu5GLXQ==}
+    engines: {node: '>=16.20.0'}
+    cpu: [riscv64]
+    os: [linux]
+
   '@typescript/typescript-linux-s390x@7.0.2':
     resolution: {integrity: sha512-IkwJc3L7yhytWd/ewjyxNDfOmswCm9GWMJT/ue/dU4aZNbwZeYAetq42VyLmsmSjvoX7z74X6ZaYCtzAr0EuGw==}
+    engines: {node: '>=16.20.0'}
+    cpu: [s390x]
+    os: [linux]
+
+  '@typescript/typescript-linux-s390x@7.1.2':
+    resolution: {integrity: sha512-QM2qw0r6ipAknjGP+MAudLz8A6AWOy+Omy0MI7sFGRfP4XqcHOStZLS4IQa24wyfB6IilEo0jBnEcBpmIcRwyQ==}
     engines: {node: '>=16.20.0'}
     cpu: [s390x]
     os: [linux]
@@ -5308,8 +5386,20 @@ packages:
     cpu: [x64]
     os: [linux]
 
+  '@typescript/typescript-linux-x64@7.1.2':
+    resolution: {integrity: sha512-LSv/JtN5OWFCbptROBUlqgGaYF1f7oF8jDCvrZiGIUQJZZEfCWI6QPVzV3L/o8at0PavPSzrjVhfUPdpJvg0cg==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [linux]
+
   '@typescript/typescript-netbsd-arm64@7.0.2':
     resolution: {integrity: sha512-+polYF4MF04aPpO5FTkHran9yUQDSXqy5GiSDKpsll5jy3l3+g9QLhpf39T+ePtefhXLOGrLl0QIjkQP6VnelA==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [netbsd]
+
+  '@typescript/typescript-netbsd-arm64@7.1.2':
+    resolution: {integrity: sha512-SIdelBM3Ez7gnKRKX7E+G3amRZxOfFOXNBG1+ctQ2o1WwXu1xv9vFUJZMNtEphmAA+X/kn1qMICra3Ere6xnBw==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [netbsd]
@@ -5320,8 +5410,20 @@ packages:
     cpu: [x64]
     os: [netbsd]
 
+  '@typescript/typescript-netbsd-x64@7.1.2':
+    resolution: {integrity: sha512-2ARc0RcV2C4ZMk5IGY2F7CwxQG109haDqKhW/ipjcqwcpirBA6Hsco80Fd1BEmEsEZZxRCNRsOTYDmry4hmvjg==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [netbsd]
+
   '@typescript/typescript-openbsd-arm64@7.0.2':
     resolution: {integrity: sha512-APT8+ClYnuYm1u9+kgGXoMj2VzWzcymwh2gNSQVySHfkRDGOTVkoWLjCmOQSaO+PoqQ57B0flRp9SA+7GnnkzQ==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [openbsd]
+
+  '@typescript/typescript-openbsd-arm64@7.1.2':
+    resolution: {integrity: sha512-7jGJg4ONS55EDZ1XM9NjAh8KMzs12d8Z5D9fNmXZCENUV9w9DsbTi6+tuJkZz+duv/2qwG4DN/uAjl/Hjld/mw==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [openbsd]
@@ -5332,8 +5434,20 @@ packages:
     cpu: [x64]
     os: [openbsd]
 
+  '@typescript/typescript-openbsd-x64@7.1.2':
+    resolution: {integrity: sha512-9eVxgWWbFYKitj1QdWooGuGtkRi9/G0voRkavzDSofnCeKk66fGTRnpl77JoeQvrQURQu2NdbE6W+1giO6Mpnw==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [openbsd]
+
   '@typescript/typescript-sunos-x64@7.0.2':
     resolution: {integrity: sha512-dLJDGaLZ1D4HPQn62u1n8mBDkJREwMsAkCdkwd4Ieqw+x3TUyTsqY0YiBCtE6H6OzzgGk3iuZ3vFWRS+E8/d1g==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [sunos]
+
+  '@typescript/typescript-sunos-x64@7.1.2':
+    resolution: {integrity: sha512-o38jupUDH8Q+JE1i8CKZU4Qo54LTmpwXec0zajQ9L/hxSR/C/9NRYWa1oTM5KOBIAiPKThx5zCWNs0UNEfIeLg==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [sunos]
@@ -5356,6 +5470,12 @@ packages:
     cpu: [arm64]
     os: [win32]
 
+  '@typescript/typescript-win32-arm64@7.1.2':
+    resolution: {integrity: sha512-rX04yghyJ/j+MHeTZ4tF+UEGxJd5ou3vN8/MhEP1HyiGwxDx+di6AWv7jfQppBW5L31d9eIraIgkI64SDwYiFA==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [win32]
+
   '@typescript/typescript-win32-x64@7.0.2':
     resolution: {integrity: sha512-0BQ3HkAHHlKLSp1qRvf3SUhGpGsDuhB/jgFw75guyqbxJqEaS0Cw/VFO8i2nHglJUzQCRtMMR/IBAKE3ETMC4g==}
     engines: {node: '>=16.20.0'}
@@ -5370,6 +5490,12 @@ packages:
 
   '@typescript/typescript-win32-x64@7.1.0-dev.20261202.1':
     resolution: {integrity: sha512-5EYLLgqSXsq00v5as6IK+Llf4Gysg7Zf8d5BA9fiU1tdzQgy6GsVonX/inIFfQqsk7A+l5WGreE4MLWwYcbpNA==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [win32]
+
+  '@typescript/typescript-win32-x64@7.1.2':
+    resolution: {integrity: sha512-SNVdGaIOq1Ju3DwgbFp6ZgO3mLjR2Glav8VZkTVcfl3yrVVnU5XXKHLHzSNuuQzh/eB72A/+ekqeJ3vr8ofvgQ==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [win32]
@@ -8468,6 +8594,11 @@ packages:
     engines: {node: '>=16.20.0'}
     hasBin: true
 
+  typescript@7.1.2:
+    resolution: {integrity: sha512-cdQgy9zeZD9/O33DgeCRmRCC2Krndfwy28I/iE3smiIe94nXIxVHOHTWDa/uVFOXVjsUlc6IWAgtn7cGAVIEog==}
+    engines: {node: '>=16.20.0'}
+    hasBin: true
+
   ufo@1.6.4:
     resolution: {integrity: sha512-JFNbkD1Svwe0KvGi8GOeLcP4kAWQ609twvCdcHxq1oSL8svv39ZuSvajcD8B+5D0eL4+s1Is2D/O6KN3qcTeRA==}
 
@@ -10296,13 +10427,13 @@ snapshots:
     optionalDependencies:
       typescript: '@typescript/typescript6@6.0.2'
 
-  '@lexical/a11y@0.54.0(typescript@7.0.2)':
+  '@lexical/a11y@0.54.0(typescript@7.1.2)':
     dependencies:
-      '@lexical/extension': 0.54.0(typescript@7.0.2)
-      '@lexical/utils': 0.54.0(typescript@7.0.2)
-      lexical: 0.54.0(typescript@7.0.2)
+      '@lexical/extension': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
     optionalDependencies:
-      typescript: 7.0.2
+      typescript: 7.1.2
 
   '@lexical/clipboard@0.54.0(@typescript/typescript6@6.0.2)':
     dependencies:
@@ -10317,18 +10448,18 @@ snapshots:
     optionalDependencies:
       typescript: '@typescript/typescript6@6.0.2'
 
-  '@lexical/clipboard@0.54.0(typescript@7.0.2)':
+  '@lexical/clipboard@0.54.0(typescript@7.1.2)':
     dependencies:
-      '@lexical/extension': 0.54.0(typescript@7.0.2)
-      '@lexical/html': 0.54.0(typescript@7.0.2)
-      '@lexical/internal': 0.54.0(typescript@7.0.2)
-      '@lexical/list': 0.54.0(typescript@7.0.2)
-      '@lexical/selection': 0.54.0(typescript@7.0.2)
-      '@lexical/utils': 0.54.0(typescript@7.0.2)
+      '@lexical/extension': 0.54.0(typescript@7.1.2)
+      '@lexical/html': 0.54.0(typescript@7.1.2)
+      '@lexical/internal': 0.54.0(typescript@7.1.2)
+      '@lexical/list': 0.54.0(typescript@7.1.2)
+      '@lexical/selection': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
       '@types/trusted-types': 2.0.7
-      lexical: 0.54.0(typescript@7.0.2)
+      lexical: 0.54.0(typescript@7.1.2)
     optionalDependencies:
-      typescript: 7.0.2
+      typescript: 7.1.2
 
   '@lexical/code-core@0.54.0(@typescript/typescript6@6.0.2)':
     dependencies:
@@ -10340,15 +10471,15 @@ snapshots:
     optionalDependencies:
       typescript: '@typescript/typescript6@6.0.2'
 
-  '@lexical/code-core@0.54.0(typescript@7.0.2)':
+  '@lexical/code-core@0.54.0(typescript@7.1.2)':
     dependencies:
-      '@lexical/extension': 0.54.0(typescript@7.0.2)
-      '@lexical/html': 0.54.0(typescript@7.0.2)
-      '@lexical/internal': 0.54.0(typescript@7.0.2)
-      '@lexical/utils': 0.54.0(typescript@7.0.2)
-      lexical: 0.54.0(typescript@7.0.2)
+      '@lexical/extension': 0.54.0(typescript@7.1.2)
+      '@lexical/html': 0.54.0(typescript@7.1.2)
+      '@lexical/internal': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
     optionalDependencies:
-      typescript: 7.0.2
+      typescript: 7.1.2
 
   '@lexical/devtools-core@0.54.0(@typescript/typescript6@6.0.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
@@ -10363,18 +10494,18 @@ snapshots:
     optionalDependencies:
       typescript: '@typescript/typescript6@6.0.2'
 
-  '@lexical/devtools-core@0.54.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2)':
+  '@lexical/devtools-core@0.54.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.1.2)':
     dependencies:
-      '@lexical/html': 0.54.0(typescript@7.0.2)
-      '@lexical/link': 0.54.0(typescript@7.0.2)
-      '@lexical/mark': 0.54.0(typescript@7.0.2)
-      '@lexical/table': 0.54.0(typescript@7.0.2)
-      '@lexical/utils': 0.54.0(typescript@7.0.2)
-      lexical: 0.54.0(typescript@7.0.2)
+      '@lexical/html': 0.54.0(typescript@7.1.2)
+      '@lexical/link': 0.54.0(typescript@7.1.2)
+      '@lexical/mark': 0.54.0(typescript@7.1.2)
+      '@lexical/table': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
     optionalDependencies:
-      typescript: 7.0.2
+      typescript: 7.1.2
 
   '@lexical/dragon@0.54.0(@typescript/typescript6@6.0.2)':
     dependencies:
@@ -10383,12 +10514,12 @@ snapshots:
     optionalDependencies:
       typescript: '@typescript/typescript6@6.0.2'
 
-  '@lexical/dragon@0.54.0(typescript@7.0.2)':
+  '@lexical/dragon@0.54.0(typescript@7.1.2)':
     dependencies:
-      '@lexical/extension': 0.54.0(typescript@7.0.2)
-      lexical: 0.54.0(typescript@7.0.2)
+      '@lexical/extension': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
     optionalDependencies:
-      typescript: 7.0.2
+      typescript: 7.1.2
 
   '@lexical/extension@0.54.0(@typescript/typescript6@6.0.2)':
     dependencies:
@@ -10399,14 +10530,14 @@ snapshots:
     optionalDependencies:
       typescript: '@typescript/typescript6@6.0.2'
 
-  '@lexical/extension@0.54.0(typescript@7.0.2)':
+  '@lexical/extension@0.54.0(typescript@7.1.2)':
     dependencies:
-      '@lexical/internal': 0.54.0(typescript@7.0.2)
-      '@lexical/utils': 0.54.0(typescript@7.0.2)
+      '@lexical/internal': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
       '@preact/signals-core': 1.14.4
-      lexical: 0.54.0(typescript@7.0.2)
+      lexical: 0.54.0(typescript@7.1.2)
     optionalDependencies:
-      typescript: 7.0.2
+      typescript: 7.1.2
 
   '@lexical/hashtag@0.54.0(@typescript/typescript6@6.0.2)':
     dependencies:
@@ -10416,13 +10547,13 @@ snapshots:
     optionalDependencies:
       typescript: '@typescript/typescript6@6.0.2'
 
-  '@lexical/hashtag@0.54.0(typescript@7.0.2)':
+  '@lexical/hashtag@0.54.0(typescript@7.1.2)':
     dependencies:
-      '@lexical/text': 0.54.0(typescript@7.0.2)
-      '@lexical/utils': 0.54.0(typescript@7.0.2)
-      lexical: 0.54.0(typescript@7.0.2)
+      '@lexical/text': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
     optionalDependencies:
-      typescript: 7.0.2
+      typescript: 7.1.2
 
   '@lexical/history@0.54.0(@typescript/typescript6@6.0.2)':
     dependencies:
@@ -10432,13 +10563,13 @@ snapshots:
     optionalDependencies:
       typescript: '@typescript/typescript6@6.0.2'
 
-  '@lexical/history@0.54.0(typescript@7.0.2)':
+  '@lexical/history@0.54.0(typescript@7.1.2)':
     dependencies:
-      '@lexical/extension': 0.54.0(typescript@7.0.2)
-      '@lexical/utils': 0.54.0(typescript@7.0.2)
-      lexical: 0.54.0(typescript@7.0.2)
+      '@lexical/extension': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
     optionalDependencies:
-      typescript: 7.0.2
+      typescript: 7.1.2
 
   '@lexical/html@0.54.0(@typescript/typescript6@6.0.2)':
     dependencies:
@@ -10450,23 +10581,23 @@ snapshots:
     optionalDependencies:
       typescript: '@typescript/typescript6@6.0.2'
 
-  '@lexical/html@0.54.0(typescript@7.0.2)':
+  '@lexical/html@0.54.0(typescript@7.1.2)':
     dependencies:
-      '@lexical/extension': 0.54.0(typescript@7.0.2)
-      '@lexical/internal': 0.54.0(typescript@7.0.2)
-      '@lexical/selection': 0.54.0(typescript@7.0.2)
-      '@lexical/utils': 0.54.0(typescript@7.0.2)
-      lexical: 0.54.0(typescript@7.0.2)
+      '@lexical/extension': 0.54.0(typescript@7.1.2)
+      '@lexical/internal': 0.54.0(typescript@7.1.2)
+      '@lexical/selection': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
     optionalDependencies:
-      typescript: 7.0.2
+      typescript: 7.1.2
 
   '@lexical/internal@0.54.0(@typescript/typescript6@6.0.2)':
     optionalDependencies:
       typescript: '@typescript/typescript6@6.0.2'
 
-  '@lexical/internal@0.54.0(typescript@7.0.2)':
+  '@lexical/internal@0.54.0(typescript@7.1.2)':
     optionalDependencies:
-      typescript: 7.0.2
+      typescript: 7.1.2
 
   '@lexical/link@0.54.0(@typescript/typescript6@6.0.2)':
     dependencies:
@@ -10479,16 +10610,16 @@ snapshots:
     optionalDependencies:
       typescript: '@typescript/typescript6@6.0.2'
 
-  '@lexical/link@0.54.0(typescript@7.0.2)':
+  '@lexical/link@0.54.0(typescript@7.1.2)':
     dependencies:
-      '@lexical/a11y': 0.54.0(typescript@7.0.2)
-      '@lexical/extension': 0.54.0(typescript@7.0.2)
-      '@lexical/html': 0.54.0(typescript@7.0.2)
-      '@lexical/internal': 0.54.0(typescript@7.0.2)
-      '@lexical/utils': 0.54.0(typescript@7.0.2)
-      lexical: 0.54.0(typescript@7.0.2)
+      '@lexical/a11y': 0.54.0(typescript@7.1.2)
+      '@lexical/extension': 0.54.0(typescript@7.1.2)
+      '@lexical/html': 0.54.0(typescript@7.1.2)
+      '@lexical/internal': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
     optionalDependencies:
-      typescript: 7.0.2
+      typescript: 7.1.2
 
   '@lexical/list@0.54.0(@typescript/typescript6@6.0.2)':
     dependencies:
@@ -10500,15 +10631,15 @@ snapshots:
     optionalDependencies:
       typescript: '@typescript/typescript6@6.0.2'
 
-  '@lexical/list@0.54.0(typescript@7.0.2)':
+  '@lexical/list@0.54.0(typescript@7.1.2)':
     dependencies:
-      '@lexical/extension': 0.54.0(typescript@7.0.2)
-      '@lexical/html': 0.54.0(typescript@7.0.2)
-      '@lexical/internal': 0.54.0(typescript@7.0.2)
-      '@lexical/utils': 0.54.0(typescript@7.0.2)
-      lexical: 0.54.0(typescript@7.0.2)
+      '@lexical/extension': 0.54.0(typescript@7.1.2)
+      '@lexical/html': 0.54.0(typescript@7.1.2)
+      '@lexical/internal': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
     optionalDependencies:
-      typescript: 7.0.2
+      typescript: 7.1.2
 
   '@lexical/mark@0.54.0(@typescript/typescript6@6.0.2)':
     dependencies:
@@ -10520,15 +10651,15 @@ snapshots:
     optionalDependencies:
       typescript: '@typescript/typescript6@6.0.2'
 
-  '@lexical/mark@0.54.0(typescript@7.0.2)':
+  '@lexical/mark@0.54.0(typescript@7.1.2)':
     dependencies:
-      '@lexical/extension': 0.54.0(typescript@7.0.2)
-      '@lexical/html': 0.54.0(typescript@7.0.2)
-      '@lexical/internal': 0.54.0(typescript@7.0.2)
-      '@lexical/utils': 0.54.0(typescript@7.0.2)
-      lexical: 0.54.0(typescript@7.0.2)
+      '@lexical/extension': 0.54.0(typescript@7.1.2)
+      '@lexical/html': 0.54.0(typescript@7.1.2)
+      '@lexical/internal': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
     optionalDependencies:
-      typescript: 7.0.2
+      typescript: 7.1.2
 
   '@lexical/markdown@0.54.0(@typescript/typescript6@6.0.2)':
     dependencies:
@@ -10544,19 +10675,19 @@ snapshots:
     optionalDependencies:
       typescript: '@typescript/typescript6@6.0.2'
 
-  '@lexical/markdown@0.54.0(typescript@7.0.2)':
+  '@lexical/markdown@0.54.0(typescript@7.1.2)':
     dependencies:
-      '@lexical/code-core': 0.54.0(typescript@7.0.2)
-      '@lexical/internal': 0.54.0(typescript@7.0.2)
-      '@lexical/link': 0.54.0(typescript@7.0.2)
-      '@lexical/list': 0.54.0(typescript@7.0.2)
-      '@lexical/rich-text': 0.54.0(typescript@7.0.2)
-      '@lexical/selection': 0.54.0(typescript@7.0.2)
-      '@lexical/text': 0.54.0(typescript@7.0.2)
-      '@lexical/utils': 0.54.0(typescript@7.0.2)
-      lexical: 0.54.0(typescript@7.0.2)
+      '@lexical/code-core': 0.54.0(typescript@7.1.2)
+      '@lexical/internal': 0.54.0(typescript@7.1.2)
+      '@lexical/link': 0.54.0(typescript@7.1.2)
+      '@lexical/list': 0.54.0(typescript@7.1.2)
+      '@lexical/rich-text': 0.54.0(typescript@7.1.2)
+      '@lexical/selection': 0.54.0(typescript@7.1.2)
+      '@lexical/text': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
     optionalDependencies:
-      typescript: 7.0.2
+      typescript: 7.1.2
 
   '@lexical/overflow@0.54.0(@typescript/typescript6@6.0.2)':
     dependencies:
@@ -10564,11 +10695,11 @@ snapshots:
     optionalDependencies:
       typescript: '@typescript/typescript6@6.0.2'
 
-  '@lexical/overflow@0.54.0(typescript@7.0.2)':
+  '@lexical/overflow@0.54.0(typescript@7.1.2)':
     dependencies:
-      lexical: 0.54.0(typescript@7.0.2)
+      lexical: 0.54.0(typescript@7.1.2)
     optionalDependencies:
-      typescript: 7.0.2
+      typescript: 7.1.2
 
   '@lexical/plain-text@0.54.0(@typescript/typescript6@6.0.2)':
     dependencies:
@@ -10581,16 +10712,16 @@ snapshots:
     optionalDependencies:
       typescript: '@typescript/typescript6@6.0.2'
 
-  '@lexical/plain-text@0.54.0(typescript@7.0.2)':
+  '@lexical/plain-text@0.54.0(typescript@7.1.2)':
     dependencies:
-      '@lexical/clipboard': 0.54.0(typescript@7.0.2)
-      '@lexical/dragon': 0.54.0(typescript@7.0.2)
-      '@lexical/extension': 0.54.0(typescript@7.0.2)
-      '@lexical/selection': 0.54.0(typescript@7.0.2)
-      '@lexical/utils': 0.54.0(typescript@7.0.2)
-      lexical: 0.54.0(typescript@7.0.2)
+      '@lexical/clipboard': 0.54.0(typescript@7.1.2)
+      '@lexical/dragon': 0.54.0(typescript@7.1.2)
+      '@lexical/extension': 0.54.0(typescript@7.1.2)
+      '@lexical/selection': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
     optionalDependencies:
-      typescript: 7.0.2
+      typescript: 7.1.2
 
   '@lexical/react@0.54.0(@typescript/typescript6@6.0.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
@@ -10619,32 +10750,32 @@ snapshots:
     optionalDependencies:
       typescript: '@typescript/typescript6@6.0.2'
 
-  '@lexical/react@0.54.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2)':
+  '@lexical/react@0.54.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.1.2)':
     dependencies:
       '@floating-ui/react': 0.27.20(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@lexical/a11y': 0.54.0(typescript@7.0.2)
-      '@lexical/devtools-core': 0.54.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2)
-      '@lexical/dragon': 0.54.0(typescript@7.0.2)
-      '@lexical/extension': 0.54.0(typescript@7.0.2)
-      '@lexical/hashtag': 0.54.0(typescript@7.0.2)
-      '@lexical/history': 0.54.0(typescript@7.0.2)
-      '@lexical/internal': 0.54.0(typescript@7.0.2)
-      '@lexical/link': 0.54.0(typescript@7.0.2)
-      '@lexical/list': 0.54.0(typescript@7.0.2)
-      '@lexical/mark': 0.54.0(typescript@7.0.2)
-      '@lexical/markdown': 0.54.0(typescript@7.0.2)
-      '@lexical/overflow': 0.54.0(typescript@7.0.2)
-      '@lexical/plain-text': 0.54.0(typescript@7.0.2)
-      '@lexical/rich-text': 0.54.0(typescript@7.0.2)
-      '@lexical/table': 0.54.0(typescript@7.0.2)
-      '@lexical/text': 0.54.0(typescript@7.0.2)
-      '@lexical/utils': 0.54.0(typescript@7.0.2)
-      '@lexical/yjs': 0.54.0(typescript@7.0.2)
-      lexical: 0.54.0(typescript@7.0.2)
+      '@lexical/a11y': 0.54.0(typescript@7.1.2)
+      '@lexical/devtools-core': 0.54.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.1.2)
+      '@lexical/dragon': 0.54.0(typescript@7.1.2)
+      '@lexical/extension': 0.54.0(typescript@7.1.2)
+      '@lexical/hashtag': 0.54.0(typescript@7.1.2)
+      '@lexical/history': 0.54.0(typescript@7.1.2)
+      '@lexical/internal': 0.54.0(typescript@7.1.2)
+      '@lexical/link': 0.54.0(typescript@7.1.2)
+      '@lexical/list': 0.54.0(typescript@7.1.2)
+      '@lexical/mark': 0.54.0(typescript@7.1.2)
+      '@lexical/markdown': 0.54.0(typescript@7.1.2)
+      '@lexical/overflow': 0.54.0(typescript@7.1.2)
+      '@lexical/plain-text': 0.54.0(typescript@7.1.2)
+      '@lexical/rich-text': 0.54.0(typescript@7.1.2)
+      '@lexical/table': 0.54.0(typescript@7.1.2)
+      '@lexical/text': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
+      '@lexical/yjs': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
     optionalDependencies:
-      typescript: 7.0.2
+      typescript: 7.1.2
 
   '@lexical/rich-text@0.54.0(@typescript/typescript6@6.0.2)':
     dependencies:
@@ -10659,18 +10790,18 @@ snapshots:
     optionalDependencies:
       typescript: '@typescript/typescript6@6.0.2'
 
-  '@lexical/rich-text@0.54.0(typescript@7.0.2)':
+  '@lexical/rich-text@0.54.0(typescript@7.1.2)':
     dependencies:
-      '@lexical/a11y': 0.54.0(typescript@7.0.2)
-      '@lexical/clipboard': 0.54.0(typescript@7.0.2)
-      '@lexical/dragon': 0.54.0(typescript@7.0.2)
-      '@lexical/extension': 0.54.0(typescript@7.0.2)
-      '@lexical/html': 0.54.0(typescript@7.0.2)
-      '@lexical/selection': 0.54.0(typescript@7.0.2)
-      '@lexical/utils': 0.54.0(typescript@7.0.2)
-      lexical: 0.54.0(typescript@7.0.2)
+      '@lexical/a11y': 0.54.0(typescript@7.1.2)
+      '@lexical/clipboard': 0.54.0(typescript@7.1.2)
+      '@lexical/dragon': 0.54.0(typescript@7.1.2)
+      '@lexical/extension': 0.54.0(typescript@7.1.2)
+      '@lexical/html': 0.54.0(typescript@7.1.2)
+      '@lexical/selection': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
     optionalDependencies:
-      typescript: 7.0.2
+      typescript: 7.1.2
 
   '@lexical/selection@0.54.0(@typescript/typescript6@6.0.2)':
     dependencies:
@@ -10679,12 +10810,12 @@ snapshots:
     optionalDependencies:
       typescript: '@typescript/typescript6@6.0.2'
 
-  '@lexical/selection@0.54.0(typescript@7.0.2)':
+  '@lexical/selection@0.54.0(typescript@7.1.2)':
     dependencies:
-      '@lexical/internal': 0.54.0(typescript@7.0.2)
-      lexical: 0.54.0(typescript@7.0.2)
+      '@lexical/internal': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
     optionalDependencies:
-      typescript: 7.0.2
+      typescript: 7.1.2
 
   '@lexical/table@0.54.0(@typescript/typescript6@6.0.2)':
     dependencies:
@@ -10697,16 +10828,16 @@ snapshots:
     optionalDependencies:
       typescript: '@typescript/typescript6@6.0.2'
 
-  '@lexical/table@0.54.0(typescript@7.0.2)':
+  '@lexical/table@0.54.0(typescript@7.1.2)':
     dependencies:
-      '@lexical/clipboard': 0.54.0(typescript@7.0.2)
-      '@lexical/extension': 0.54.0(typescript@7.0.2)
-      '@lexical/html': 0.54.0(typescript@7.0.2)
-      '@lexical/internal': 0.54.0(typescript@7.0.2)
-      '@lexical/utils': 0.54.0(typescript@7.0.2)
-      lexical: 0.54.0(typescript@7.0.2)
+      '@lexical/clipboard': 0.54.0(typescript@7.1.2)
+      '@lexical/extension': 0.54.0(typescript@7.1.2)
+      '@lexical/html': 0.54.0(typescript@7.1.2)
+      '@lexical/internal': 0.54.0(typescript@7.1.2)
+      '@lexical/utils': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
     optionalDependencies:
-      typescript: 7.0.2
+      typescript: 7.1.2
 
   '@lexical/text@0.54.0(@typescript/typescript6@6.0.2)':
     dependencies:
@@ -10715,12 +10846,12 @@ snapshots:
     optionalDependencies:
       typescript: '@typescript/typescript6@6.0.2'
 
-  '@lexical/text@0.54.0(typescript@7.0.2)':
+  '@lexical/text@0.54.0(typescript@7.1.2)':
     dependencies:
-      '@lexical/internal': 0.54.0(typescript@7.0.2)
-      lexical: 0.54.0(typescript@7.0.2)
+      '@lexical/internal': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
     optionalDependencies:
-      typescript: 7.0.2
+      typescript: 7.1.2
 
   '@lexical/utils@0.54.0(@typescript/typescript6@6.0.2)':
     dependencies:
@@ -10730,13 +10861,13 @@ snapshots:
     optionalDependencies:
       typescript: '@typescript/typescript6@6.0.2'
 
-  '@lexical/utils@0.54.0(typescript@7.0.2)':
+  '@lexical/utils@0.54.0(typescript@7.1.2)':
     dependencies:
-      '@lexical/internal': 0.54.0(typescript@7.0.2)
-      '@lexical/selection': 0.54.0(typescript@7.0.2)
-      lexical: 0.54.0(typescript@7.0.2)
+      '@lexical/internal': 0.54.0(typescript@7.1.2)
+      '@lexical/selection': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
     optionalDependencies:
-      typescript: 7.0.2
+      typescript: 7.1.2
 
   '@lexical/yjs@0.54.0(@typescript/typescript6@6.0.2)':
     dependencies:
@@ -10746,13 +10877,13 @@ snapshots:
     optionalDependencies:
       typescript: '@typescript/typescript6@6.0.2'
 
-  '@lexical/yjs@0.54.0(typescript@7.0.2)':
+  '@lexical/yjs@0.54.0(typescript@7.1.2)':
     dependencies:
-      '@lexical/internal': 0.54.0(typescript@7.0.2)
-      '@lexical/selection': 0.54.0(typescript@7.0.2)
-      lexical: 0.54.0(typescript@7.0.2)
+      '@lexical/internal': 0.54.0(typescript@7.1.2)
+      '@lexical/selection': 0.54.0(typescript@7.1.2)
+      lexical: 0.54.0(typescript@7.1.2)
     optionalDependencies:
-      typescript: 7.0.2
+      typescript: 7.1.2
 
   '@manypkg/find-root@2.2.3':
     dependencies:
@@ -11938,14 +12069,14 @@ snapshots:
     dependencies:
       react: 19.3.1
 
-  '@storybook/react-vite@11.0.7(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-docgen@8.0.5(supports-color@10.2.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@11.0.7(@types/react@19.3.4)(react@19.3.1))(typescript@7.0.2)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))':
+  '@storybook/react-vite@11.0.7(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-docgen@8.0.5(supports-color@10.2.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@11.0.7(@types/react@19.3.4)(react@19.3.1))(typescript@7.1.2)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))':
     dependencies:
       '@storybook/builder-vite': 11.0.7(storybook@11.0.7(@types/react@19.3.4)(react@19.3.1))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
-      '@storybook/react': 11.0.7(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-docgen@8.0.5(supports-color@10.2.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@11.0.7(@types/react@19.3.4)(react@19.3.1))(typescript@7.0.2)
+      '@storybook/react': 11.0.7(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-docgen@8.0.5(supports-color@10.2.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@11.0.7(@types/react@19.3.4)(react@19.3.1))(typescript@7.1.2)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
       storybook: 11.0.7(@types/react@19.3.4)(react@19.3.1)
-      typescript: 7.0.2
+      typescript: 7.1.2
       vite: 8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
     optionalDependencies:
       react-docgen: 8.0.5(supports-color@10.2.2)
@@ -11953,12 +12084,12 @@ snapshots:
       - '@types/react'
       - '@types/react-dom'
 
-  '@storybook/react@11.0.7(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-docgen@8.0.5(supports-color@10.2.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@11.0.7(@types/react@19.3.4)(react@19.3.1))(typescript@7.0.2)':
+  '@storybook/react@11.0.7(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-docgen@8.0.5(supports-color@10.2.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@11.0.7(@types/react@19.3.4)(react@19.3.1))(typescript@7.1.2)':
     dependencies:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
       storybook: 11.0.7(@types/react@19.3.4)(react@19.3.1)
-      typescript: 7.0.2
+      typescript: 7.1.2
     optionalDependencies:
       '@types/react': 19.3.4
       '@types/react-dom': 19.3.0(@types/react@19.3.4)
@@ -11970,10 +12101,10 @@ snapshots:
       typescript: 6.0.3
       zod: 4.6.7
 
-  '@t3-oss/env-core@0.13.11(arktype@2.2.8)(typescript@7.0.2)(zod@4.6.7)':
+  '@t3-oss/env-core@0.13.11(arktype@2.2.8)(typescript@7.1.2)(zod@4.6.7)':
     optionalDependencies:
       arktype: 2.2.8
-      typescript: 7.0.2
+      typescript: 7.1.2
       zod: 4.6.7
 
   '@tanstack/query-core@5.108.8': {}
@@ -12016,14 +12147,14 @@ snapshots:
       '@types/react': 19.3.4
       '@types/react-dom': 19.3.0(@types/react@19.3.4)
 
-  '@trpc/client@11.36.17(@trpc/server@11.36.17(@types/ws@8.18.2)(typescript@7.1.0-dev.20261202.1))(typescript@7.1.0-dev.20261202.1)':
+  '@trpc/client@11.36.17(@trpc/server@11.36.17(@types/ws@8.18.2)(typescript@7.1.2))(typescript@7.1.2)':
     dependencies:
-      '@trpc/server': 11.36.17(@types/ws@8.18.2)(typescript@7.1.0-dev.20261202.1)
-      typescript: 7.1.0-dev.20261202.1
+      '@trpc/server': 11.36.17(@types/ws@8.18.2)(typescript@7.1.2)
+      typescript: 7.1.2
 
-  '@trpc/server@11.36.17(@types/ws@8.18.2)(typescript@7.1.0-dev.20261202.1)':
+  '@trpc/server@11.36.17(@types/ws@8.18.2)(typescript@7.1.2)':
     dependencies:
-      typescript: 7.1.0-dev.20261202.1
+      typescript: 7.1.2
     optionalDependencies:
       '@types/ws': 8.18.2
 
@@ -12042,12 +12173,12 @@ snapshots:
       - yaml
     optional: true
 
-  '@tsdown/css@0.23.10(jiti@2.7.0)(postcss@8.5.35)(tsdown@0.23.10)(typescript@7.0.2)(yaml@2.9.1)':
+  '@tsdown/css@0.23.10(jiti@2.7.0)(postcss@8.5.35)(tsdown@0.23.10)(typescript@7.1.2)(yaml@2.9.1)':
     dependencies:
       lightningcss: 1.33.0
       postcss-load-config: 6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1)
       rolldown: 1.5.1
-      tsdown: 0.23.10(@tsdown/css@0.23.10)(typescript@7.0.2)
+      tsdown: 0.23.10(@tsdown/css@0.23.10)(typescript@7.1.2)
     optionalDependencies:
       postcss: 8.5.35
     transitivePeerDependencies:
@@ -12336,6 +12467,12 @@ snapshots:
   '@typescript/typescript-aix-ppc64@7.0.2':
     optional: true
 
+  '@typescript/typescript-aix-ppc64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-android-arm64@7.1.2':
+    optional: true
+
   '@typescript/typescript-darwin-arm64@7.0.2':
     optional: true
 
@@ -12343,6 +12480,9 @@ snapshots:
     optional: true
 
   '@typescript/typescript-darwin-arm64@7.1.0-dev.20261202.1':
+    optional: true
+
+  '@typescript/typescript-darwin-arm64@7.1.2':
     optional: true
 
   '@typescript/typescript-darwin-x64@7.0.2':
@@ -12354,10 +12494,19 @@ snapshots:
   '@typescript/typescript-darwin-x64@7.1.0-dev.20261202.1':
     optional: true
 
+  '@typescript/typescript-darwin-x64@7.1.2':
+    optional: true
+
   '@typescript/typescript-freebsd-arm64@7.0.2':
     optional: true
 
+  '@typescript/typescript-freebsd-arm64@7.1.2':
+    optional: true
+
   '@typescript/typescript-freebsd-x64@7.0.2':
+    optional: true
+
+  '@typescript/typescript-freebsd-x64@7.1.2':
     optional: true
 
   '@typescript/typescript-linux-arm64@7.0.2':
@@ -12369,6 +12518,9 @@ snapshots:
   '@typescript/typescript-linux-arm64@7.1.0-dev.20261202.1':
     optional: true
 
+  '@typescript/typescript-linux-arm64@7.1.2':
+    optional: true
+
   '@typescript/typescript-linux-arm@7.0.2':
     optional: true
 
@@ -12378,19 +12530,37 @@ snapshots:
   '@typescript/typescript-linux-arm@7.1.0-dev.20261202.1':
     optional: true
 
+  '@typescript/typescript-linux-arm@7.1.2':
+    optional: true
+
   '@typescript/typescript-linux-loong64@7.0.2':
+    optional: true
+
+  '@typescript/typescript-linux-loong64@7.1.2':
     optional: true
 
   '@typescript/typescript-linux-mips64el@7.0.2':
     optional: true
 
+  '@typescript/typescript-linux-mips64el@7.1.2':
+    optional: true
+
   '@typescript/typescript-linux-ppc64@7.0.2':
+    optional: true
+
+  '@typescript/typescript-linux-ppc64@7.1.2':
     optional: true
 
   '@typescript/typescript-linux-riscv64@7.0.2':
     optional: true
 
+  '@typescript/typescript-linux-riscv64@7.1.2':
+    optional: true
+
   '@typescript/typescript-linux-s390x@7.0.2':
+    optional: true
+
+  '@typescript/typescript-linux-s390x@7.1.2':
     optional: true
 
   '@typescript/typescript-linux-x64@7.0.2':
@@ -12402,19 +12572,37 @@ snapshots:
   '@typescript/typescript-linux-x64@7.1.0-dev.20261202.1':
     optional: true
 
+  '@typescript/typescript-linux-x64@7.1.2':
+    optional: true
+
   '@typescript/typescript-netbsd-arm64@7.0.2':
+    optional: true
+
+  '@typescript/typescript-netbsd-arm64@7.1.2':
     optional: true
 
   '@typescript/typescript-netbsd-x64@7.0.2':
     optional: true
 
+  '@typescript/typescript-netbsd-x64@7.1.2':
+    optional: true
+
   '@typescript/typescript-openbsd-arm64@7.0.2':
+    optional: true
+
+  '@typescript/typescript-openbsd-arm64@7.1.2':
     optional: true
 
   '@typescript/typescript-openbsd-x64@7.0.2':
     optional: true
 
+  '@typescript/typescript-openbsd-x64@7.1.2':
+    optional: true
+
   '@typescript/typescript-sunos-x64@7.0.2':
+    optional: true
+
+  '@typescript/typescript-sunos-x64@7.1.2':
     optional: true
 
   '@typescript/typescript-win32-arm64@7.0.2':
@@ -12426,6 +12614,9 @@ snapshots:
   '@typescript/typescript-win32-arm64@7.1.0-dev.20261202.1':
     optional: true
 
+  '@typescript/typescript-win32-arm64@7.1.2':
+    optional: true
+
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
 
@@ -12433,6 +12624,9 @@ snapshots:
     optional: true
 
   '@typescript/typescript-win32-x64@7.1.0-dev.20261202.1':
+    optional: true
+
+  '@typescript/typescript-win32-x64@7.1.2':
     optional: true
 
   '@typescript/typescript6@6.0.2':
@@ -14420,11 +14614,11 @@ snapshots:
     optionalDependencies:
       typescript: '@typescript/typescript6@6.0.2'
 
-  lexical@0.54.0(typescript@7.0.2):
+  lexical@0.54.0(typescript@7.1.2):
     dependencies:
-      '@lexical/internal': 0.54.0(typescript@7.0.2)
+      '@lexical/internal': 0.54.0(typescript@7.1.2)
     optionalDependencies:
-      typescript: 7.0.2
+      typescript: 7.1.2
 
   lightningcss-android-arm64@1.33.0:
     optional: true
@@ -15587,9 +15781,9 @@ snapshots:
       - valibot
       - zod
 
-  recoverage@0.1.20(supports-color@10.2.2)(typescript@7.0.2)(zod@4.6.7):
+  recoverage@0.1.20(supports-color@10.2.2)(typescript@7.1.2)(zod@4.6.7):
     dependencies:
-      '@t3-oss/env-core': 0.13.11(arktype@2.2.8)(typescript@7.0.2)(zod@4.6.7)
+      '@t3-oss/env-core': 0.13.11(arktype@2.2.8)(typescript@7.1.2)(zod@4.6.7)
       arktype: 2.2.8
       comline: 0.9.0(arktype@2.2.8)(zod@4.6.7)
       diff: 9.0.0
@@ -15753,14 +15947,14 @@ snapshots:
     transitivePeerDependencies:
       - '@yuku-toolchain/wasm'
 
-  rolldown-plugin-dts@0.31.0(rolldown@1.5.1)(typescript@7.0.2):
+  rolldown-plugin-dts@0.31.0(rolldown@1.5.1)(typescript@7.1.2):
     dependencies:
       get-tsconfig: 5.0.0-beta.7
       obug: 3.0.0
       rolldown: 1.5.1
       yuku: 0.30.1
     optionalDependencies:
-      typescript: 7.0.2
+      typescript: 7.1.2
     transitivePeerDependencies:
       - '@yuku-toolchain/wasm'
 
@@ -16274,7 +16468,7 @@ snapshots:
       - tsrs
       - vue-tsc
 
-  tsdown@0.23.10(@tsdown/css@0.23.10)(typescript@7.0.2):
+  tsdown@0.23.10(@tsdown/css@0.23.10)(typescript@7.1.2):
     dependencies:
       cac: 7.1.1
       defu: 6.1.7
@@ -16284,15 +16478,15 @@ snapshots:
       obug: 3.0.0
       picomatch: 4.0.7
       rolldown: 1.5.1
-      rolldown-plugin-dts: 0.31.0(rolldown@1.5.1)(typescript@7.0.2)
+      rolldown-plugin-dts: 0.31.0(rolldown@1.5.1)(typescript@7.1.2)
       tinyexec: 1.5.1
       tinyglobby: 0.2.17
       tinyps: 0.5.2
       unconfig-core: 7.5.0
       verkit: 0.5.0
     optionalDependencies:
-      '@tsdown/css': 0.23.10(jiti@2.7.0)(postcss@8.5.35)(tsdown@0.23.10)(typescript@7.0.2)(yaml@2.9.1)
-      typescript: 7.0.2
+      '@tsdown/css': 0.23.10(jiti@2.7.0)(postcss@8.5.35)(tsdown@0.23.10)(typescript@7.1.2)(yaml@2.9.1)
+      typescript: 7.1.2
     transitivePeerDependencies:
       - '@volar/typescript'
       - '@vue/language-core'
@@ -16384,6 +16578,30 @@ snapshots:
       '@typescript/typescript-linux-x64': 7.1.0-dev.20261202.1
       '@typescript/typescript-win32-arm64': 7.1.0-dev.20261202.1
       '@typescript/typescript-win32-x64': 7.1.0-dev.20261202.1
+
+  typescript@7.1.2:
+    optionalDependencies:
+      '@typescript/typescript-aix-ppc64': 7.1.2
+      '@typescript/typescript-android-arm64': 7.1.2
+      '@typescript/typescript-darwin-arm64': 7.1.2
+      '@typescript/typescript-darwin-x64': 7.1.2
+      '@typescript/typescript-freebsd-arm64': 7.1.2
+      '@typescript/typescript-freebsd-x64': 7.1.2
+      '@typescript/typescript-linux-arm': 7.1.2
+      '@typescript/typescript-linux-arm64': 7.1.2
+      '@typescript/typescript-linux-loong64': 7.1.2
+      '@typescript/typescript-linux-mips64el': 7.1.2
+      '@typescript/typescript-linux-ppc64': 7.1.2
+      '@typescript/typescript-linux-riscv64': 7.1.2
+      '@typescript/typescript-linux-s390x': 7.1.2
+      '@typescript/typescript-linux-x64': 7.1.2
+      '@typescript/typescript-netbsd-arm64': 7.1.2
+      '@typescript/typescript-netbsd-x64': 7.1.2
+      '@typescript/typescript-openbsd-arm64': 7.1.2
+      '@typescript/typescript-openbsd-x64': 7.1.2
+      '@typescript/typescript-sunos-x64': 7.1.2
+      '@typescript/typescript-win32-arm64': 7.1.2
+      '@typescript/typescript-win32-x64': 7.1.2
 
   ufo@1.6.4: {}
 

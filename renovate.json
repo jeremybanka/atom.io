@@ -47,6 +47,16 @@
 	],
 	"packageRules": [
 		{
+			"description": "Exempt Node runtime releases from the release-age wait",
+			"matchDatasources": ["node-version"],
+			"minimumReleaseAge": null
+		},
+		{
+			"description": "Exempt Bun runtime releases from the release-age wait",
+			"matchPackageNames": ["bun", "oven-sh/bun"],
+			"minimumReleaseAge": null
+		},
+		{
 			"description": "Group Lexical by package name so changes to its source URL do not split releases.",
 			"matchManagers": ["npm"],
 			"matchPackageNames": ["lexical", "@lexical/*"],

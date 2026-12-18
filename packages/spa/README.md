@@ -360,14 +360,12 @@ On Bun 1.4.5 or later, register the SPA compiler in bunfig.toml.
 ```toml
 [serve.static]
 plugins = ["@atom.io/spa/bun"]
-
 ```
 
 Use the HTML and main.tsx entrypoints from the Vite example to start Bun's frontend dev server.
 
 ```sh
 bun ./index.html
-
 ```
 
 The plugin also works with HTML routes served by Bun.serve in development mode. By default, component-only edits keep existing atom values, and edits to state definitions or the component's runtime exports reload the page.
@@ -378,13 +376,11 @@ For experimental per-definition replacement, add a bun-state-hmr.ts plugin modul
 import { createSpaBunPlugin } from "@atom.io/spa/bun"
 
 export default createSpaBunPlugin({ experimentalStateHmr: true })
-
 ```
 
 ```toml
 [serve.static]
 plugins = ["./bun-state-hmr.ts"]
-
 ```
 
 The Switchback starter uses per-definition HMR in a multiplayer Three.js racer. Bun runs the simulation and atom.io realtime streams the race to each driver.
@@ -393,7 +389,6 @@ The Switchback starter uses per-definition HMR in a multiplayer Three.js racer. 
 bun create atom.io@latest switchback --templateName=spa-bun-switchback --packageManager=bun
 cd switchback
 bun run dev
-
 ```
 
 ## Hooks
@@ -1027,11 +1022,11 @@ Sizes are exact minified and level-9 gzip JavaScript byte counts. Declarations, 
 
 | Recipe                           | Entry                             | Minified JS |  Gzip JS |
 | -------------------------------- | --------------------------------- | ----------: | -------: |
-| Family app with refs and history | `tonnage-recipes/family-app.ts`   |    72,349 B | 22,019 B |
-| Async interactive client app     | `tonnage-recipes/async-app.ts`    |    49,926 B | 16,013 B |
-| Interactive client app           | `tonnage-recipes/client-app.ts`   |    49,598 B | 15,863 B |
-| Hydrated interactive app         | `tonnage-recipes/hydrated-app.ts` |    49,599 B | 15,862 B |
-| Interactive Astro island         | `tonnage-recipes/astro-island.ts` |    56,774 B | 18,104 B |
+| Family app with refs and history | `tonnage-recipes/family-app.ts`   |    72,712 B | 22,132 B |
+| Async interactive client app     | `tonnage-recipes/async-app.ts`    |    50,257 B | 16,158 B |
+| Interactive client app           | `tonnage-recipes/client-app.ts`   |    49,929 B | 15,999 B |
+| Hydrated interactive app         | `tonnage-recipes/hydrated-app.ts` |    49,930 B | 15,998 B |
+| Interactive Astro island         | `tonnage-recipes/astro-island.ts` |    57,137 B | 18,239 B |
 
 Report maintained with [tonnage](https://github.com/jeremybanka/tonnage).
 

@@ -24,7 +24,7 @@ function DriverRow(props: {
 	const color = useGetter(kartColorSelectors, props.id)
 	return (
 		<li
-			style={`--kart-color: ${color()}`}
+			style={{ "--kart-color": color() }}
 			data-kart={props.id}
 			data-bot={props.bot}
 		>

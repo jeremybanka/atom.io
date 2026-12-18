@@ -431,7 +431,7 @@ export function prepareHotModule(
 }
 
 /** Instrument state definitions independently of their neighboring declarations. */
-export function hotStateModule(
+function hotStateModule(
 	code: string,
 	filename: string,
 	previouslyAccepted: boolean,
@@ -631,13 +631,11 @@ import { queueBunState as ${queue} } from "@atom.io/spa/hot";
 							!(omitComponents && components.has(local.name))),
 				)
 				if (specifiers.length) rest.push({ ...statement, specifiers })
-			} else if (
-				!(
-					omitComponents &&
-					declaration &&
-					isNamedComponent(declaration, components)
-				)
-			) {
+			} else if (!(
+				omitComponents &&
+				declaration &&
+				isNamedComponent(declaration, components)
+			)) {
 				rest.push(statement)
 			}
 		}

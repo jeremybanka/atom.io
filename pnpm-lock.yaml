@@ -309,8 +309,8 @@ importers:
         specifier: 2.7.1
         version: 2.7.1
       tonnage:
-        specifier: 0.5.2
-        version: 0.5.2(galley.md@0.4.0(arktype@2.2.8)(supports-color@10.2.2)(zod@4.6.7))
+        specifier: 0.5.3
+        version: 0.5.3(galley.md@0.4.0(arktype@2.2.8)(supports-color@10.2.2)(zod@4.6.7))
       turbo:
         specifier: 2.11.16
         version: 2.11.16
@@ -8342,11 +8342,11 @@ packages:
     resolution: {integrity: sha512-A5F0cM6+mDleacLIEUkmfpkBbnHJFV1d2rprHU2MXNk7mlxHq2zGojA+SRvQD1RoMo9gqjZPWEaKG4v1BQ48lw==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
 
-  tonnage@0.5.2:
-    resolution: {integrity: sha512-pzwBGG978D5pLw/QZBoJoUSFJ5egCv/WG+yFxOxZGUqtotZiwlQDbK0ro+x92+SbRVKz+FjNeDmbLu0s5RtvKg==}
+  tonnage@0.5.3:
+    resolution: {integrity: sha512-n8GAkIIZ+uiKN74drVm8SglauHOeM6cu9Ra3xTIpy1fn2kOylE37stb41VzB0o+MflWtfYpBBXOXkouOk9okPQ==}
     engines: {node: '>=22.18.0'}
     peerDependencies:
-      galley.md: ^0.3.0
+      galley.md: ^0.3.0 || ^0.4.0
 
   totalist@3.0.1:
     resolution: {integrity: sha512-sf4i37nQ2LBx4m3wB74y+ubopq6W/dIzXg0FDGjsYnZHVa1Da8FH853wlL2gtUhg+xJXjfk3kUZS3BRoQeoQBQ==}
@@ -16218,7 +16218,7 @@ snapshots:
     dependencies:
       eslint-visitor-keys: 5.0.1
 
-  tonnage@0.5.2(galley.md@0.4.0(arktype@2.2.8)(supports-color@10.2.2)(zod@4.6.7)):
+  tonnage@0.5.3(galley.md@0.4.0(arktype@2.2.8)(supports-color@10.2.2)(zod@4.6.7)):
     dependencies:
       esbuild: 0.28.2
       galley.md: 0.4.0(arktype@2.2.8)(supports-color@10.2.2)(zod@4.6.7)

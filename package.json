@@ -98,7 +98,7 @@
 		"oxlint": "1.98.0",
 		"oxlint-tsgolint": "7.0.2009",
 		"pin-dependencies-checker": "2.7.1",
-		"tonnage": "0.5.2",
+		"tonnage": "0.5.3",
 		"turbo": "2.11.16",
 		"typescript": "7.0.2",
 		"vitest": "5.1.2"

@@ -18,7 +18,7 @@ pnpm --filter @atom.io/template-spa-bun-switchback dev
 
 ```
 
-Open [Switchback](http://127.0.0.1:4322/). Create a room and share its invite link before starting. Up to four players can join, and bots fill open grid slots. The host starts the race. Karts accelerate on their own. Drag left or right on the track view to steer. Drag farther to enter a drift, or start the drag on **Drift** for a lower threshold. Ease back toward the center of the gesture to steer through the slide. Release when the button reads **Release** to boost. Both gestures work with a mouse or touch. A disconnected driver hands over to a bot while the browser reconnects.
+Open [Switchback](http://127.0.0.1:4322/). The race fills the window, and its standings, buttons, and gauges are drawn inside the Three.js scene. Create a room and copy its invite link before starting. Up to four players can join, and bots fill open grid slots. The host starts the race. Karts accelerate on their own. Drag left or right anywhere on the track to steer. Drag farther to enter a drift, or start the drag on **Drift** for a lower threshold. Ease back toward the center of the gesture to steer through the slide. Release when the gauge reads **Release** to boost. On a keyboard, steer with the arrow keys, hold Space to drift, press Enter to start, Tab to choose a button, and F for fullscreen. A disconnected driver hands over to a bot while the browser reconnects.
 
 ## How the server runs a race
 
@@ -49,7 +49,7 @@ bun run fmt
 
 ```
 
-Bun provides all three tools. The atom.io rules come from @atom.io/eslint-plugin, which bun lint loads without ESLint. Its exact-catch-types rule needs more type information than bun lint gives to plugins, so that rule still requires ESLint.
+Bun provides all three tools. ESLint runs only the atom.io rules from @atom.io/eslint-plugin, because exact-catch-types needs more type information than bun lint gives to plugins. bun lint runs everything else, including type-aware rules such as no-floating-promises.
 
 ## Headless race
 

@@ -13,22 +13,48 @@ import { join, resolve } from "node:path"
 
 import { chromium, type Page } from "playwright"
 
+import { hudLayout, type HudButton } from "../src/hud.ts"
+
 const source = resolve(import.meta.dirname, "..")
 const directory = await mkdtemp(join(tmpdir(), "switchback-"))
 const compiled = process.argv.includes("--compiled")
 const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
 
-const state = (page: Page) => page.locator(".shell")
-const tick = async (page: Page) =>
-	Number(await state(page).getAttribute("data-tick"))
-const lane = async (page: Page) =>
-	Number(await state(page).getAttribute("data-own-lane"))
-const phase = (page: Page, name: string) =>
-	page.locator(`.shell[data-phase="${name}"]`).waitFor()
-const order = (page: Page) =>
-	page
-		.locator("[data-kart]")
-		.evaluateAll((rows) => rows.map((row) => row.getAttribute("data-kart")))
+// The UI is drawn inside the WebGL scene, so the game root exposes its state as data attributes.
+const state = (page: Page) => page.locator(".game")
+const read = async (page: Page, name: string) =>
+	(await state(page).getAttribute(`data-${name}`)) ?? ""
+const tick = async (page: Page) => Number(await read(page, "tick"))
+const lane = async (page: Page) => Number(await read(page, "own-lane"))
+const list = async (page: Page, name: string) =>
+	(await read(page, name)).split(",").filter(Boolean)
+const until = (page: Page, name: string, value: string) =>
+	page.locator(`.game[data-${name}="${value}"]`).waitFor({ state: "attached" })
+const phase = (page: Page, name: string) => until(page, "phase", name)
+const connected = (page: Page) => until(page, "status", "Connected")
+const order = (page: Page) => list(page, "order")
+const laneBeyond = (page: Page, limit: number, direction: 1 | -1) =>
+	page.waitForFunction(
+		([limit, direction]) =>
+			(Number(document.querySelector(".game")?.getAttribute("data-own-lane")) -
+				limit) *
+				direction >
+			0,
+		[limit, direction] as const,
+	)
+// Click a button drawn by the HUD at the position its layout reports.
+const press = async (page: Page, button: HudButton) => {
+	const viewport = page.viewportSize()
+	assert.ok(viewport)
+	const rect = hudLayout({
+		...viewport,
+		phase: "lobby",
+		canStart: true,
+		fullscreen: false,
+	}).buttons[button]
+	assert.ok(rect)
+	await page.mouse.click(rect.x + rect.width / 2, rect.y + rect.height / 2)
+}
 
 try {
 	await Promise.all([
@@ -93,23 +119,21 @@ try {
 				page.setDefaultTimeout(12_000)
 			}
 			await host.goto(url)
-			await host.getByText("Connected", { exact: true }).waitFor()
-			await host.getByRole("button", { name: "New room" }).click()
+			await connected(host)
+			await press(host, "newRoom")
 			await host.waitForURL(/\?room=[a-f0-9]{8}$/)
-			await host.getByText("Connected", { exact: true }).waitFor()
+			await connected(host)
 			await guest.goto(host.url())
-			await guest.getByText("Connected", { exact: true }).waitFor()
+			await connected(guest)
 			for (const page of [host, guest]) {
-				await page.getByText("2 / 4 drivers", { exact: true }).waitFor()
+				await until(page, "drivers", "2")
 				await page.locator("canvas[data-renderer=webgl]").waitFor()
-				assert.equal(await page.locator("[data-bot=true]").count(), 2)
+				assert.equal((await list(page, "bots")).length, 2)
 			}
-			await host.getByRole("button", { name: "Start race" }).click()
+			await press(host, "start")
 			await Promise.all([phase(host, "racing"), phase(guest, "racing")])
 
-			const track = await host
-				.getByRole("region", { name: "Racing view" })
-				.boundingBox()
+			const track = await state(host).boundingBox()
 			assert.ok(track)
 			const startLane = await lane(host)
 			await host.mouse.move(
@@ -121,20 +145,15 @@ try {
 				track.x + track.width * 0.51,
 				track.y + track.height * 0.55,
 			)
-			await host.waitForFunction(
-				(before) =>
-					Number(
-						document.querySelector(".shell")?.getAttribute("data-own-lane"),
-					) >
-					before + 0.35,
-				startLane,
-			)
+			await laneBeyond(host, startLane + 0.35, 1)
 			await host.mouse.up()
+			const keyLane = await lane(host)
+			await host.keyboard.down("ArrowLeft")
+			await laneBeyond(host, keyLane - 0.35, -1)
+			await host.keyboard.up("ArrowLeft")
 
 			const guestBefore = await lane(guest)
-			const guestTrack = await guest
-				.getByRole("region", { name: "Racing view" })
-				.boundingBox()
+			const guestTrack = await state(guest).boundingBox()
 			assert.ok(guestTrack)
 			const touch = await guest.context().newCDPSession(guest)
 			const touchPoint = {
@@ -149,26 +168,21 @@ try {
 				type: "touchMove",
 				touchPoints: [{ ...touchPoint, x: touchPoint.x - 81 }],
 			})
-			await guest.waitForFunction(
-				(before) =>
-					Number(
-						document.querySelector(".shell")?.getAttribute("data-own-lane"),
-					) <
-					before - 0.2,
-				guestBefore,
-			)
-			await guest.locator(".drift[data-active=true]").waitFor()
+			await laneBeyond(guest, guestBefore - 0.2, -1)
+			await guest
+				.locator('.game:is([data-drift="active"], [data-drift="ready"])')
+				.waitFor({ state: "attached" })
 			// Return toward center without ending the same one-thumb gesture.
 			await touch.send("Input.dispatchTouchEvent", {
 				type: "touchMove",
 				touchPoints: [{ ...touchPoint, x: touchPoint.x - 18 }],
 			})
-			await guest.locator(".drift[data-ready=true]").waitFor()
+			await until(guest, "drift", "ready")
 			await touch.send("Input.dispatchTouchEvent", {
 				type: "touchEnd",
 				touchPoints: [],
 			})
-			await guest.locator("[data-boost=true]").waitFor()
+			await until(guest, "drift", "boost")
 
 			if (!compiled) {
 				const startTimes = await Promise.all(
@@ -183,18 +197,13 @@ try {
 					(await readFile(file, "utf8")).replace("#ffd166", "#55e9ff"),
 				)
 				await rename(file + ".next", file)
-				await host.waitForFunction(() =>
-					document
-						.querySelector("[data-kart='0']")
-						?.getAttribute("style")
-						?.includes("#55e9ff"),
-				)
-				await guest.waitForFunction(() =>
-					document
-						.querySelector("[data-kart='0']")
-						?.getAttribute("style")
-						?.includes("#55e9ff"),
-				)
+				for (const page of [host, guest])
+					await page.waitForFunction(() =>
+						document
+							.querySelector(".game")
+							?.getAttribute("data-colors")
+							?.startsWith("#55e9ff"),
+					)
 				assert.deepEqual(
 					await Promise.all(
 						[host, guest].map((page) =>
@@ -209,14 +218,20 @@ try {
 			}
 			const guestTick = await tick(guest)
 			await guest.reload()
-			await guest.getByText("Connected", { exact: true }).waitFor()
+			await connected(guest)
 			await phase(guest, "racing")
 			assert.ok((await tick(guest)) >= guestTick)
-			await guest.locator("[data-kart='1'][data-bot='false']").waitFor()
+			await guest.waitForFunction(() =>
+				document
+					.querySelector(".game")
+					?.getAttribute("data-bots")
+					?.split(",")
+					.every((id) => id !== "1"),
+			)
 
 			await host
-				.locator('.shell[data-phase="finished"]')
-				.waitFor({ timeout: 100_000 })
+				.locator('.game[data-phase="finished"]')
+				.waitFor({ state: "attached", timeout: 100_000 })
 			await phase(guest, "finished")
 			assert.deepEqual(await order(host), await order(guest))
 			const code = new URL(host.url()).searchParams.get("room")

@@ -17,6 +17,7 @@
 		"index.html",
 		"bunfig.toml",
 		"mise.toml",
+		"eslint.config.ts",
 		"tsconfig.json",
 		"README.mdx",
 		"_gitignore"
@@ -27,7 +28,8 @@
 		"start": "NODE_ENV=production ./dist/switchback",
 		"fmt": "bun fmt",
 		"fmt:check": "bun fmt --check",
-		"lint": "bun lint",
+		"lint": "bun lint && bun run lint:eslint",
+		"lint:eslint": "eslint --max-warnings 0 .",
 		"lint:types": "bun check",
 		"test:once": "bun test tests/race.test.ts",
 		"test:browser": "bun tests/browser.ts && bun tests/browser.ts --compiled",
@@ -52,8 +54,11 @@
 		"@atom.io/eslint-plugin": "workspace:*",
 		"@types/bun": "npm:bun-types@1.4.5",
 		"@types/three": "0.187.0",
+		"@typescript-eslint/parser": "8.76.0",
+		"eslint": "10.17.0",
 		"galley.md": "0.3.1",
-		"playwright": "1.66.0"
+		"playwright": "1.66.0",
+		"typescript": "npm:@typescript/typescript6@6.0.2"
 	},
 	"engines": {
 		"bun": ">=1.5.0"

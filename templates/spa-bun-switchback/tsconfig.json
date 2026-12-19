@@ -13,5 +13,5 @@
 		"skipLibCheck": true,
 		"noEmit": true
 	},
-	"include": ["src", "scripts", "tests"]
+	"include": ["src", "scripts", "tests", "eslint.config.ts"]
 }

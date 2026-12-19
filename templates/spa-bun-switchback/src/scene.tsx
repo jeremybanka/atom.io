@@ -1,10 +1,4 @@
-import {
-	onCleanup,
-	onMount,
-	useGetter,
-	useSetter,
-	type SpaElement,
-} from "@atom.io/spa"
+import { useGetter, type SpaElement } from "@atom.io/spa"
 import {
 	AmbientLight,
 	BoxGeometry,
@@ -37,7 +31,8 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js"
 
 import { connectionAtom, displayDrivers } from "./client.ts"
 import { COURSE_LENGTH, HALF_WIDTH, roadAt, SHOULDER_WIDTH } from "./course.ts"
-import { GRID } from "./race.ts"
+import { Hud } from "./hud.ts"
+import { GRID, type Driver } from "./race.ts"
 import { cameraAtom, kartColorSelectors, viewportAtom } from "./state.ts"
 
 function ribbon(
@@ -230,28 +225,20 @@ function Kart(props: {
 	)
 }
 
-export function RaceScene(): SpaElement {
+export function RaceScene(props: {
+	overlay: (hud: Hud, camera: PerspectiveCamera, own?: Driver) => void
+}): SpaElement {
 	const pose = useGetter(cameraAtom)
 	const player = useGetter(connectionAtom)
-	const karts = new Map<number, Object3D>()
-	let host: HTMLElement
-	let resize: ResizeObserver
 	const size = useGetter(viewportAtom)
-	const resizeViewport = useSetter(viewportAtom)
+	const karts = new Map<number, Object3D>()
+	const hud = new Hud()
+	let host: HTMLElement
 	let initial = true
 	let viewAzimuth = 0
 	const goal = new Vector3()
 	const aim = new Vector3()
 	const look = new Vector3()
-	onMount(() => {
-		resize = new ResizeObserver(([entry]) => {
-			const { width, height } = entry.contentRect
-			if (width && height)
-				resizeViewport({ width: Math.round(width), height: Math.round(height) })
-		})
-		resize.observe(host)
-		onCleanup(() => resize.disconnect())
-	})
 	return (
 		<div
 			class="scene"
@@ -262,7 +249,7 @@ export function RaceScene(): SpaElement {
 			<Canvas
 				width={size().width}
 				height={size().height}
-				dpr={[1, 1.5]}
+				dpr={[1, 2]}
 				onError={() => {
 					host.setAttribute("data-webgl", "unavailable")
 				}}
@@ -277,7 +264,12 @@ export function RaceScene(): SpaElement {
 						"aria-label",
 						"Three-dimensional race",
 					)
-					return installCourse(scene)
+					const removeCourse = installCourse(scene)
+					scene.add(hud.group)
+					return () => {
+						removeCourse()
+						hud.dispose()
+					}
 				}}
 				onFrame={({ camera, delta }) => {
 					const id = player().id
@@ -296,9 +288,15 @@ export function RaceScene(): SpaElement {
 						)
 					}
 					const own = drivers.find((driver) => driver.id === id)
-					const { follow, height } = pose()
+					// Portrait screens see less road to the sides, so the camera backs off and tracks the kart's lane.
+					const narrow = Math.max(0, 1 - size().width / size().height)
+					const follow = pose().follow * (1 + narrow * 0.6)
+					const height = pose().height * (1 + narrow * 0.35)
 					const distance = own?.distance ?? -0.25
-					const point = roadAt(distance, (own?.lane ?? 0) * 0.68)
+					const point = roadAt(
+						distance,
+						(own?.lane ?? 0) * (0.68 + narrow * 0.3),
+					)
 					const ahead = roadAt(distance + 7, (own?.lane ?? 0) * 0.36)
 					const turn = Math.atan2(
 						Math.sin(point.heading - viewAzimuth),
@@ -318,6 +316,8 @@ export function RaceScene(): SpaElement {
 					look.lerp(aim, blend)
 					camera.lookAt(look)
 					initial = false
+					if (camera instanceof PerspectiveCamera)
+						props.overlay(hud, camera, own)
 				}}
 			>
 				<AmbientLight color="#bbcefa" intensity={1.8} />

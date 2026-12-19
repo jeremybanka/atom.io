@@ -13,7 +13,7 @@ export const raceAtom = atom<Race>({
 })
 export const viewportAtom = atom<{ width: number; height: number }>({
 	key: "viewport",
-	default: { width: 900, height: 620 },
+	default: { width: 1280, height: 800 },
 })
 export const cameraAtom = atom<{ follow: number; height: number }>({
 	key: "camera",

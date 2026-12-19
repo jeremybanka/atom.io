@@ -1,271 +1,297 @@
-import { onCleanup, useGetter, type SpaElement } from "@atom.io/spa"
+import {
+	onCleanup,
+	onMount,
+	useGetter,
+	useSetter,
+	type SpaElement,
+} from "@atom.io/spa"
 
 import { connectionAtom, createRoom, room, start, steer } from "./client.ts"
 import { COURSE_LENGTH } from "./course.ts"
 import {
-	COUNTDOWN,
-	DRIFT_FULL,
-	DRIFT_READY,
-	GRID,
-	LAPS,
-	standings,
-	TICK_HZ,
-} from "./race.ts"
+	hudHit,
+	hudLayout,
+	type HudButton,
+	type HudLayout,
+	type Insets,
+} from "./hud.ts"
+import { DRIFT_READY, GRID, LAPS, standings } from "./race.ts"
 import { RaceScene } from "./scene.tsx"
-import { kartColorSelectors, lobbyAtom, raceAtom } from "./state.ts"
+import {
+	kartColorSelectors,
+	lobbyAtom,
+	raceAtom,
+	viewportAtom,
+} from "./state.ts"
 
-function DriverRow(props: {
-	id: number
-	order: number
-	bot: boolean
-	mine: boolean
-	finished: number
-}): SpaElement {
-	const color = useGetter(kartColorSelectors, props.id)
-	return (
-		<li
-			style={{ "--kart-color": color() }}
-			data-kart={props.id}
-			data-bot={props.bot}
-		>
-			<span class="rank">{String(props.order).padStart(2, "0")}</span>
-			<i aria-hidden="true" />
-			<span class="driver-name">
-				{props.bot ? `Bot ${props.id + 1}` : `Driver ${props.id + 1}`}
-			</span>
-			<span class="driver-detail">
-				{props.finished
-					? formatTime(props.finished)
-					: props.mine
-						? "YOU"
-						: props.bot
-							? "CPU"
-							: "LIVE"}
-			</span>
-		</li>
-	)
-}
-
-function formatTime(ticks: number): string {
-	const time = ticks / TICK_HZ
-	return `${Math.floor(time / 60)}:${(time % 60).toFixed(2).padStart(5, "0")}`
-}
+const ORDINALS = ["1st", "2nd", "3rd", "4th"]
+const STEER_KEYS = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 }
+const DRIFT_KEYS = new Set(["Space", "ShiftLeft", "ShiftRight"])
 
 export function RaceView(): SpaElement {
-	const readRace = useGetter(raceAtom)
+	const race = useGetter(raceAtom)
 	const lobby = useGetter(lobbyAtom)
 	const player = useGetter(connectionAtom)
-	const driver = () =>
-		readRace().drivers.find((entry) => entry.id === player().id)
-	const rows = () => standings(readRace())
-	const grid = () =>
-		Array.from({ length: GRID }, (_, id) => ({
-			id,
-			online: lobby().seats.some((seat) => seat.id === id && seat.online),
-		}))
+	const size = useGetter(viewportAtom)
+	const resize = useSetter(viewportAtom)
+	const colors = Array.from({ length: GRID }, (_, id) =>
+		useGetter(kartColorSelectors, id),
+	)
+	const driver = () => race().drivers.find(({ id }) => id === player().id)
 	const humans = () => lobby().seats.filter((seat) => seat.online).length
 	const canStart = () =>
 		player().status === "Connected" && lobby().host === player().id
-	const elapsed = () => Math.max(0, readRace().tick - COUNTDOWN)
-	const lap = () =>
-		Math.min(
-			LAPS,
-			Math.max(1, Math.floor((driver()?.distance ?? 0) / COURSE_LENGTH) + 1),
-		)
-	const briefing = () =>
-		readRace().phase === "lobby" || readRace().phase === "finished"
+	const driving = () => race().phase === "countdown" || race().phase === "racing"
+	const bots = () =>
+		race().phase === "lobby"
+			? Array.from({ length: GRID }, (_, id) => id).filter(
+					(id) => !lobby().seats.some((seat) => seat.id === id && seat.online),
+				)
+			: race()
+					.drivers.filter((entry) => entry.bot)
+					.map(({ id }) => id)
+
+	// Pointer and keyboard state for the HUD, which redraws every frame.
+	const ui = {
+		hovered: null as HudButton | null,
+		focused: null as HudButton | null,
+		pressed: null as HudButton | null,
+		toast: "",
+		toastUntil: 0,
+		insets: { top: 0, right: 0, bottom: 0, left: 0 } as Insets,
+	}
+	const layout = (): HudLayout =>
+		hudLayout({
+			...size(),
+			phase: race().phase,
+			canStart: canStart(),
+			fullscreen: document.fullscreenEnabled,
+			insets: ui.insets,
+		})
+	const notify = (message: string) => {
+		ui.toast = message
+		ui.toastUntil = performance.now() + 2400
+	}
+	const activate = (button: HudButton) => {
+		if (!layout().buttons[button]) return
+		if (button === "start") start()
+		else if (button === "newRoom") void createRoom()
+		else if (button === "invite")
+			navigator.clipboard.writeText(location.href).then(
+				() => notify("Invite link copied"),
+				() => notify(location.href),
+			)
+		else if (button === "fullscreen") {
+			if (document.fullscreenElement) void document.exitFullscreen()
+			else
+				document.documentElement
+					.requestFullscreen()
+					.catch(() => notify("Fullscreen is unavailable"))
+		}
+	}
+
+	let host: HTMLElement
 	let grab: { id: number; x: number; drift: boolean } | undefined
+	let press: number | undefined
+	const keys = new Set<string>()
+	const point = (event: PointerEvent) => {
+		const rect = host.getBoundingClientRect()
+		return hudHit(layout(), event.clientX - rect.left, event.clientY - rect.top)
+	}
 	const release = () => {
 		grab = undefined
 		steer(0, false)
 	}
+	const steerFromKeys = () => {
+		if (grab) return
+		let direction = 0
+		for (const key of keys)
+			direction += STEER_KEYS[key as keyof typeof STEER_KEYS] ?? 0
+		steer(
+			direction * 0.85,
+			[...keys].some((key) => DRIFT_KEYS.has(key)),
+		)
+	}
+	const onKeyDown = (event: KeyboardEvent) => {
+		if (event.metaKey || event.ctrlKey || event.altKey) return
+		const steering = event.code in STEER_KEYS || DRIFT_KEYS.has(event.code)
+		if (driving() && steering) {
+			event.preventDefault()
+			keys.add(event.code)
+			steerFromKeys()
+		} else if (event.code === "Tab") {
+			// Cycle through the buttons drawn in the scene, then back to none.
+			event.preventDefault()
+			const buttons = Object.keys(layout().buttons).filter(
+				(name) => name !== "drift",
+			) as HudButton[]
+			const index = ui.focused ? buttons.indexOf(ui.focused) : buttons.length
+			const step = event.shiftKey ? buttons.length : 1
+			ui.focused = buttons[(index + step) % (buttons.length + 1)] ?? null
+		} else if (event.code === "Enter" || event.code === "Space") {
+			event.preventDefault()
+			if (ui.focused) activate(ui.focused)
+			else if (event.code === "Enter") activate("start")
+		} else if (event.code === "KeyF") activate("fullscreen")
+	}
+	const onKeyUp = (event: KeyboardEvent) => {
+		if (keys.delete(event.code)) steerFromKeys()
+	}
+	const onBlur = () => {
+		keys.clear()
+		release()
+	}
+	onMount(() => {
+		const observer = new ResizeObserver(() => {
+			const rect = host.getBoundingClientRect()
+			const style = getComputedStyle(host)
+			// The host's padding holds the safe-area insets of notched screens.
+			ui.insets = {
+				top: parseFloat(style.paddingTop),
+				right: parseFloat(style.paddingRight),
+				bottom: parseFloat(style.paddingBottom),
+				left: parseFloat(style.paddingLeft),
+			}
+			if (rect.width && rect.height)
+				resize({
+					width: Math.round(rect.width),
+					height: Math.round(rect.height),
+				})
+		})
+		observer.observe(host)
+		window.addEventListener("keydown", onKeyDown)
+		window.addEventListener("keyup", onKeyUp)
+		window.addEventListener("blur", onBlur)
+		onCleanup(() => {
+			observer.disconnect()
+			window.removeEventListener("keydown", onKeyDown)
+			window.removeEventListener("keyup", onKeyUp)
+			window.removeEventListener("blur", onBlur)
+		})
+	})
 	onCleanup(release)
+
+	const announcement = () => {
+		const place = standings(race()).findIndex(({ id }) => id === player().id)
+		switch (race().phase) {
+			case "lobby":
+				return `${player().status}. ${humans()} of ${GRID} drivers. ${canStart() ? "Press Enter to start." : "Waiting for the host."}`
+			case "countdown":
+				return "Get ready."
+			case "racing": {
+				const lap = Math.floor((driver()?.distance ?? 0) / COURSE_LENGTH) + 1
+				return `Lap ${Math.min(LAPS, Math.max(1, lap))} of ${LAPS}. ${ORDINALS[place] ?? ""} place.`
+			}
+			case "finished":
+				return `Race complete. You finished ${ORDINALS[place] ?? "the race"}.`
+		}
+	}
+	const drift = () => {
+		const own = driver()
+		if (own?.drifting) return own.charge >= DRIFT_READY ? "ready" : "active"
+		return own?.boost ? "boost" : "idle"
+	}
+
 	return (
-		<div
-			class="shell"
-			data-phase={readRace().phase}
-			data-round={readRace().round}
-			data-tick={readRace().tick}
+		<main
+			class="game"
+			aria-label="Switchback race"
+			ref={(element) => {
+				if (element) host = element
+			}}
+			data-phase={race().phase}
+			data-round={race().round}
+			data-tick={race().tick}
 			data-own-lane={driver()?.lane ?? 0}
+			data-status={player().status}
+			data-drivers={humans()}
+			data-drift={drift()}
+			data-bots={bots().join(",")}
+			data-order={standings(race())
+				.map(({ id }) => id)
+				.join(",")}
+			data-colors={colors.map((color) => color()).join(",")}
+			onPointerDown={(event) => {
+				if (event.button !== 0 || grab || press !== undefined) return
+				const hit = point(event)
+				if (hit && hit !== "drift") {
+					press = event.pointerId
+					ui.pressed = hit
+				} else if (driving()) {
+					grab = { id: event.pointerId, x: event.clientX, drift: !!hit }
+					steer(0, grab.drift)
+				} else return
+				event.currentTarget.setPointerCapture(event.pointerId)
+			}}
+			onPointerMove={(event) => {
+				if (grab?.id === event.pointerId) {
+					const distance = event.clientX - grab.x
+					const range = Math.min(112, host.clientWidth * 0.22)
+					const amount = Math.min(
+						1,
+						Math.max(0, (Math.abs(distance) - 4) / range),
+					)
+					if (amount >= 0.74) grab.drift = true
+					steer(
+						Math.sign(distance) * amount * (0.65 + 0.35 * amount),
+						grab.drift,
+					)
+				} else if (press === undefined && event.pointerType === "mouse") {
+					ui.hovered = point(event) ?? null
+					host.style.cursor =
+						ui.hovered && ui.hovered !== "drift" ? "pointer" : ""
+				}
+			}}
+			onPointerUp={(event) => {
+				if (press === event.pointerId) {
+					const button = ui.pressed
+					press = undefined
+					ui.pressed = null
+					if (button && point(event) === button) activate(button)
+				}
+				if (grab?.id === event.pointerId) release()
+			}}
+			onPointerCancel={(event) => {
+				if (press === event.pointerId) {
+					press = undefined
+					ui.pressed = null
+				}
+				if (grab?.id === event.pointerId) release()
+			}}
+			onLostPointerCapture={(event) => {
+				if (grab?.id === event.pointerId) release()
+			}}
+			onPointerLeave={() => {
+				ui.hovered = null
+			}}
 		>
-			<header class="bar">
-				<div class="brand">
-					<span class="logomark" aria-hidden="true">
-						↗
-					</span>{" "}
-					SWITCHBACK
-				</div>
-				<div class="connection" role="status">
-					<i data-connected={player().status === "Connected"} />
-					{player().status}
-				</div>
-				<button
-					class="secondary"
-					type="button"
-					onClick={() => {
-						void createRoom()
-					}}
-				>
-					New room
-				</button>
-			</header>
-			<main class="dashboard">
-				<section
-					class="stage"
-					aria-label="Racing view"
-					onPointerDown={(event) => {
-						if (event.button !== 0 || grab || !(event.target instanceof Element))
-							return
-						if (event.target.closest("button:not(.drift)")) return
-						const drift = !!event.target.closest(".drift")
-						if (!drift && event.target.closest(".briefing")) return
-						grab = { id: event.pointerId, x: event.clientX, drift }
-						event.currentTarget.setPointerCapture(event.pointerId)
-						steer(0, drift)
-					}}
-					onPointerMove={(event) => {
-						if (grab?.id !== event.pointerId) return
-						const distance = event.clientX - grab.x
-						const range = Math.min(112, event.currentTarget.clientWidth * 0.22)
-						const amount = Math.min(
-							1,
-							Math.max(0, (Math.abs(distance) - 4) / range),
-						)
-						if (amount >= 0.74) grab.drift = true
-						steer(
-							Math.sign(distance) * amount * (0.65 + 0.35 * amount),
-							grab.drift,
-						)
-					}}
-					onPointerUp={(event) => {
-						if (grab?.id === event.pointerId) release()
-					}}
-					onPointerCancel={(event) => {
-						if (grab?.id === event.pointerId) release()
-					}}
-					onLostPointerCapture={(event) => {
-						if (grab?.id === event.pointerId) release()
-					}}
-				>
-					<RaceScene />
-					<div class="telemetry" aria-label="Race telemetry">
-						<div>
-							<span>Lap</span>
-							<strong>
-								{lap()}
-								<small> / {LAPS}</small>
-							</strong>
-						</div>
-						<div>
-							<span>Time</span>
-							<strong>{formatTime(driver()?.finished || elapsed())}</strong>
-						</div>
-					</div>
-					{readRace().phase === "countdown" ? (
-						<div class="countdown" aria-live="polite">
-							{Math.ceil((COUNTDOWN - readRace().tick) / TICK_HZ)}
-						</div>
-					) : null}
-					{briefing() ? (
-						<section class="briefing">
-							<h1>
-								{readRace().phase === "finished"
-									? "Race complete"
-									: "Rooftop Circuit"}
-							</h1>
-							<p>
-								{readRace().phase === "finished"
-									? `Winner · ${rows()[0]?.bot ? "Bot" : "Driver"} ${(rows()[0]?.id ?? 0) + 1}`
-									: "Drag to steer. Drag farther to drift, then release when the meter is ready."}
-							</p>
-							{canStart() ? (
-								<button type="button" class="primary" onClick={start}>
-									{readRace().phase === "finished" ? "Race again" : "Start race"}
-								</button>
-							) : (
-								<span class="waiting">Waiting for the host</span>
-							)}
-						</section>
-					) : null}
-					<div class="driver-controls">
-						<div class="instrument">
-							<strong>{Math.round((driver()?.speed ?? 0) * 3.6)}</strong>
-							<span>km/h</span>
-						</div>
-						<button
-							class="drift"
-							type="button"
-							aria-label="Hold and drag to drift"
-							data-active={driver()?.drifting || false}
-							data-ready={(driver()?.charge ?? 0) >= DRIFT_READY}
-							data-boost={!!driver()?.boost}
-						>
-							<span>
-								{(driver()?.charge ?? 0) >= DRIFT_READY ? "RELEASE" : "DRIFT"}
-							</span>
-							<meter
-								aria-label="Drift charge"
-								min={0}
-								max={DRIFT_FULL}
-								low={DRIFT_READY}
-								value={driver()?.charge ?? 0}
-							/>
-						</button>
-					</div>
-				</section>
-				<aside class="race-sidebar">
-					<section>
-						<h2>
-							{briefing() && readRace().phase === "lobby"
-								? "Starting grid"
-								: "Standings"}
-						</h2>
-						<ol class="drivers">
-							{readRace().phase === "lobby"
-								? grid().map(({ id, online }) => (
-										<DriverRow
-											key={id}
-											id={id}
-											order={id + 1}
-											bot={!online}
-											mine={id === player().id}
-											finished={0}
-										/>
-									))
-								: rows().map((entry, index) => (
-										<DriverRow
-											key={entry.id}
-											id={entry.id}
-											order={index + 1}
-											bot={entry.bot}
-											mine={entry.id === player().id}
-											finished={entry.finished}
-										/>
-									))}
-						</ol>
-					</section>
-					<section class="room-info">
-						<h2>Room</h2>
-						<div class="room-label">
-							<strong>{room}</strong>
-							<output aria-label="Connected drivers">
-								{humans()} / {GRID} drivers
-							</output>
-						</div>
-						<label>
-							<span>Invite link</span>
-							<input
-								aria-label="Invite link"
-								readOnly
-								value={location.href}
-								onFocus={(event) => {
-									event.currentTarget.select()
-								}}
-							/>
-						</label>
-					</section>
-				</aside>
-			</main>
-		</div>
+			<RaceScene
+				overlay={(hud, camera, own) => {
+					if (ui.toast && performance.now() > ui.toastUntil) ui.toast = ""
+					hud.update(
+						camera,
+						layout(),
+						{
+							race: race(),
+							lobby: lobby(),
+							player: player(),
+							own,
+							colors: colors.map((color) => color()),
+							room,
+							hovered: ui.hovered,
+							focused: ui.focused,
+							pressed: ui.pressed,
+							toast: ui.toast,
+							isFullscreen: !!document.fullscreenElement,
+						},
+						size().width,
+						size().height,
+					)
+				}}
+			/>
+			<p class="announcer" role="status">
+				{announcement()}
+			</p>
+		</main>
 	)
 }

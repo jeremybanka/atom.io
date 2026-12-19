@@ -55,7 +55,7 @@
 		"eslint": "10.17.0",
 		"lasertag": "0.10.1",
 		"playwright": "1.66.1",
-		"tsdoc.json": "0.6.12",
+		"tsdoc.json": "0.6.13",
 		"typescript": "7.1.2"
 	},
 	"engines": {

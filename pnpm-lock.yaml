@@ -412,8 +412,8 @@ importers:
         specifier: 1.66.1
         version: 1.66.1
       tsdoc.json:
-        specifier: 0.6.12
-        version: 0.6.12(react@19.3.1)
+        specifier: 0.6.13
+        version: 0.6.13(react@19.3.1)
       typescript:
         specifier: 7.1.2
         version: 7.1.2
@@ -8387,8 +8387,8 @@ packages:
     resolution: {integrity: sha512-JfJeIHke7y2egdGGgRAvpCwYFUsHlM2gPcrVOxFkznt/4uzQ7HFmvE63iFHVLBJNDuyDOQgijDK/tXH/f6Msjg==}
     engines: {node: '>=6.10'}
 
-  tsdoc.json@0.6.12:
-    resolution: {integrity: sha512-49j53oP6dZXsMYTl+aKAs2QRSrh+Qjk6od6Hftq/9uNYDZFOvTuhOElCbqz6p8vvJdl8sEOAWlK9fgT5DyG0Iw==}
+  tsdoc.json@0.6.13:
+    resolution: {integrity: sha512-q0yIzhKktiyCDfSo0nubkwC06K+4fGQxjJapplb/o8JQnc3T0TIYPxis9Dm+IxLcQUx72GpEpLSNB7nPsbU6PA==}
     peerDependencies:
       react: ^19
 
@@ -16252,9 +16252,10 @@ snapshots:
 
   ts-dedent@2.3.0: {}
 
-  tsdoc.json@0.6.12(react@19.3.1):
+  tsdoc.json@0.6.13(react@19.3.1):
     dependencies:
       '@microsoft/tsdoc': 0.17.1
+      '@typescript/typescript6': 6.0.2
       react: 19.3.1
 
   tsdown@0.23.10(@tsdown/css@0.23.10)(typescript@6.0.3):

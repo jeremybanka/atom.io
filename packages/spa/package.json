@@ -194,7 +194,7 @@
 	},
 	"devDependencies": {
 		"@breakage/changesets": "0.1.0",
-		"@floating-ui/dom": "1.8.0",
+		"@floating-ui/dom": "1.8.1",
 		"@jridgewell/trace-mapping": "0.3.31",
 		"@storybook/addon-docs": "11.0.7",
 		"@storybook/html-vite": "11.0.7",

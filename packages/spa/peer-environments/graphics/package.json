@@ -4,7 +4,7 @@
 	"private": true,
 	"type": "module",
 	"dependencies": {
-		"@floating-ui/dom": "1.8.0",
+		"@floating-ui/dom": "1.8.1",
 		"@types/three": "0.187.0",
 		"konva": "10.14.0",
 		"motion": "15.0.3",

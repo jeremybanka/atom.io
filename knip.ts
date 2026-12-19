@@ -363,7 +363,8 @@ export default {
 			],
 		},
 		"templates/spa-bun-switchback": {
-			ignoreBinaries: ["compile"], // Bun's experimental AoT subcommand.
+			ignoreBinaries: ["check", "compile", "fmt", "lint"], // Bun subcommands.
+			ignoreDependencies: ["@atom.io/eslint-plugin"], // Loaded by bunfig.toml.
 			entry: ["src/{server,bun-plugin}.ts!", "scripts/*.ts", "tests/*.ts"],
 			project: ["src/**/*.{ts,tsx}", "scripts/*.ts", "tests/*.ts"],
 		},

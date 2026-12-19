@@ -15,6 +15,7 @@ import { chromium, type Page } from "playwright"
 
 const source = resolve(import.meta.dirname, "..")
 const directory = await mkdtemp(join(tmpdir(), "switchback-"))
+const compiled = process.argv.includes("--compiled")
 const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
 
 const state = (page: Page) => page.locator(".shell")
@@ -41,20 +42,25 @@ try {
 		),
 	])
 	const { promise: listening, resolve: serve } = Promise.withResolvers<string>()
-	const server = Bun.spawn([process.execPath, "src/server.ts"], {
-		cwd: directory,
-		env: {
-			...process.env,
-			NODE_ENV: "development",
-			PORT: "0",
-			SWITCHBACK_DB: ":memory:",
+	const server = Bun.spawn(
+		compiled
+			? [join(source, "dist/switchback")]
+			: [process.execPath, "src/server.ts"],
+		{
+			cwd: directory,
+			env: {
+				...process.env,
+				NODE_ENV: compiled ? "production" : "development",
+				PORT: "0",
+				SWITCHBACK_DB: ":memory:",
+			},
+			stdout: "inherit",
+			stderr: "inherit",
+			ipc(message) {
+				if (typeof message === "string") serve(message)
+			},
 		},
-		stdout: "inherit",
-		stderr: "inherit",
-		ipc(message) {
-			if (typeof message === "string") serve(message)
-		},
-	})
+	)
 	try {
 		const url = await Promise.race([
 			listening,
@@ -164,39 +170,43 @@ try {
 			})
 			await guest.locator("[data-boost=true]").waitFor()
 
-			const startTimes = await Promise.all(
-				[host, guest].map((page) => page.evaluate(() => performance.timeOrigin)),
-			)
-			const previousTick = await tick(host)
-			const file = join(directory, "src", "state.ts")
-			await writeFile(
-				file + ".next",
-				(await readFile(file, "utf8")).replace("#ffd166", "#55e9ff"),
-			)
-			await rename(file + ".next", file)
-			await host.waitForFunction(() =>
-				document
-					.querySelector("[data-kart='0']")
-					?.getAttribute("style")
-					?.includes("#55e9ff"),
-			)
-			await guest.waitForFunction(() =>
-				document
-					.querySelector("[data-kart='0']")
-					?.getAttribute("style")
-					?.includes("#55e9ff"),
-			)
-			assert.deepEqual(
-				await Promise.all(
+			if (!compiled) {
+				const startTimes = await Promise.all(
 					[host, guest].map((page) =>
 						page.evaluate(() => performance.timeOrigin),
 					),
-				),
-				startTimes,
-			)
-			assert.ok((await tick(host)) >= previousTick)
-			await phase(host, "racing")
-			await phase(guest, "racing")
+				)
+				const previousTick = await tick(host)
+				const file = join(directory, "src", "state.ts")
+				await writeFile(
+					file + ".next",
+					(await readFile(file, "utf8")).replace("#ffd166", "#55e9ff"),
+				)
+				await rename(file + ".next", file)
+				await host.waitForFunction(() =>
+					document
+						.querySelector("[data-kart='0']")
+						?.getAttribute("style")
+						?.includes("#55e9ff"),
+				)
+				await guest.waitForFunction(() =>
+					document
+						.querySelector("[data-kart='0']")
+						?.getAttribute("style")
+						?.includes("#55e9ff"),
+				)
+				assert.deepEqual(
+					await Promise.all(
+						[host, guest].map((page) =>
+							page.evaluate(() => performance.timeOrigin),
+						),
+					),
+					startTimes,
+				)
+				assert.ok((await tick(host)) >= previousTick)
+				await phase(host, "racing")
+				await phase(guest, "racing")
+			}
 			const guestTick = await tick(guest)
 			await guest.reload()
 			await guest.getByText("Connected", { exact: true }).waitFor()
@@ -225,7 +235,7 @@ try {
 			assert.ok(persisted.every(({ finished }) => finished > 0))
 			assert.deepEqual(errors, [])
 			console.log(
-				"Two Chromium clients raced with bots. Both inputs changed server state, HMR preserved both documents, a refreshed tab reclaimed its seat, and SQLite recorded the agreed finish order.",
+				`Two Chromium clients raced with bots on the ${compiled ? "compiled" : "development"} server. Both inputs changed server state, ${compiled ? "" : "HMR preserved both documents, "}a refreshed tab reclaimed its seat, and SQLite recorded the agreed finish order.`,
 			)
 		} finally {
 			await browser.close()

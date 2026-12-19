@@ -11,12 +11,12 @@ import { TICK_MS, type Input } from "./race.ts"
 import { lobbyAtom, raceAtom } from "./state.ts"
 
 export const room = new URL(location.href).searchParams.get("room") ?? "practice"
-export const connectionAtom = atom({
-	key: "switchback:connection",
+export const connectionAtom = atom<{ id: number; status: string }>({
+	key: "connection",
 	default: { id: -1, status: "Connecting…" },
 })
-const steeringAtom = atom({
-	key: "switchback:steering",
+const steeringAtom = atom<{ steer: number; drift: boolean }>({
+	key: "steering",
 	default: { steer: 0, drift: false },
 })
 

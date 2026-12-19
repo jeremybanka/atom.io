@@ -24,12 +24,16 @@
 	"scripts": {
 		"dev": "bun src/server.ts",
 		"build": "bun scripts/build.ts",
-		"lint:types": "tsc --noEmit",
+		"start": "NODE_ENV=production ./dist/switchback",
+		"fmt": "bun fmt",
+		"fmt:check": "bun fmt --check",
+		"lint": "bun lint",
+		"lint:types": "bun check",
 		"test:once": "bun test tests/race.test.ts",
-		"test:browser": "bun tests/browser.ts",
+		"test:browser": "bun tests/browser.ts && bun tests/browser.ts --compiled",
 		"test:browser:install": "playwright install --only-shell chromium",
 		"verify": "bun scripts/verify.ts",
-		"verify:aot": "bun compile scripts/verify.ts --outfile ./dist/verify-run",
+		"verify:aot": "bun compile scripts/verify.ts --trim --outfile ./dist/verify-run",
 		"readme:write": "galley write README.mdx",
 		"readme:check": "galley check README.mdx"
 	},
@@ -45,14 +49,14 @@
 		"three": "0.187.0"
 	},
 	"devDependencies": {
+		"@atom.io/eslint-plugin": "workspace:*",
 		"@types/bun": "npm:bun-types@1.4.5",
 		"@types/three": "0.187.0",
 		"galley.md": "0.3.1",
-		"playwright": "1.66.0",
-		"typescript": "7.1.2"
+		"playwright": "1.66.0"
 	},
 	"engines": {
-		"bun": ">=1.4.5"
+		"bun": ">=1.5.0"
 	},
 	"publishConfig": {
 		"access": "public"

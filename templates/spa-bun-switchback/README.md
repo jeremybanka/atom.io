@@ -1,6 +1,6 @@
 # Switchback
 
-Race three laps on a rooftop circuit. Switchback is a multiplayer SPA and Three.js starter on Bun. It uses atom.io realtime to stream server-owned state and Elysia to join rooms. Requires Bun 1.4.5 or later and a browser with WebGL 2.
+Race three laps on a rooftop circuit. Switchback is a multiplayer SPA and Three.js starter on Bun. It uses atom.io realtime to stream server-owned state and Elysia to join rooms. Requires Bun 1.5.0 or later and a browser with WebGL 2.
 
 ## Play
 
@@ -28,9 +28,32 @@ Each room has its own atom.io store. Bun owns the simulation at 30 ticks per sec
 
 Start a race with two browsers. Edit the first kart color or the chase-camera default in [src/state.ts](./src/state.ts). The running race should keep its tick and lap count while the style changes in the client. A visual edit can be tested without restarting the authoritative simulation.
 
+To share a development server, point an ngrok or Cloudflare tunnel at it. For another tunnel, add its hostname to allowedHosts in [bunfig.toml](./bunfig.toml).
+
+## Compile the game
+
+```sh
+bun run build
+bun run start
+
+```
+
+The build produces one executable with the server, the browser page, and the race simulation, compiled ahead of time. Race results still go to a SQLite file in the working directory.
+
+## Lint, format, and check types
+
+```sh
+bun run lint
+bun run lint:types
+bun run fmt
+
+```
+
+Bun provides all three tools. The atom.io rules come from @atom.io/eslint-plugin, which bun lint loads without ESLint. Its exact-catch-types rule needs more type information than bun lint gives to plugins, so that rule still requires ESLint.
+
 ## Headless race
 
-The verifier runs the same simulation with four bots and outputs the finish order and tick counts. Its optional AoT executable uses Bun’s experimental compiler. [Bun AoT documentation](https://bun.com/docs/compiler/aot)
+The verifier runs the same simulation with four bots and outputs the finish order and tick counts. It can also be compiled ahead of time into a small trimmed executable. [Bun AoT documentation](https://bun.com/docs/compiler/aot)
 
 ```sh
 bun run verify

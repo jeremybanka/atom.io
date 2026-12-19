@@ -15,13 +15,15 @@ body {
 	margin: 0;
 	min-width: 310px;
 }
-button, input {
+button,
+input {
 	font: inherit;
 }
 button {
 	cursor: pointer;
 }
-button:focus-visible, input:focus-visible {
+button:focus-visible,
+input:focus-visible {
 	outline: 2px solid var(--accent);
 	outline-offset: 3px;
 }
@@ -128,7 +130,8 @@ button:focus-visible, input:focus-visible {
 	gap: 8px;
 	pointer-events: none;
 }
-.telemetry div, .instrument {
+.telemetry div,
+.instrument {
 	display: flex;
 	flex-direction: column;
 	gap: 4px;
@@ -138,13 +141,16 @@ button:focus-visible, input:focus-visible {
 	border: 1px solid #4f586c;
 	border-radius: 7px;
 }
-.telemetry span, .instrument span {
+.telemetry span,
+.instrument span {
 	color: #bbc4d6;
 	font-size: 0.72rem;
 	text-transform: uppercase;
 	letter-spacing: 0.06em;
 }
-.telemetry strong, .instrument strong, .countdown {
+.telemetry strong,
+.instrument strong,
+.countdown {
 	font-variant-numeric: tabular-nums;
 }
 .telemetry small {
@@ -241,7 +247,8 @@ button:focus-visible, input:focus-visible {
 	pointer-events: auto;
 	touch-action: none;
 }
-.drift[data-active="true"], .drift[data-boost="true"] {
+.drift[data-active="true"],
+.drift[data-boost="true"] {
 	background: #392d24;
 	border-color: var(--accent);
 }
@@ -251,7 +258,8 @@ button:focus-visible, input:focus-visible {
 	accent-color: var(--accent);
 	pointer-events: none;
 }
-[data-phase="lobby"] .driver-controls, [data-phase="finished"] .driver-controls {
+[data-phase="lobby"] .driver-controls,
+[data-phase="finished"] .driver-controls {
 	display: none;
 }
 .race-sidebar {
@@ -292,7 +300,8 @@ button:focus-visible, input:focus-visible {
 	border-radius: 2px;
 	transform: skewX(-12deg);
 }
-.rank, .driver-detail {
+.rank,
+.driver-detail {
 	color: var(--muted);
 	font-variant-numeric: tabular-nums;
 	font-size: 0.7rem;
@@ -304,7 +313,8 @@ button:focus-visible, input:focus-visible {
 	align-items: center;
 	margin-bottom: 15px;
 }
-.room-info label, .room-label output {
+.room-info label,
+.room-label output {
 	font-size: 0.73rem;
 	color: var(--muted);
 }
@@ -333,7 +343,8 @@ button:focus-visible, input:focus-visible {
 		height: 26px;
 		font-size: 17px;
 	}
-	.connection, .secondary {
+	.connection,
+	.secondary {
 		font-size: 0.73rem;
 	}
 	.dashboard {

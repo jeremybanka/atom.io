@@ -65,7 +65,8 @@ const server = Bun.serve({
 		const url = new URL(request.url)
 		if (url.pathname !== "/race") return api.fetch(request)
 		const origin = request.headers.get("origin")
-		if (origin !== null && origin !== url.origin)
+		// A TLS tunnel forwards plain HTTP, so compare hosts and ignore the scheme.
+		if (origin !== null && URL.parse(origin)?.host !== url.host)
 			return new Response("Invalid origin", { status: 403 })
 		const room = rooms.get(url.searchParams.get("room") ?? "")
 		const ticket = url.searchParams.get("ticket") ?? ""

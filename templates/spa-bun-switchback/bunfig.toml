@@ -1,2 +1,20 @@
 [serve.static]
 plugins = ["./src/bun-plugin.ts"]
+# Tunnel hosts that may reach the dev server.
+allowedHosts = [".ngrok-free.app", ".trycloudflare.com"]
+
+[fmt]
+ignorePatterns = ["README.md", "CHANGELOG.md"]
+printWidth = 81
+semi = false
+useTabs = true
+
+[lint]
+maxWarnings = 0
+plugins = [{ name = "atom.io", specifier = "@atom.io/eslint-plugin" }]
+typeAware = true
+
+[lint.rules]
+"atom.io/explicit-state-types" = ["error", { permitAnnotation = true }]
+"atom.io/explicit-transaction-types" = "error"
+"atom.io/naming-convention" = "error"

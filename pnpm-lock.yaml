@@ -1592,6 +1592,9 @@ importers:
         specifier: 0.187.0
         version: 0.187.0
     devDependencies:
+      '@atom.io/eslint-plugin':
+        specifier: workspace:*
+        version: link:../../packages/eslint-plugin
       '@types/bun':
         specifier: npm:bun-types@1.4.5
         version: bun-types@1.4.5
@@ -1604,9 +1607,6 @@ importers:
       playwright:
         specifier: 1.66.0
         version: 1.66.0
-      typescript:
-        specifier: 7.1.2
-        version: 7.1.2
 
 packages:
 

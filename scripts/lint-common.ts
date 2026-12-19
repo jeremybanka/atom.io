@@ -8,4 +8,6 @@ export const LINT_IGNORES: string[] = [
 	`**/gen/**`,
 	`**/node_modules/**`,
 	`**/storybook-static/**`,
+	// This template is linted and formatted by Bun.
+	`templates/spa-bun-switchback/**`,
 ]

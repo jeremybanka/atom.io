@@ -1,0 +1,2 @@
+// Keeps bun lint from finding the monorepo config. Not published: projects use bunfig.toml.
+{}

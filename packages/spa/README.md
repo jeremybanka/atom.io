@@ -383,6 +383,19 @@ export default createSpaBunPlugin({ experimentalStateHmr: true })
 plugins = ["./bun-state-hmr.ts"]
 ```
 
+To compile a server together with the SPA pages it imports, pass the plugin to Bun.build. The bun compile command does not read plugins from bunfig.toml.
+
+```ts
+import { createSpaBunPlugin } from "@atom.io/spa/bun"
+
+await Bun.build({
+	entrypoints: [`server.ts`],
+	target: `bun`,
+	compile: { outfile: `dist/server` },
+	plugins: [createSpaBunPlugin()],
+})
+```
+
 The Switchback starter uses per-definition HMR in a multiplayer Three.js racer. Bun runs the simulation and atom.io realtime streams the race to each driver.
 
 ```sh

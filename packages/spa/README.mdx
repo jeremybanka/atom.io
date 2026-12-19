@@ -34,6 +34,7 @@ import StorybookStory from "./exhibits/storybook/src/Welcome.stories.tsx" with {
   type: "code",
 };
 import BunConfig from "./exhibits/bunfig.toml" with { type: "code" };
+import BunCompile from "./exhibits/bun-compile.ts" with { type: "code" };
 import BunStateHmr from "./exhibits/bun-state-hmr.ts" with { type: "code" };
 import BunStateConfig from "./exhibits/bunfig-state-hmr.toml" with {
   type: "code",
@@ -202,6 +203,10 @@ For experimental per-definition replacement, add a bun-state-hmr.ts plugin modul
 <BunStateHmr />
 
 <BunStateConfig />
+
+To compile a server together with the SPA pages it imports, pass the plugin to Bun.build. The bun compile command does not read plugins from bunfig.toml.
+
+<BunCompile />
 
 The Switchback starter uses per-definition HMR in a multiplayer Three.js racer. Bun runs the simulation and atom.io realtime streams the race to each driver.
 

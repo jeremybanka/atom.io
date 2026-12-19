@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 import { readFile } from "node:fs/promises"
 
-import type { BunPlugin } from "bun"
+import type { BunPlugin, OnLoadArgs } from "bun"
 
 import { compile } from "./compiler.ts"
 import {
@@ -41,6 +41,9 @@ function withHotSignature(
 `
 }
 
+// Bun passes this at runtime, but bun-types 1.4.5 does not declare it.
+type BuildSide = { side?: `client` | `server` }
+
 export interface SpaBunPluginOptions {
 	experimentalStateHmr?: boolean
 }
@@ -51,8 +54,7 @@ export function createSpaBunPlugin(
 	return {
 		name: `@atom.io/spa`,
 		setup(build) {
-			if (!build.config || (build.config.target ?? `browser`) !== `browser`)
-				return
+			if (!build.config) return
 			const states = new Map<
 				string,
 				{ boundary: HotStateBoundary; signature: string }
@@ -60,8 +62,9 @@ export function createSpaBunPlugin(
 			let revision = 0
 			build.onLoad(
 				{ filter: /\.(?:[cm]?[jt]s|[jt]sx)$/, namespace: `file` },
-				async ({ path, loader }) => {
-					if (/[/\\]node_modules[/\\]/.test(path)) return
+				async ({ path, loader, side }: OnLoadArgs & BuildSide) => {
+					// A server build also loads the browser modules of its HTML imports.
+					if (side === `server` || /[/\\]node_modules[/\\]/.test(path)) return
 					const source = await readFile(path, `utf8`)
 					const jsx = loader === `tsx` || loader === `jsx`
 					const compiled = jsx ? compile(source, path) : undefined

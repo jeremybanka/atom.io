@@ -1,6 +1,6 @@
 # Switchback
 
-Race three laps on a rooftop circuit. Switchback is a multiplayer SPA and Three.js starter on Bun. It uses atom.io realtime to stream server-owned state and Elysia to join rooms. Requires Bun 1.5.0 or later and a browser with WebGL 2.
+Race low-poly bubble cars for three laps on a rooftop circuit. Switchback is a multiplayer SPA and Three.js starter on Bun. It uses atom.io realtime to stream server-owned state and Elysia to join rooms. Requires Bun 1.5.0 or later and a browser with WebGL 2.
 
 ## Play
 

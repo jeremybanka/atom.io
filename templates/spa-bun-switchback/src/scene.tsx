@@ -7,6 +7,7 @@ import {
 	Group,
 	Mesh,
 	MeshStandardMaterial,
+	SphereGeometry,
 } from "@atom.io/spa/three"
 import {
 	BoxGeometry as ThreeBox,
@@ -180,11 +181,92 @@ function installCourse(scene: Scene): () => void {
 	}
 }
 
+// A low-poly bubble car: a domed egg with a front-opening door,
+// headlamps on the flanks, and a narrow-track pair of rear wheels.
+const BODY = {
+	y: 0.36,
+	width: 0.4,
+	top: 0.52,
+	bottom: 0.27,
+	nose: 0.68,
+	tail: 0.54,
+}
+const CHROME = { color: "#c9d0db", metalness: 0.3, roughness: 0.32 }
+
+// Four quarters share their seams, so the dome can rise higher than the
+// floor drops and the nose can run longer than the tail. A band keeps the
+// part of the surface between two angles measured from the roof.
+function Egg(props: {
+	inflate?: number
+	squeeze?: number
+	band?: [from: number, to: number]
+	material: () => SpaElement
+}): SpaElement {
+	const k = props.inflate ?? 1
+	const squeeze = props.squeeze ?? 1
+	const [from, to] = props.band ?? [0, Math.PI]
+	const quarters = [BODY.nose, BODY.tail].flatMap((depth, half) =>
+		[
+			[0, Math.PI / 2, BODY.top],
+			[Math.PI / 2, Math.PI, BODY.bottom],
+		].flatMap(([low, high, height]) => {
+			const start = Math.max(from, low)
+			const end = Math.min(to, high)
+			return end > start ? [{ half, depth, height, start, end, low }] : []
+		}),
+	)
+	return (
+		<Group position={[0, BODY.y, 0]}>
+			{quarters.map(({ half, depth, height, start, end, low }) => (
+				<Mesh
+					key={`${half}:${low}`}
+					scale={[BODY.width * k * squeeze, height * k, depth * k * squeeze]}
+				>
+					<SphereGeometry
+						args={[1, 6, 4, half * Math.PI, Math.PI, start, end - start]}
+					/>
+					{props.material()}
+				</Mesh>
+			))}
+		</Group>
+	)
+}
+
+// An eight-sided drum with shallow capped ends reads as a small tire and hubcap.
+function Wheel(props: { position: [number, number, number] }): SpaElement {
+	return (
+		<Group position={props.position} rotation={[0, 0, Math.PI / 2]}>
+			<Mesh>
+				<SphereGeometry
+					args={[0.11, 8, 2, 0, Math.PI * 2, Math.PI / 2 - 0.42, 0.84]}
+				/>
+				<MeshStandardMaterial color="#14161d" roughness={0.9} flatShading />
+			</Mesh>
+			<Mesh scale={[1, 0.42, 1]}>
+				<SphereGeometry args={[0.1, 8, 2]} />
+				<MeshStandardMaterial color="#1d2029" roughness={0.8} flatShading />
+			</Mesh>
+			<Mesh scale={[1, 0.9, 1]}>
+				<SphereGeometry args={[0.05, 8, 2]} />
+				<MeshStandardMaterial color="#ece6d6" roughness={0.45} flatShading />
+			</Mesh>
+		</Group>
+	)
+}
+
 function Kart(props: {
 	id: number
 	bind: (id: number, node: Object3D | null) => void
 }): SpaElement {
 	const color = useGetter(kartColorSelectors, props.id)
+	const paint = () => (
+		<MeshStandardMaterial
+			color={color()}
+			roughness={0.42}
+			metalness={0.08}
+			flatShading
+		/>
+	)
 	return (
 		<Group
 			ref={(node) => {
@@ -192,17 +274,53 @@ function Kart(props: {
 			}}
 			visible={false}
 		>
-			<Mesh position={[0, 0.27, 0]}>
-				<BoxGeometry args={[0.79, 0.37, 1.3]} />
-				<MeshStandardMaterial color={color()} roughness={0.38} />
-			</Mesh>
-			<Mesh position={[0, 0.505, -0.095]}>
-				<BoxGeometry args={[0.49, 0.235, 0.56]} />
-				<MeshStandardMaterial color="#141d2a" roughness={0.29} />
-			</Mesh>
+			<Egg material={paint} />
+			{/* Wraparound glass, including the windshield set into the door. */}
+			<Egg
+				inflate={1.012}
+				band={[0.68, 1.14]}
+				material={() => (
+					<MeshStandardMaterial
+						color="#22344a"
+						roughness={0.12}
+						metalness={0.25}
+						flatShading
+					/>
+				)}
+			/>
+			{/* Folding canvas roof: a narrower egg that only breaks the surface on top. */}
+			<Egg
+				inflate={1.07}
+				squeeze={0.66}
+				band={[0, 0.9]}
+				material={() => (
+					<MeshStandardMaterial color="#3a3631" roughness={0.95} flatShading />
+				)}
+			/>
+			<Egg
+				inflate={1.02}
+				band={[1.4, 1.5]}
+				material={() => <MeshStandardMaterial {...CHROME} flatShading />}
+			/>
 			{[-1, 1].map((side) => (
-				<Mesh key={side} position={[side * 0.25, 0.38, -0.668]}>
-					<BoxGeometry args={[0.18, 0.078, 0.024]} />
+				<Group key={`lamp:${side}`} position={[side * 0.3, 0.4, 0.44]}>
+					<Mesh scale={[1, 1, 1.4]}>
+						<SphereGeometry args={[0.07, 6, 4]} />
+						{paint()}
+					</Mesh>
+					<Mesh position={[0, 0, 0.088]} scale={[1, 1, 0.45]}>
+						<SphereGeometry args={[0.054, 6, 4]} />
+						<MeshStandardMaterial
+							color="#fff8e1"
+							emissive="#fff1c4"
+							emissiveIntensity={0.7}
+						/>
+					</Mesh>
+				</Group>
+			))}
+			{[-1, 1].map((side) => (
+				<Mesh key={`tail:${side}`} position={[side * 0.25, 0.4, -0.42]}>
+					<SphereGeometry args={[0.045, 6, 4]} />
 					<MeshStandardMaterial
 						color="#ff6663"
 						emissive="#e5212d"
@@ -210,17 +328,23 @@ function Kart(props: {
 					/>
 				</Mesh>
 			))}
-			{[-1, 1].flatMap((side) =>
-				[-1, 1].map((end) => (
-					<Mesh
-						key={`${side}:${end}`}
-						position={[side * 0.44, 0.16, end * 0.43]}
-					>
-						<BoxGeometry args={[0.21, 0.31, 0.35]} />
-						<MeshStandardMaterial color="#151822" roughness={0.87} />
-					</Mesh>
-				)),
-			)}
+			{/* Door handle and bumpers. */}
+			<Mesh position={[0, 0.44, 0.676]}>
+				<BoxGeometry args={[0.16, 0.025, 0.03]} />
+				<MeshStandardMaterial {...CHROME} />
+			</Mesh>
+			<Mesh position={[0, 0.17, 0.5]}>
+				<BoxGeometry args={[0.46, 0.04, 0.05]} />
+				<MeshStandardMaterial {...CHROME} />
+			</Mesh>
+			<Mesh position={[0, 0.19, -0.41]}>
+				<BoxGeometry args={[0.38, 0.04, 0.05]} />
+				<MeshStandardMaterial {...CHROME} />
+			</Mesh>
+			<Wheel position={[-0.3, 0.1, 0.36]} />
+			<Wheel position={[0.3, 0.1, 0.36]} />
+			<Wheel position={[-0.09, 0.1, -0.36]} />
+			<Wheel position={[0.09, 0.1, -0.36]} />
 		</Group>
 	)
 }

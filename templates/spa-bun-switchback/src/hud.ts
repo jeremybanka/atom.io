@@ -165,11 +165,13 @@ export type HudState = {
 	isFullscreen: boolean
 }
 
-const INK = "#edf0f7"
-const MUTED = "#a5adbd"
-const ACCENT = "#f8c76b"
-const PANEL = "rgba(16, 21, 34, 0.84)"
-const EDGE = "rgba(120, 132, 156, 0.55)"
+const INK = "#4b3d63"
+const MUTED = "#8678a0"
+const ACCENT = "#ef6fa6"
+const BLUSH = "#ffc4dc"
+const PANEL = "rgba(255, 255, 255, 0.84)"
+const HOVER = "rgba(255, 236, 245, 0.95)"
+const EDGE = "rgba(205, 184, 230, 0.9)"
 const FONT = `system-ui, "Segoe UI", sans-serif`
 
 type Draw = (
@@ -397,7 +399,7 @@ export class Hud {
 					const y = 43 * s + index * 26 * s
 					const mine = row.id === state.player.id
 					if (mine) {
-						c.fillStyle = "rgba(248, 199, 107, 0.12)"
+						c.fillStyle = "rgba(255, 196, 220, 0.4)"
 						c.fillRect(6 * s, y - 12 * s, w - 12 * s, 24 * s)
 					}
 					c.fillStyle = MUTED
@@ -426,7 +428,7 @@ export class Hud {
 					c.textAlign = "left"
 				})
 				const footer = h - 16 * s
-				c.fillStyle = state.player.status === "Connected" ? "#65d7af" : "#8894a9"
+				c.fillStyle = state.player.status === "Connected" ? "#5fcf9f" : "#b4abc6"
 				c.beginPath()
 				c.arc(15 * s, footer, 3.5 * s, 0, Math.PI * 2)
 				c.fill()
@@ -447,12 +449,7 @@ export class Hud {
 				`${on}|${highlight("fullscreen")}|${s}`,
 				(c, w, h) => {
 					const rect = { x: 3, y: 3, width: w - 6, height: h - 6 }
-					frame(
-						c,
-						rect,
-						8 * s,
-						state.hovered === "fullscreen" ? "rgba(36, 49, 68, 0.92)" : PANEL,
-					)
+					frame(c, rect, 8 * s, state.hovered === "fullscreen" ? HOVER : PANEL)
 					if (state.focused === "fullscreen") ring(c, rect, 8 * s)
 					c.strokeStyle = INK
 					c.lineWidth = 2 * s
@@ -508,14 +505,14 @@ export class Hud {
 						rect,
 						11 * s,
 						ready
-							? "rgba(72, 48, 27, 0.92)"
+							? "rgba(255, 214, 230, 0.95)"
 							: lit
-								? "rgba(57, 45, 36, 0.92)"
+								? "rgba(255, 232, 241, 0.95)"
 								: PANEL,
-						lit ? ACCENT : "rgba(173, 156, 119, 0.8)",
+						lit ? ACCENT : EDGE,
 					)
 					if (state.focused === "drift") ring(c, rect, 11 * s)
-					c.fillStyle = ready ? "#ffe1a7" : "#fff1d6"
+					c.fillStyle = ready ? ACCENT : INK
 					c.font = font(800, 15 * s)
 					c.textAlign = "center"
 					c.fillText(
@@ -525,7 +522,7 @@ export class Hud {
 					)
 					c.textAlign = "left"
 					const bar = { x: 20 * s, y: 52 * s, width: w - 40 * s, height: 7 * s }
-					c.fillStyle = "rgba(255, 255, 255, 0.14)"
+					c.fillStyle = "rgba(134, 120, 160, 0.18)"
 					c.fillRect(bar.x, bar.y, bar.width, bar.height)
 					c.fillStyle = ACCENT
 					c.fillRect(
@@ -561,8 +558,13 @@ export class Hud {
 				(c, w, h) => {
 					c.textAlign = "center"
 					c.font = font(900, (label === "GO" ? 118 : 150) * s)
-					c.shadowColor = "rgba(7, 11, 23, 0.9)"
+					c.shadowColor = "rgba(255, 255, 255, 0.95)"
 					c.shadowBlur = 24 * s
+					c.lineJoin = "round"
+					c.lineWidth = 10 * s
+					c.strokeStyle = "#ffffff"
+					c.strokeText(label, w / 2, h / 2 + 6 * s)
+					c.shadowBlur = 0
 					c.fillStyle = ACCENT
 					c.fillText(label, w / 2, h / 2 + 6 * s)
 				},
@@ -601,8 +603,8 @@ export class Hud {
 						c,
 						{ x: 0, y: 0, width: w, height: h },
 						13 * s,
-						"rgba(17, 24, 36, 0.93)",
-						"rgba(91, 100, 118, 0.9)",
+						"rgba(255, 255, 255, 0.92)",
+						EDGE,
 					)
 					c.textAlign = "center"
 					c.fillStyle = INK
@@ -612,7 +614,7 @@ export class Hud {
 						w / 2,
 						38 * s,
 					)
-					c.fillStyle = "#c3cad8"
+					c.fillStyle = MUTED
 					c.font = font(500, 13 * s)
 					wrap(c, subtitle, w / 2, 68 * s, w - 48 * s, 17 * s)
 					const local = (rect: Rect) => ({
@@ -630,18 +632,18 @@ export class Hud {
 							c,
 							r,
 							8 * s,
-							primary ? (hot ? "#fbd890" : ACCENT) : hot ? "#243144" : "#181f2e",
-							primary ? "#ffe0a2" : "#303b4d",
+							primary ? (hot ? "#ffd6e7" : BLUSH) : hot ? HOVER : "#ffffff",
+							primary ? ACCENT : EDGE,
 						)
 						if (state.focused === name) ring(c, r, 8 * s)
-						c.fillStyle = primary ? "#161922" : INK
+						c.fillStyle = INK
 						c.font = font(primary ? 780 : 620, (primary ? 15 : 12) * s)
 						c.fillText(label, r.x + r.width / 2, r.y + r.height / 2 + 1)
 					}
 					if (b.start)
 						button("start", finished ? "Race again" : "Start race", true)
 					else {
-						c.fillStyle = "#b2bbcd"
+						c.fillStyle = MUTED
 						c.font = font(550, 13 * s)
 						c.fillText(
 							state.player.status === "Connected"
@@ -668,7 +670,7 @@ export class Hud {
 						c,
 						{ x: 0, y: 0, width: w, height: h },
 						h / 2,
-						"rgba(36, 49, 68, 0.95)",
+						"rgba(255, 255, 255, 0.95)",
 					)
 					c.fillStyle = INK
 					c.font = font(600, 12 * s)

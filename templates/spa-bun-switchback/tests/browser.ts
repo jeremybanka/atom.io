@@ -194,7 +194,7 @@ try {
 				const file = join(directory, "src", "state.ts")
 				await writeFile(
 					file + ".next",
-					(await readFile(file, "utf8")).replace("#ffd166", "#55e9ff"),
+					(await readFile(file, "utf8")).replace("#ffe08a", "#55e9ff"),
 				)
 				await rename(file + ".next", file)
 				for (const page of [host, guest])

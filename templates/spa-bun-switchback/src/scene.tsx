@@ -24,6 +24,7 @@ import {
 	MeshBasicMaterial,
 	MeshStandardMaterial as StandardMaterial,
 	PerspectiveCamera,
+	PlaneGeometry,
 	Vector3,
 	type Object3D,
 	type Scene,
@@ -64,26 +65,36 @@ function ribbon(
 	return geometry
 }
 
+const BLOCK_COLORS = [
+	"#ffd3e4",
+	"#dcd0ff",
+	"#c9ecff",
+	"#fff0b3",
+	"#cdf3dc",
+	"#ffdcc8",
+]
+
 function installCourse(scene: Scene): () => void {
-	scene.background = new Color("#101521")
-	scene.fog = new Fog("#101521", 48, 104)
+	// Spring pastels: a pale sky over a mint meadow, with a lilac road.
+	scene.background = new Color("#d4ecff")
+	scene.fog = new Fog("#d4ecff", 52, 118)
 	const group = new ThreeGroup()
 	const asphalt = new StandardMaterial({
-		color: "#353946",
+		color: "#ddd2f2",
 		side: DoubleSide,
 		roughness: 0.97,
 	})
-	const shoulder = new MeshBasicMaterial({ color: "#7b8395", side: DoubleSide })
+	const shoulder = new MeshBasicMaterial({ color: "#ffc8dd", side: DoubleSide })
 	const marking = {
 		side: DoubleSide,
 		polygonOffset: true,
 		polygonOffsetFactor: -1,
 		polygonOffsetUnits: -2,
 	}
-	const painted = new MeshBasicMaterial({ color: "#788396", ...marking })
-	const yellow = new MeshBasicMaterial({ color: "#e2af58", ...marking })
-	const pale = new MeshBasicMaterial({ color: "#ded8b7", ...marking })
-	const block = new StandardMaterial({ color: "#27354a", roughness: 0.95 })
+	const painted = new MeshBasicMaterial({ color: "#ffffff", ...marking })
+	const yellow = new MeshBasicMaterial({ color: "#ffd56e", ...marking })
+	const pale = new MeshBasicMaterial({ color: "#ffffff", ...marking })
+	const block = new StandardMaterial({ roughness: 0.9 })
 	const geometries = new Set<BufferGeometry>()
 	const strips = new Map<
 		MeshBasicMaterial | StandardMaterial,
@@ -157,9 +168,17 @@ function installCourse(scene: Scene): () => void {
 				Math.sin(angle) * radius,
 			)
 		towers.setMatrixAt(i, transform)
+		towers.setColorAt(i, new Color(BLOCK_COLORS[i % BLOCK_COLORS.length]))
 	}
 	group.add(towers)
-	const ground = new GridHelper(180, 72, "#30374a", "#263043")
+	const meadow = new ThreeMesh(
+		new PlaneGeometry(180, 180),
+		new StandardMaterial({ color: "#c4eed4", roughness: 1 }),
+	)
+	meadow.rotation.x = -Math.PI / 2
+	meadow.position.y = -0.03
+	group.add(meadow)
+	const ground = new GridHelper(180, 72, "#b1e3c6", "#bbe8cd")
 	ground.position.y = -0.018
 	group.add(ground)
 	scene.add(group)
@@ -175,9 +194,11 @@ function installCourse(scene: Scene): () => void {
 			pale,
 			block,
 			ground.material,
+			meadow.material,
 		])
 			material.dispose()
 		ground.geometry.dispose()
+		meadow.geometry.dispose()
 	}
 }
 
@@ -191,7 +212,7 @@ const BODY = {
 	nose: 0.68,
 	tail: 0.54,
 }
-const CHROME = { color: "#c9d0db", metalness: 0.3, roughness: 0.32 }
+const CHROME = { color: "#ffffff", metalness: 0.05, roughness: 0.35 }
 
 // Four quarters share their seams, so the dome can rise higher than the
 // floor drops and the nose can run longer than the tail. A band keeps the
@@ -240,15 +261,15 @@ function Wheel(props: { position: [number, number, number] }): SpaElement {
 				<SphereGeometry
 					args={[0.11, 8, 2, 0, Math.PI * 2, Math.PI / 2 - 0.42, 0.84]}
 				/>
-				<MeshStandardMaterial color="#14161d" roughness={0.9} flatShading />
+				<MeshStandardMaterial color="#8a80a3" roughness={0.9} flatShading />
 			</Mesh>
 			<Mesh scale={[1, 0.42, 1]}>
 				<SphereGeometry args={[0.1, 8, 2]} />
-				<MeshStandardMaterial color="#1d2029" roughness={0.8} flatShading />
+				<MeshStandardMaterial color="#9a91b2" roughness={0.8} flatShading />
 			</Mesh>
 			<Mesh scale={[1, 0.9, 1]}>
 				<SphereGeometry args={[0.05, 8, 2]} />
-				<MeshStandardMaterial color="#ece6d6" roughness={0.45} flatShading />
+				<MeshStandardMaterial color="#ffffff" roughness={0.45} flatShading />
 			</Mesh>
 		</Group>
 	)
@@ -281,7 +302,7 @@ function Kart(props: {
 				band={[0.68, 1.14]}
 				material={() => (
 					<MeshStandardMaterial
-						color="#22344a"
+						color="#dcefff"
 						roughness={0.12}
 						metalness={0.25}
 						flatShading
@@ -294,7 +315,7 @@ function Kart(props: {
 				squeeze={0.66}
 				band={[0, 0.9]}
 				material={() => (
-					<MeshStandardMaterial color="#3a3631" roughness={0.95} flatShading />
+					<MeshStandardMaterial color="#fff8ea" roughness={0.95} flatShading />
 				)}
 			/>
 			<Egg
@@ -322,9 +343,9 @@ function Kart(props: {
 				<Mesh key={`tail:${side}`} position={[side * 0.25, 0.4, -0.42]}>
 					<SphereGeometry args={[0.045, 6, 4]} />
 					<MeshStandardMaterial
-						color="#ff6663"
-						emissive="#e5212d"
-						emissiveIntensity={1.1}
+						color="#ff9fbd"
+						emissive="#ff7aa6"
+						emissiveIntensity={0.6}
 					/>
 				</Mesh>
 			))}
@@ -444,11 +465,11 @@ export function RaceScene(props: {
 						props.overlay(hud, camera, own)
 				}}
 			>
-				<AmbientLight color="#bbcefa" intensity={1.8} />
+				<AmbientLight color="#ffffff" intensity={2.5} />
 				<DirectionalLight
-					color="#ffdcab"
+					color="#fff4e6"
 					position={[-9, 18, 5]}
-					intensity={2.4}
+					intensity={1.6}
 				/>
 				{Array.from({ length: GRID }, (_, id) => (
 					<Kart

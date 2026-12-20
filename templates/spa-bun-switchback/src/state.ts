@@ -23,5 +23,5 @@ export const cameraAtom = atom<{ follow: number; height: number }>({
 // Change the first color during a live race to try per-definition HMR.
 export const kartColorSelectors = selectorFamily<string, number>({
 	key: "kartColor",
-	get: (id) => () => ["#ffd166", "#38dccc", "#ff7177", "#9899ff"][id],
+	get: (id) => () => ["#ffe08a", "#9fe7cf", "#ffb0c8", "#c4b5ff"][id],
 })

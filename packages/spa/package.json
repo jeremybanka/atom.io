@@ -198,7 +198,7 @@
 		"@jridgewell/trace-mapping": "0.3.31",
 		"@storybook/addon-docs": "11.0.7",
 		"@storybook/html-vite": "11.0.7",
-		"@tsdown/css": "0.23.10",
+		"@tsdown/css": "0.23.11",
 		"@types/node": "26.6.12",
 		"@types/three": "0.187.0",
 		"@vitest/coverage-v8": "5.1.2",
@@ -216,7 +216,7 @@
 		"rolldown": "1.5.1",
 		"storybook": "11.0.7",
 		"three": "0.187.0",
-		"tsdown": "0.23.10",
+		"tsdown": "0.23.11",
 		"typescript": "7.1.2",
 		"vite": "8.4.4",
 		"vitest": "5.1.2"

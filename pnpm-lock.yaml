@@ -434,7 +434,7 @@ importers:
         version: 1.17.4
       '@orpc/server':
         specifier: 1.17.4
-        version: 1.17.4(crossws@0.3.5)(ws@8.23.3)
+        version: 1.17.4(crossws@0.3.5)(ws@8.23.4)
       '@solidjs/web':
         specifier: 2.0.5
         version: 2.0.5(solid-js@2.0.5)
@@ -623,8 +623,8 @@ importers:
         specifier: 0.187.0
         version: 0.187.0
       ws:
-        specifier: 8.23.3
-        version: 8.23.3
+        specifier: 8.23.4
+        version: 8.23.4
     devDependencies:
       '@atom.io/react':
         specifier: workspace:*
@@ -8875,8 +8875,8 @@ packages:
       utf-8-validate:
         optional: true
 
-  ws@8.23.3:
-    resolution: {integrity: sha512-ezVYJPCegmCKBHT601xMRCmEkPIfkpOPwDjbAtrqG2JTYl5BlJgC5EUDoHRCq81oSMoqA0Tr0S4pns1xtL+PSg==}
+  ws@8.23.4:
+    resolution: {integrity: sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -10946,7 +10946,7 @@ snapshots:
 
   '@orpc/interop@1.17.4': {}
 
-  '@orpc/server@1.17.4(crossws@0.3.5)(ws@8.23.3)':
+  '@orpc/server@1.17.4(crossws@0.3.5)(ws@8.23.4)':
     dependencies:
       '@orpc/client': 1.17.4
       '@orpc/contract': 1.17.4
@@ -10961,7 +10961,7 @@ snapshots:
       cookie: 1.1.1
     optionalDependencies:
       crossws: 0.3.5
-      ws: 8.23.3
+      ws: 8.23.4
     transitivePeerDependencies:
       - '@opentelemetry/api'
       - fastify
@@ -12553,7 +12553,7 @@ snapshots:
       sirv: 3.0.2
       tinyrainbow: 3.2.0
       vitest: 5.1.2(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
-      ws: 8.23.3
+      ws: 8.23.4
     transitivePeerDependencies:
       - bufferutil
       - msw
@@ -13971,7 +13971,7 @@ snapshots:
       buffer-image-size: 0.6.4
       entities: 7.0.1
       whatwg-mimetype: 3.0.0
-      ws: 8.23.3
+      ws: 8.23.4
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
@@ -16749,7 +16749,7 @@ snapshots:
 
   ws@8.23.1: {}
 
-  ws@8.23.3: {}
+  ws@8.23.4: {}
 
   wsl-utils@0.1.0:
     dependencies:

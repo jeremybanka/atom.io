@@ -77,7 +77,7 @@ const BLOCK_COLORS = [
 function installCourse(scene: Scene): () => void {
 	// Spring pastels: a pale sky over a mint meadow, with a lilac road.
 	scene.background = new Color("#d4ecff")
-	scene.fog = new Fog("#d4ecff", 52, 118)
+	scene.fog = new Fog("#d4ecff", 60, 190)
 	const group = new ThreeGroup()
 	const asphalt = new StandardMaterial({
 		color: "#ddd2f2",
@@ -152,33 +152,55 @@ function installCourse(scene: Scene): () => void {
 		geometries.add(geometry)
 		group.add(new ThreeMesh(geometry, material))
 	}
+	// Two rings of tall blocks form a skyline: a near ring just clear of the
+	// track, and a taller ring behind it that fills the gaps.
+	const rings = [
+		{ count: 30, x: 42, z: 33, width: 7, height: 14, spread: 14 },
+		{ count: 28, x: 66, z: 56, width: 12, height: 30, spread: 22 },
+	]
 	const tower = new ThreeBox(1, 1, 1)
 	geometries.add(tower)
-	const towers = new InstancedMesh(tower, block, 26)
+	const towers = new InstancedMesh(
+		tower,
+		block,
+		rings.reduce((total, ring) => total + ring.count, 0),
+	)
 	const transform = new Matrix4()
-	for (let i = 0; i < towers.count; i++) {
-		const angle = (i / towers.count) * Math.PI * 2
-		const radius = 32 + (i % 4) * 2
-		const height = 2.2 + ((i * 13) % 7) * 0.65
-		transform
-			.makeScale(2 + (i % 3), height, 2.5)
-			.setPosition(
-				Math.cos(angle) * radius,
-				height / 2 - 0.25,
-				Math.sin(angle) * radius,
+	let index = 0
+	for (const [layer, ring] of rings.entries()) {
+		for (let i = 0; i < ring.count; i++) {
+			// A fixed hash varies each block without changing between visits.
+			const jitter = (salt: number) =>
+				((((index * 7919 + salt * 104729) % 1000) + 1000) % 1000) / 1000
+			const angle =
+				((i + layer * 0.5 + jitter(1) * 0.4) / ring.count) * Math.PI * 2
+			const height = ring.height + jitter(2) * ring.spread
+			const width = ring.width * (0.8 + jitter(3) * 0.6)
+			transform
+				.makeRotationY(-angle)
+				.scale(new Vector3(width, height, ring.width * (0.8 + jitter(4) * 0.5)))
+				.setPosition(
+					Math.cos(angle) * ring.x,
+					height / 2 - 0.25,
+					Math.sin(angle) * ring.z,
+				)
+			towers.setMatrixAt(index, transform)
+			towers.setColorAt(
+				index,
+				new Color(BLOCK_COLORS[(index * 5) % BLOCK_COLORS.length]),
 			)
-		towers.setMatrixAt(i, transform)
-		towers.setColorAt(i, new Color(BLOCK_COLORS[i % BLOCK_COLORS.length]))
+			index++
+		}
 	}
 	group.add(towers)
 	const meadow = new ThreeMesh(
-		new PlaneGeometry(180, 180),
+		new PlaneGeometry(320, 320),
 		new StandardMaterial({ color: "#c4eed4", roughness: 1 }),
 	)
 	meadow.rotation.x = -Math.PI / 2
 	meadow.position.y = -0.03
 	group.add(meadow)
-	const ground = new GridHelper(180, 72, "#b1e3c6", "#bbe8cd")
+	const ground = new GridHelper(320, 128, "#b1e3c6", "#bbe8cd")
 	ground.position.y = -0.018
 	group.add(ground)
 	scene.add(group)
@@ -401,7 +423,7 @@ export function RaceScene(props: {
 				onCreated={({ scene, renderer, camera }) => {
 					if (camera instanceof PerspectiveCamera) {
 						camera.near = 0.45
-						camera.far = 145
+						camera.far = 230
 						camera.updateProjectionMatrix()
 					}
 					renderer.domElement.dataset.renderer = "webgl"

@@ -93,7 +93,7 @@
 		"eslint": "10.17.0",
 		"happy-dom": "21.0.4",
 		"playwright": "1.66.1",
-		"tsdown": "0.23.10",
+		"tsdown": "0.23.11",
 		"typescript": "7.1.2",
 		"vitest": "5.1.2"
 	},

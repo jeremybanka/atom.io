@@ -55,6 +55,7 @@ const constructors = {
 	MeshStandardMaterial: THREE.MeshStandardMaterial,
 	MeshBasicMaterial: THREE.MeshBasicMaterial,
 	MeshNormalMaterial: THREE.MeshNormalMaterial,
+	MeshToonMaterial: THREE.MeshToonMaterial,
 }
 const drawableDefaults = new WeakMap<
 	THREE.Mesh | THREE.LineSegments,
@@ -511,6 +512,12 @@ export const MeshNormalMaterial = sceneComponent<
 			ref?: (node: THREE.MeshNormalMaterial | null) => void
 		}
 >(`MeshNormalMaterial`)
+export const MeshToonMaterial = sceneComponent<
+	THREE.MeshToonMaterialParameters &
+		CapabilityAttributes<`three`> & {
+			ref?: (node: THREE.MeshToonMaterial | null) => void
+		}
+>(`MeshToonMaterial`)
 export { renderer as threeRenderer }
 
 /** Batched line geometry, with the same attachment and ownership rules as Mesh. */

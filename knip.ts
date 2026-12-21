@@ -364,7 +364,11 @@ export default {
 		},
 		"templates/spa-bun-switchback": {
 			ignoreBinaries: ["compile"], // A Bun subcommand.
-			entry: ["src/{server,bun-plugin}.ts!", "scripts/*.ts", "tests/*.ts"],
+			entry: [
+				"src/{server,bun-plugin,main}.ts{,x}!",
+				"scripts/*.ts",
+				"tests/*.ts",
+			],
 			project: ["src/**/*.{ts,tsx}", "scripts/*.ts", "tests/*.ts"],
 		},
 		"templates/spa-astro-ssr": {

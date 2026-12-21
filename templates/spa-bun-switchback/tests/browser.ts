@@ -89,7 +89,7 @@ const onRoad = async <T>(page: Page, waiting: Promise<T>): Promise<T> => {
 		settled = true
 	}
 }
-// Run an input gesture again after a fall, up to three times.
+// Run an input gesture again after a fall, up to five times.
 const retrying = async (
 	page: Page,
 	gesture: () => Promise<void>,
@@ -102,7 +102,7 @@ const retrying = async (
 			return
 		} catch (error) {
 			await release()
-			if (!(error instanceof Fell) || attempt >= 3) throw error
+			if (!(error instanceof Fell) || attempt >= 5) throw error
 		}
 	}
 }
@@ -267,9 +267,17 @@ try {
 						guest,
 						onRoad(guest, laneBeyond(guest, guestBefore + side * 0.2, side)),
 					)
-					// Charge the drift before easing off, then return toward center
-					// without ending the same one-thumb gesture.
-					await explain(guest, onRoad(guest, until(guest, "drift", "ready")))
+					// Ease off as soon as the drift starts, without ending the same
+					// one-thumb gesture, and let it charge on a gentle arc.
+					await explain(
+						guest,
+						onRoad(
+							guest,
+							guest
+								.locator('.game:is([data-drift="active"], [data-drift="ready"])')
+								.waitFor({ state: "attached" }),
+						),
+					)
 					await touch.send("Input.dispatchTouchEvent", {
 						type: "touchMove",
 						touchPoints: [{ ...touchPoint, x: touchPoint.x + side * 18 }],

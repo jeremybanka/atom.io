@@ -217,9 +217,9 @@ export function drive(driver: Driver, input: Input, course: Course): Driver {
 			? driver.driftSide
 			: Math.sign(steer)
 		: 0
-	const turnRate = sliding ? 1.1 + 0.5 * Math.abs(steer) : 1.4
+	const turnRate = sliding ? 1 + 0.4 * Math.abs(steer) : 1.4
 	const turn = sliding
-		? (slideDirection * 0.45 + steer * 0.6) * turnRate
+		? (slideDirection * 0.35 + steer * 0.45) * turnRate
 		: steer * turnRate
 	// The steering assist follows most of the road's bend for the driver, and
 	// eases the nose back toward the road while the driver is not steering.

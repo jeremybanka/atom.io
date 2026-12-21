@@ -42,6 +42,15 @@ const laneBeyond = (page: Page, limit: number, direction: 1 | -1) =>
 			0,
 		[limit, direction] as const,
 	)
+// Slow CI runners differ from laptops, so each stage reports how long it took.
+let stageName = "start"
+let stageStart = performance.now()
+const stage = (name: string) => {
+	const now = performance.now()
+	console.log(`${stageName}: ${((now - stageStart) / 1000).toFixed(1)}s`)
+	stageName = name
+	stageStart = now
+}
 class Fell extends Error {}
 // When a wait fails, report what the game showed so a CI failure explains itself.
 const explain = async <T>(page: Page, waiting: Promise<T>): Promise<T> => {
@@ -134,7 +143,7 @@ try {
 				NODE_ENV: compiled ? "production" : "development",
 				PORT: "0",
 				SWITCHBACK_DB: ":memory:",
-				SWITCHBACK_LAPS: "1",
+				SWITCHBACK_LAPS: "2",
 			},
 			stdout: "inherit",
 			stderr: "inherit",
@@ -191,6 +200,7 @@ try {
 
 			const track = await state(host).boundingBox()
 			assert.ok(track)
+			stage("mouse")
 			await retrying(
 				host,
 				async () => {
@@ -209,6 +219,7 @@ try {
 				},
 				() => host.mouse.up(),
 			)
+			stage("keyboard")
 			await retrying(
 				host,
 				async () => {
@@ -236,6 +247,7 @@ try {
 					touchPoints: [],
 				})
 			}
+			stage("touch drift")
 			await retrying(
 				guest,
 				async () => {
@@ -269,6 +281,7 @@ try {
 				lift,
 			)
 
+			stage("hmr")
 			if (!compiled) {
 				const startTimes = await Promise.all(
 					[host, guest].map((page) =>
@@ -301,6 +314,7 @@ try {
 				await phase(host, "racing")
 				await phase(guest, "racing")
 			}
+			stage("reload")
 			const guestTick = await tick(guest)
 			await guest.reload()
 			await connected(guest)
@@ -318,15 +332,17 @@ try {
 			// their karts home. Each tab then returns to read the shared result.
 			const room = host.url()
 			const code = new URL(room).searchParams.get("room")
+			stage("bots finish")
 			for (const page of [host, guest]) await page.goto("about:blank")
 			const results = new URL(`/api/rooms/${code}/results`, url).href
 			let persisted: { id: number; finished: number }[] = []
-			for (let wait = 0; wait < 240 && !persisted.length; wait++) {
+			for (let wait = 0; wait < 360 && !persisted.length; wait++) {
 				await Bun.sleep(500)
 				const response = await fetch(results)
 				assert.ok(response.ok)
 				persisted = (await response.json()) as typeof persisted
 			}
+			stage("rejoin")
 			for (const page of [host, guest]) {
 				await page.goto(room)
 				await connected(page)
@@ -339,6 +355,7 @@ try {
 			)
 			assert.ok(persisted.every(({ finished }) => finished > 0))
 			assert.deepEqual(errors, [])
+			stage("done")
 			console.log(
 				`Two Chromium clients raced with bots on the ${compiled ? "compiled" : "development"} server. Both inputs changed server state, ${compiled ? "" : "HMR preserved both documents, "}a refreshed tab reclaimed its seat, and SQLite recorded the agreed finish order.`,
 			)

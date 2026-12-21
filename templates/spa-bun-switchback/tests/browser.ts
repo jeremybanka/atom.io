@@ -231,14 +231,23 @@ try {
 				() => host.keyboard.up("ArrowLeft"),
 			)
 
-			const guestTrack = await state(guest).boundingBox()
-			assert.ok(guestTrack)
+			stage("touch steer")
+			const guestView = guest.viewportSize()
+			assert.ok(guestView)
+			const driftButton = hudLayout({
+				...guestView,
+				phase: "racing",
+				canStart: false,
+				fullscreen: false,
+			}).buttons.drift
+			assert.ok(driftButton)
 			const touch = await guest.context().newCDPSession(guest)
-			const touchPoint = {
-				x: guestTrack.x + guestTrack.width * 0.52,
-				y: guestTrack.y + guestTrack.height * 0.55,
-			}
 			let touching = false
+			const finger = (type: "touchStart" | "touchMove", x: number, y: number) =>
+				touch.send("Input.dispatchTouchEvent", {
+					type,
+					touchPoints: [{ x, y }],
+				})
 			const lift = async () => {
 				if (!touching) return
 				touching = false
@@ -247,28 +256,38 @@ try {
 					touchPoints: [],
 				})
 			}
-			stage("touch drift")
+			// A short drag steers without drifting.
 			await retrying(
 				guest,
 				async () => {
-					const guestBefore = await lane(guest)
+					const before = await lane(guest)
 					// Steer away from the nearer edge, toward open road.
-					const side = guestBefore > 0 ? -1 : 1
-					await touch.send("Input.dispatchTouchEvent", {
-						type: "touchStart",
-						touchPoints: [touchPoint],
-					})
+					const side = before > 0 ? -1 : 1
+					const x = guestView.width * 0.5
+					const y = guestView.height * 0.55
+					await finger("touchStart", x, y)
 					touching = true
-					await touch.send("Input.dispatchTouchEvent", {
-						type: "touchMove",
-						touchPoints: [{ ...touchPoint, x: touchPoint.x + side * 81 }],
-					})
+					await finger("touchMove", x + side * 40, y)
 					await explain(
 						guest,
-						onRoad(guest, laneBeyond(guest, guestBefore + side * 0.2, side)),
+						onRoad(guest, laneBeyond(guest, before + side * 0.2, side)),
 					)
-					// Ease off as soon as the drift starts, without ending the same
-					// one-thumb gesture, and let it charge on a gentle arc.
+					await lift()
+				},
+				lift,
+			)
+			stage("touch drift")
+			// A drag that starts on Drift slides at a gentle angle. Easing back
+			// toward center keeps the same one-thumb drift going until release.
+			await retrying(
+				guest,
+				async () => {
+					const side = (await lane(guest)) > 0 ? -1 : 1
+					const x = driftButton.x + driftButton.width / 2
+					const y = driftButton.y + driftButton.height / 2
+					await finger("touchStart", x, y)
+					touching = true
+					await finger("touchMove", x + side * 40, y)
 					await explain(
 						guest,
 						onRoad(
@@ -278,10 +297,7 @@ try {
 								.waitFor({ state: "attached" }),
 						),
 					)
-					await touch.send("Input.dispatchTouchEvent", {
-						type: "touchMove",
-						touchPoints: [{ ...touchPoint, x: touchPoint.x + side * 18 }],
-					})
+					await finger("touchMove", x + side * 12, y)
 					await explain(guest, onRoad(guest, until(guest, "drift", "ready")))
 					await lift()
 					await explain(guest, onRoad(guest, until(guest, "drift", "boost")))

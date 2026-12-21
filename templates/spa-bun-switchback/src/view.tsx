@@ -7,7 +7,7 @@ import {
 } from "@atom.io/spa"
 
 import { connectionAtom, createRoom, room, start, steer } from "./client.ts"
-import { COURSE_LENGTH } from "./course.ts"
+import { courseFor } from "./course.ts"
 import {
 	hudHit,
 	hudLayout,
@@ -15,7 +15,7 @@ import {
 	type HudLayout,
 	type Insets,
 } from "./hud.ts"
-import { DRIFT_READY, GRID, LAPS, standings } from "./race.ts"
+import { DRIFT_READY, GRID, standings } from "./race.ts"
 import { RaceScene } from "./scene.tsx"
 import {
 	kartColorSelectors,
@@ -179,8 +179,11 @@ export function RaceView(): SpaElement {
 			case "countdown":
 				return "Get ready."
 			case "racing": {
-				const lap = Math.floor((driver()?.distance ?? 0) / COURSE_LENGTH) + 1
-				return `Lap ${Math.min(LAPS, Math.max(1, lap))} of ${LAPS}. ${ORDINALS[place] ?? ""} place.`
+				if (driver()?.fall)
+					return "Off the edge. A balloon is bringing you back."
+				const { length } = courseFor(race().seed)
+				const lap = Math.floor((driver()?.distance ?? 0) / length) + 1
+				return `Lap ${Math.min(race().laps, Math.max(1, lap))} of ${race().laps}. ${ORDINALS[place] ?? ""} place.`
 			}
 			case "finished":
 				return `Race complete. You finished ${ORDINALS[place] ?? "the race"}.`
@@ -206,6 +209,7 @@ export function RaceView(): SpaElement {
 			data-status={player().status}
 			data-drivers={humans()}
 			data-drift={drift()}
+			data-recovering={driver()?.fall ? "true" : "false"}
 			data-bots={bots().join(",")}
 			data-order={standings(race())
 				.map(({ id }) => id)

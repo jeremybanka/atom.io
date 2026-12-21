@@ -93,6 +93,7 @@ try {
 				NODE_ENV: compiled ? "production" : "development",
 				PORT: "0",
 				SWITCHBACK_DB: ":memory:",
+				SWITCHBACK_LAPS: "1",
 			},
 			stdout: "inherit",
 			stderr: "inherit",
@@ -244,20 +245,25 @@ try {
 					.every((id) => id !== "1"),
 			)
 
-			await host
-				.locator('.game[data-phase="finished"]')
-				.waitFor({ state: "attached", timeout: 100_000 })
-			await phase(guest, "finished")
+			// Idle karts fall off bends, so both players step away and bots bring
+			// their karts home. Each tab then returns to read the shared result.
+			const room = host.url()
+			const code = new URL(room).searchParams.get("room")
+			for (const page of [host, guest]) await page.goto("about:blank")
+			const results = new URL(`/api/rooms/${code}/results`, url).href
+			let persisted: { id: number; finished: number }[] = []
+			for (let wait = 0; wait < 240 && !persisted.length; wait++) {
+				await Bun.sleep(500)
+				const response = await fetch(results)
+				assert.ok(response.ok)
+				persisted = (await response.json()) as typeof persisted
+			}
+			for (const page of [host, guest]) {
+				await page.goto(room)
+				await connected(page)
+				await phase(page, "finished")
+			}
 			assert.deepEqual(await order(host), await order(guest))
-			const code = new URL(host.url()).searchParams.get("room")
-			const response = await host.request.get(
-				new URL(`/api/rooms/${code}/results`, url).href,
-			)
-			assert.ok(response.ok())
-			const persisted = (await response.json()) as {
-				id: number
-				finished: number
-			}[]
 			assert.deepEqual(
 				persisted.map(({ id }) => String(id)),
 				await order(host),

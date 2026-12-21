@@ -1,4 +1,5 @@
 import { useGetter, type SpaElement } from "@atom.io/spa"
+import { getState } from "atom.io"
 import {
 	AmbientLight,
 	BoxGeometry,
@@ -29,30 +30,53 @@ import {
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js"
 
 import { connectionAtom, displayDrivers } from "./client.ts"
-import { COURSE_LENGTH, HALF_WIDTH, roadAt, SHOULDER_WIDTH } from "./course.ts"
+import {
+	courseFor,
+	EDGE,
+	HALF_WIDTH,
+	PANEL_HALF_WIDTH,
+	PANEL_LENGTH,
+	random,
+	type Course,
+} from "./course.ts"
 import { Hud } from "./hud.ts"
 import { Toon, toonMaterial } from "./look.tsx"
-import { GRID, type Driver } from "./race.ts"
-import { cameraAtom, kartColorSelectors, viewportAtom } from "./state.ts"
+import { DROP, GRID, RECOVERY, type Driver } from "./race.ts"
+import {
+	cameraAtom,
+	kartColorSelectors,
+	raceAtom,
+	viewportAtom,
+} from "./state.ts"
 
+// A strip of road surface between two lane offsets, or a wall standing on
+// one offset when a height is given.
 function ribbon(
+	course: Course,
 	from: number,
 	to: number,
 	left: number,
 	right: number,
 	y: number,
+	height = 0,
 ): BufferGeometry {
-	const count = Math.max(1, Math.ceil((to - from) * 3))
+	const count = Math.max(1, Math.ceil((to - from) * 2))
 	const vertices: number[] = []
 	const uvs: number[] = []
 	const index: number[] = []
 	for (let i = 0; i <= count; i++) {
 		const progress = from + ((to - from) * i) / count
-		for (const lane of [left, right]) {
-			const { x, z } = roadAt(progress, lane)
-			vertices.push(x, y, z)
-			// Noise is measured in meters, so it keeps its scale along the whole loop.
-			uvs.push(lane / 4, progress / 4)
+		if (height) {
+			const { x, z } = course.at(progress, left)
+			vertices.push(x, y, z, x, y + height, z)
+			uvs.push(progress / 4, 0, progress / 4, height / 4)
+		} else {
+			for (const lane of [left, right]) {
+				const { x, z } = course.at(progress, lane)
+				vertices.push(x, y, z)
+				// Noise is measured in meters, so it keeps its scale along the whole loop.
+				uvs.push(lane / 4, progress / 4)
+			}
 		}
 		if (i < count) {
 			const a = 2 * i
@@ -75,14 +99,19 @@ const BLOCK_COLORS = [
 	"#cdf3dc",
 	"#ffdcc8",
 ]
+// The road runs across rooftops high above the street.
+const STREET = -46
+const SLAB = 0.7
 
-function installCourse(scene: Scene): () => void {
-	// Spring pastels: a pale sky over a mint meadow, with a lilac road.
+function installCourse(scene: Scene, course: Course): () => void {
+	// Spring pastels: a pale sky over a mint street, with a lilac road.
 	scene.background = new Color("#d4ecff")
-	scene.fog = new Fog("#d4ecff", 60, 190)
+	scene.fog = new Fog("#d4ecff", 70, 330)
 	const group = new ThreeGroup()
 	const asphalt = toonMaterial({ color: "#ddd2f2", side: DoubleSide })
 	const shoulder = toonMaterial({ color: "#ffc8dd", side: DoubleSide })
+	const slab = toonMaterial({ color: "#c9bce6", side: DoubleSide })
+	const rail = toonMaterial({ color: "#fff8ea", side: DoubleSide })
 	const marking = {
 		side: DoubleSide,
 		polygonOffset: true,
@@ -91,56 +120,98 @@ function installCourse(scene: Scene): () => void {
 	}
 	const painted = toonMaterial({ color: "#ffffff", ...marking })
 	const yellow = toonMaterial({ color: "#ffd56e", ...marking })
-	const pale = toonMaterial({ color: "#ffffff", ...marking })
+	const boost = toonMaterial({
+		color: "#8ff5e4",
+		emissive: "#5fe8d6",
+		emissiveIntensity: 0.55,
+		...marking,
+	})
 	// Tall walls repeat the grain more vertically so it is not stretched into streaks.
 	const block = toonMaterial({}, [3, 10])
+	const street = toonMaterial({ color: "#c4eed4" }, [120, 120])
+	const materials = [
+		asphalt,
+		shoulder,
+		slab,
+		rail,
+		painted,
+		yellow,
+		boost,
+		block,
+		street,
+	]
 	const geometries = new Set<BufferGeometry>()
 	const strips = new Map<MeshToonMaterial, BufferGeometry[]>()
-	const strip = (
-		from: number,
-		to: number,
-		left: number,
-		right: number,
-		y: number,
-		material: MeshToonMaterial,
-	) => {
+	const strip = (material: MeshToonMaterial, ...args: RibbonArgs) => {
 		const pieces = strips.get(material) ?? []
-		pieces.push(ribbon(from, to, left, right, y))
+		pieces.push(ribbon(course, ...args))
 		strips.set(material, pieces)
 	}
-	strip(
-		0,
-		COURSE_LENGTH,
-		-HALF_WIDTH - SHOULDER_WIDTH,
-		-HALF_WIDTH,
-		0.055,
-		shoulder,
-	)
-	strip(
-		0,
-		COURSE_LENGTH,
-		HALF_WIDTH,
-		HALF_WIDTH + SHOULDER_WIDTH,
-		0.055,
-		shoulder,
-	)
-	strip(0, COURSE_LENGTH, -HALF_WIDTH, HALF_WIDTH, 0.055, asphalt)
+	const { length } = course
+	strip(shoulder, 0, length, -EDGE, -HALF_WIDTH, 0.055)
+	strip(shoulder, 0, length, HALF_WIDTH, EDGE, 0.055)
+	strip(asphalt, 0, length, -HALF_WIDTH, HALF_WIDTH, 0.055)
+	// The road is a thick slab, so its open edges read as drops.
+	strip(slab, 0, length, -EDGE, EDGE, 0.055 - SLAB)
 	for (const side of [-1, 1]) {
+		strip(slab, 0, length, side * EDGE, 0, 0.055 - SLAB, SLAB)
 		const edge = side * (HALF_WIDTH - 0.26)
-		strip(0, COURSE_LENGTH, edge - 0.035, edge + 0.035, 0.062, yellow)
+		strip(yellow, 0, length, edge - 0.035, edge + 0.035, 0.062)
 	}
-	for (let to = 2; to < COURSE_LENGTH - 0.8; to += 3.5)
-		strip(to - 0.8, to, -0.045, 0.045, 0.063, painted)
+	// Rails guard some stretches; everywhere else the edge is open.
+	for (const side of [-1, 1] as const) {
+		let from: number | undefined
+		for (let distance = 0; distance <= length; distance += 1) {
+			const guarded = distance < length && course.railed(distance, side)
+			if (guarded && from === undefined) from = distance
+			if (!guarded && from !== undefined) {
+				strip(rail, from, distance, side * (EDGE - 0.08), 0, 0.055, 0.5)
+				strip(rail, from, distance, side * (EDGE + 0.04), 0, 0.055, 0.5)
+				strip(
+					rail,
+					from,
+					distance,
+					side * (EDGE - 0.08),
+					side * (EDGE + 0.04),
+					0.555,
+				)
+				from = undefined
+			}
+		}
+	}
+	for (let to = 2; to < length - 0.8; to += 3.5)
+		strip(painted, to - 0.8, to, -0.045, 0.045, 0.063)
 	for (let i = 0; i < 12; i++) {
 		const left = -HALF_WIDTH + (i * HALF_WIDTH) / 6
 		strip(
+			painted,
 			i % 2 ? 0 : -0.28,
 			i % 2 ? 0.28 : 0,
 			left,
 			left + HALF_WIDTH / 6,
 			0.067,
-			pale,
 		)
+	}
+	for (const panel of course.panels) {
+		const left = panel.lane - PANEL_HALF_WIDTH
+		const right = panel.lane + PANEL_HALF_WIDTH
+		strip(
+			boost,
+			panel.distance,
+			panel.distance + PANEL_LENGTH,
+			left,
+			right,
+			0.066,
+		)
+		for (let bar = 0.5; bar < PANEL_LENGTH; bar += 0.9)
+			strip(
+				painted,
+				panel.distance + bar,
+				panel.distance + bar + 0.22,
+				left + 0.18,
+				right - 0.18,
+				0.07,
+			)
 	}
 	for (const [material, pieces] of strips) {
 		const geometry = mergeGeometries(pieces)
@@ -148,72 +219,97 @@ function installCourse(scene: Scene): () => void {
 		geometries.add(geometry)
 		group.add(new ThreeMesh(geometry, material))
 	}
-	// Two rings of tall blocks form a skyline: a near ring just clear of the
-	// track, and a taller ring behind it that fills the gaps.
-	const rings = [
-		{ count: 30, x: 42, z: 33, width: 7, height: 14, spread: 14 },
-		{ count: 28, x: 66, z: 56, width: 12, height: 30, spread: 22 },
-	]
-	const tower = new ThreeBox(1, 1, 1)
-	geometries.add(tower)
-	const towers = new InstancedMesh(
-		tower,
-		block,
-		rings.reduce((total, ring) => total + ring.count, 0),
-	)
-	const transform = new Matrix4()
-	let index = 0
-	for (const [layer, ring] of rings.entries()) {
-		for (let i = 0; i < ring.count; i++) {
-			// A fixed hash varies each block without changing between visits.
-			const jitter = (salt: number) =>
-				((((index * 7919 + salt * 104729) % 1000) + 1000) % 1000) / 1000
-			const angle =
-				((i + layer * 0.5 + jitter(1) * 0.4) / ring.count) * Math.PI * 2
-			const height = ring.height + jitter(2) * ring.spread
-			const width = ring.width * (0.8 + jitter(3) * 0.6)
-			transform
-				.makeRotationY(-angle)
-				.scale(new Vector3(width, height, ring.width * (0.8 + jitter(4) * 0.5)))
-				.setPosition(
-					Math.cos(angle) * ring.x,
-					height / 2 - 0.25,
-					Math.sin(angle) * ring.z,
-				)
-			towers.setMatrixAt(index, transform)
-			towers.setColorAt(
-				index,
-				new Color(BLOCK_COLORS[(index * 5) % BLOCK_COLORS.length]),
-			)
-			index++
+
+	// Towers hold the road up, and a city of rooftops fills the drop around it.
+	const track: { x: number; z: number }[] = []
+	for (let distance = 0; distance < length; distance += 4)
+		track.push(course.at(distance))
+	const clearance = (x: number, z: number) =>
+		Math.min(...track.map((point) => Math.hypot(point.x - x, point.z - z)))
+	const next = random(course.seed ^ 0x5eed)
+	const towers: {
+		x: number
+		z: number
+		width: number
+		depth: number
+		top: number
+		turn: number
+	}[] = []
+	for (let distance = 6; distance < length; distance += 15) {
+		const point = course.at(distance)
+		towers.push({
+			x: point.x,
+			z: point.z,
+			width: 4.5,
+			depth: 5,
+			top: -SLAB - 0.1,
+			turn: point.heading,
+		})
+	}
+	const reach = course.bounds.radius + 150
+	for (let gx = -reach; gx <= reach; gx += 24) {
+		for (let gz = -reach; gz <= reach; gz += 24) {
+			const x = course.bounds.x + gx + (next() - 0.5) * 14
+			const z = course.bounds.z + gz + (next() - 0.5) * 14
+			const gap = clearance(x, z)
+			const width = 8 + next() * 10
+			if (gap < width * 0.75 + EDGE + 3) continue
+			// Rooftops near the road stay below it; the far ones tower over the city.
+			const top =
+				gap < 70
+					? -5 - next() * 24
+					: gap < 140
+						? -8 + next() * 18
+						: 8 + next() * 46
+			towers.push({
+				x,
+				z,
+				width,
+				depth: 8 + next() * 10,
+				top,
+				turn: next() * Math.PI,
+			})
 		}
 	}
-	group.add(towers)
-	const meadow = new ThreeMesh(
-		new PlaneGeometry(320, 320),
-		toonMaterial({ color: "#c4eed4" }, [90, 90]),
-	)
-	meadow.rotation.x = -Math.PI / 2
-	meadow.position.y = -0.03
-	group.add(meadow)
+	const box = new ThreeBox(1, 1, 1)
+	geometries.add(box)
+	const blocks = new InstancedMesh(box, block, towers.length)
+	const transform = new Matrix4()
+	for (const [index, tower] of towers.entries()) {
+		const height = tower.top - STREET
+		transform
+			.makeRotationY(tower.turn)
+			.scale(new Vector3(tower.width, height, tower.depth))
+			.setPosition(tower.x, STREET + height / 2, tower.z)
+		blocks.setMatrixAt(index, transform)
+		blocks.setColorAt(
+			index,
+			new Color(BLOCK_COLORS[(index * 5) % BLOCK_COLORS.length]),
+		)
+	}
+	group.add(blocks)
+	const size = (course.bounds.radius + 400) * 2
+	const ground = new ThreeMesh(new PlaneGeometry(size, size), street)
+	ground.rotation.x = -Math.PI / 2
+	ground.position.set(course.bounds.x, STREET, course.bounds.z)
+	group.add(ground)
 	scene.add(group)
 	return () => {
 		group.removeFromParent()
-		towers.dispose()
+		blocks.dispose()
 		for (const geometry of geometries) geometry.dispose()
-		for (const material of [
-			asphalt,
-			shoulder,
-			painted,
-			yellow,
-			pale,
-			block,
-			meadow.material,
-		])
-			material.dispose()
-		meadow.geometry.dispose()
+		for (const material of materials) material.dispose()
+		ground.geometry.dispose()
 	}
 }
+type RibbonArgs = [
+	from: number,
+	to: number,
+	left: number,
+	right: number,
+	y: number,
+	height?: number,
+]
 
 // A low-poly bubble car: a domed egg with a front-opening door,
 // headlamps on the flanks, and a narrow-track pair of rear wheels.
@@ -288,19 +384,49 @@ function Wheel(props: { position: [number, number, number] }): SpaElement {
 	)
 }
 
+type KartNodes = { body: Object3D; balloon: Object3D }
+
+// A balloon on a string lowers a fallen kart back onto the road.
+function Balloon(props: { bind: (node: Object3D | null) => void }): SpaElement {
+	return (
+		<Group ref={props.bind} visible={false}>
+			<Mesh position={[0, 0.95, 0]}>
+				<BoxGeometry args={[0.015, 1.3, 0.015]} />
+				<Toon color="#ffffff" />
+			</Mesh>
+			<Mesh position={[0, 1.95, 0]} scale={[1, 1.18, 1]}>
+				<SphereGeometry args={[0.55, 8, 6]} />
+				<Toon color="#ffb0c8" emissive="#ff8fb3" emissiveIntensity={0.25} />
+			</Mesh>
+		</Group>
+	)
+}
+
 function Kart(props: {
 	id: number
-	bind: (id: number, node: Object3D | null) => void
+	bind: (id: number, nodes: KartNodes | null) => void
 }): SpaElement {
+	let body: Object3D | null = null
+	let balloon: Object3D | null = null
+	const update = () => {
+		props.bind(props.id, body && balloon ? { body, balloon } : null)
+	}
 	const color = useGetter(kartColorSelectors, props.id)
 	const paint = () => <Toon color={color()} />
 	return (
 		<Group
 			ref={(node) => {
-				props.bind(props.id, node)
+				body = node
+				update()
 			}}
 			visible={false}
 		>
+			<Balloon
+				bind={(node) => {
+					balloon = node
+					update()
+				}}
+			/>
 			<Egg material={paint} />
 			{/* Wraparound glass, including the windshield set into the door. */}
 			<Egg
@@ -365,11 +491,12 @@ export function RaceScene(props: {
 	const pose = useGetter(cameraAtom)
 	const player = useGetter(connectionAtom)
 	const size = useGetter(viewportAtom)
-	const karts = new Map<number, Object3D>()
+	const karts = new Map<number, KartNodes>()
 	const hud = new Hud()
 	let host: HTMLElement
 	let initial = true
 	let viewAzimuth = 0
+	let installed: { seed: number; remove: () => void } | undefined
 	const goal = new Vector3()
 	const aim = new Vector3()
 	const look = new Vector3()
@@ -390,7 +517,7 @@ export function RaceScene(props: {
 				onCreated={({ scene, renderer, camera }) => {
 					if (camera instanceof PerspectiveCamera) {
 						camera.near = 0.45
-						camera.far = 230
+						camera.far = 420
 						camera.updateProjectionMatrix()
 					}
 					renderer.domElement.dataset.renderer = "webgl"
@@ -398,54 +525,74 @@ export function RaceScene(props: {
 						"aria-label",
 						"Three-dimensional race",
 					)
-					const removeCourse = installCourse(scene)
 					scene.add(hud.group)
 					return () => {
-						removeCourse()
+						installed?.remove()
+						installed = undefined
 						hud.dispose()
 					}
 				}}
-				onFrame={({ camera, delta }) => {
+				onFrame={({ scene, camera, delta }) => {
+					const { seed } = getState(raceAtom)
+					if (installed?.seed !== seed) {
+						installed?.remove()
+						installed = { seed, remove: installCourse(scene, courseFor(seed)) }
+						initial = true
+					}
+					const course = courseFor(seed)
 					const id = player().id
 					const drivers = displayDrivers(id)
-					for (const [driverId, kart] of karts) {
+					for (const [driverId, { body, balloon }] of karts) {
 						const driver = drivers.find((entry) => entry.id === driverId)
-						kart.visible = !!driver
+						body.visible = !!driver
 						if (!driver) continue
-						const point = roadAt(driver.distance, driver.lane)
-						kart.position.set(point.x, 0.07, point.z)
-						kart.rotation.set(
-							0,
-							point.heading + driver.yaw + driver.slip,
-							-driver.lateral * 0.018,
+						const dropping = driver.fall > RECOVERY - DROP
+						const side =
+							driver.vx * Math.cos(driver.heading) -
+							driver.vz * Math.sin(driver.heading)
+						body.position.set(driver.x, driver.y + 0.07, driver.z)
+						body.rotation.set(
+							// A falling kart tips nose-down as it tumbles.
+							dropping ? (RECOVERY - driver.fall) * 0.07 : 0,
+							driver.heading,
+							dropping ? 0 : side * 0.02,
 							"YXZ",
 						)
+						balloon.visible = driver.fall > 0 && !dropping
 					}
 					const own = drivers.find((driver) => driver.id === id)
-					// Portrait screens see less road to the sides, so the camera backs off and tracks the kart's lane.
+					// Portrait screens see less road to the sides, so the camera backs off.
 					const narrow = Math.max(0, 1 - size().width / size().height)
 					const follow = pose().follow * (1 + narrow * 0.6)
 					const height = pose().height * (1 + narrow * 0.35)
-					const distance = own?.distance ?? -0.25
-					const point = roadAt(
-						distance,
-						(own?.lane ?? 0) * (0.68 + narrow * 0.3),
-					)
-					const ahead = roadAt(distance + 7, (own?.lane ?? 0) * 0.36)
+					const start = course.at(-0.25)
+					const kart = own ?? { x: start.x, y: 0, z: start.z, fall: 0 }
+					const dropping = kart.fall > RECOVERY - DROP
+					// Follow the direction of travel, so slides and bumps read as motion.
+					const travel =
+						own && own.speed > 3
+							? Math.atan2(own.vx, own.vz)
+							: (own?.heading ?? start.heading)
 					const turn = Math.atan2(
-						Math.sin(point.heading - viewAzimuth),
-						Math.cos(point.heading - viewAzimuth),
+						Math.sin(travel - viewAzimuth),
+						Math.cos(travel - viewAzimuth),
 					)
 					viewAzimuth = initial
-						? point.heading
-						: viewAzimuth + turn * (1 - Math.exp(-delta * 9))
-					goal.set(
-						point.x - Math.sin(viewAzimuth) * follow,
-						height,
-						point.z - Math.cos(viewAzimuth) * follow,
+						? travel
+						: viewAzimuth + turn * (1 - Math.exp(-delta * 6))
+					// While a kart drops, the camera waits at the edge and watches it go.
+					if (!dropping)
+						goal.set(
+							kart.x - Math.sin(viewAzimuth) * follow,
+							height + Math.max(0, kart.y),
+							kart.z - Math.cos(viewAzimuth) * follow,
+						)
+					aim.set(
+						kart.x + (dropping ? 0 : Math.sin(viewAzimuth) * 7),
+						kart.y + 0.48,
+						kart.z + (dropping ? 0 : Math.cos(viewAzimuth) * 7),
 					)
-					aim.set(ahead.x, 0.48, ahead.z)
-					const blend = initial ? 1 : 1 - Math.exp(-delta * 11)
+					const blend = initial ? 1 : 1 - Math.exp(-delta * 9)
 					camera.position.lerp(goal, blend)
 					look.lerp(aim, blend)
 					camera.lookAt(look)
@@ -464,8 +611,8 @@ export function RaceScene(props: {
 					<Kart
 						key={id}
 						id={id}
-						bind={(index, node) => {
-							if (node) karts.set(index, node)
+						bind={(index, nodes) => {
+							if (nodes) karts.set(index, nodes)
 							else karts.delete(index)
 						}}
 					/>

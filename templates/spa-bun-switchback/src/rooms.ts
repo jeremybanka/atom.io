@@ -5,6 +5,7 @@ import { IMPLICIT, setIntoStore, Store, type RootStore } from "atom.io/internal"
 import {
 	EMPTY_RACE,
 	GRID,
+	LAPS,
 	NEUTRAL,
 	readInput,
 	startRace,
@@ -31,18 +32,23 @@ type Seat = {
 export class Room {
 	private readonly store: RootStore
 	private readonly seats = new Map<string, Seat>()
-	private race = EMPTY_RACE
+	private race: Race
 	private lastHuman = performance.now()
 	private nextTick = 0
 
 	constructor(
 		readonly code: string,
 		private readonly finish: (code: string, race: Race) => void,
+		// Each room races on its own seeded track; a new room gets a new one.
+		readonly seed: number = crypto.getRandomValues(new Uint32Array(1))[0],
+		private readonly laps = LAPS,
 	) {
 		this.store = new Store(
 			{ name: code, lifespan: "ephemeral", isProduction: true },
 			IMPLICIT.STORE,
 		) as RootStore
+		this.race = { ...EMPTY_RACE, seed, laps }
+		setIntoStore(this.store, raceAtom, this.race)
 	}
 
 	get active(): boolean {
@@ -142,7 +148,7 @@ export class Room {
 					.map((other) => other.id),
 			)
 			for (const other of this.seats.values()) delete other.input
-			this.race = startRace(this.race.round + 1, humans)
+			this.race = startRace(this.race.round + 1, humans, this.seed, this.laps)
 			this.nextTick = performance.now() + TICK_MS
 			setIntoStore(this.store, raceAtom, this.race)
 		})
@@ -199,15 +205,18 @@ export class Room {
 	}
 }
 
-export function createRooms(finish: (code: string, race: Race) => void) {
+export function createRooms(
+	finish: (code: string, race: Race) => void,
+	laps = LAPS,
+) {
 	const rooms = new Map<string, Room>()
-	rooms.set("practice", new Room("practice", finish))
+	rooms.set("practice", new Room("practice", finish, undefined, laps))
 	return {
 		get: (code: string) => rooms.get(code),
 		create() {
 			if (rooms.size >= MAX_ROOMS) return
 			const code = crypto.randomUUID().slice(0, 8)
-			rooms.set(code, new Room(code, finish))
+			rooms.set(code, new Room(code, finish, undefined, laps))
 			return code
 		},
 		advance() {

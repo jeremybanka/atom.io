@@ -9,13 +9,12 @@ import {
 	type PerspectiveCamera,
 } from "three"
 
-import { COURSE_LENGTH } from "./course.ts"
+import { courseFor } from "./course.ts"
 import {
 	COUNTDOWN,
 	DRIFT_FULL,
 	DRIFT_READY,
 	GRID,
-	LAPS,
 	standings,
 	TICK_HZ,
 	type Driver,
@@ -377,8 +376,11 @@ export class Hud {
 
 		const elapsed = Math.max(0, race.tick - COUNTDOWN)
 		const lapNumber = Math.min(
-			LAPS,
-			Math.max(1, Math.floor((own?.distance ?? 0) / COURSE_LENGTH) + 1),
+			race.laps,
+			Math.max(
+				1,
+				Math.floor((own?.distance ?? 0) / courseFor(race.seed).length) + 1,
+			),
 		)
 		const clock = formatTime(own?.finished || elapsed)
 		p.lap.show(
@@ -395,7 +397,7 @@ export class Hud {
 				c.fillText(`${lapNumber}`, 12 * s, 41 * s)
 				c.fillStyle = MUTED
 				c.font = font(600, 12 * s)
-				c.fillText(`/${LAPS}`, 25 * s, 43 * s)
+				c.fillText(`/${race.laps}`, 25 * s, 43 * s)
 				c.fillStyle = INK
 				c.font = font(750, 17 * s)
 				c.fillText(clock, 58 * s, 41 * s)

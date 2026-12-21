@@ -1,17 +1,27 @@
+import { courseFor } from "./course.ts"
 import { drive, TICK_MS, type Driver, type Input, type Race } from "./race.ts"
 
 const INTERPOLATION_DELAY = 4 // Server snapshots arrive every two simulation ticks.
 const MAX_PREDICTION = 5
 
 function blendDriver(a: Driver, b: Driver, weight: number): Driver {
+	// A respawn teleports the kart, so there is nothing to blend across.
+	if (Math.hypot(b.x - a.x, b.z - a.z) > 6) return b
 	const blend = (from: number, to: number) => from + (to - from) * weight
+	const turn = Math.atan2(
+		Math.sin(b.heading - a.heading),
+		Math.cos(b.heading - a.heading),
+	)
 	return {
 		...b,
+		x: blend(a.x, b.x),
+		y: blend(a.y, b.y),
+		z: blend(a.z, b.z),
+		vx: blend(a.vx, b.vx),
+		vz: blend(a.vz, b.vz),
+		heading: a.heading + turn * weight,
 		distance: blend(a.distance, b.distance),
 		lane: blend(a.lane, b.lane),
-		lateral: blend(a.lateral, b.lateral),
-		yaw: blend(a.yaw, b.yaw),
-		slip: blend(a.slip, b.slip),
 		speed: blend(a.speed, b.speed),
 	}
 }
@@ -88,18 +98,17 @@ export class RacePresentation {
 				Math.max(0, this.clock - latest.tick + 1),
 			)
 			const fullSteps = Math.floor(prediction)
+			const course = courseFor(latest.seed)
 			let pose = driver
 			for (let step = 0; step < fullSteps; step++)
-				pose = drive(pose, pending[step] ?? input)
+				pose = drive(pose, pending[step] ?? input, course)
 			pose = blendDriver(
 				pose,
-				drive(pose, pending[fullSteps] ?? input),
+				drive(pose, pending[fullSteps] ?? input, course),
 				prediction - fullSteps,
 			)
 			if (this.local?.id === localId) {
 				pose = blendDriver(this.local, pose, 1 - Math.exp(-elapsed / 53))
-				// Corrections can briefly slow a kart without an on-screen rewind.
-				pose.distance = Math.max(this.local.distance, pose.distance)
 			}
 			this.local = pose
 			return pose

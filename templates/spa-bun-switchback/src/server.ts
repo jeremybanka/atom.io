@@ -24,6 +24,8 @@ const insert = db.query(
 const latest = db.query<{ standings: string }, [string]>(
 	"SELECT standings FROM races WHERE room = ? ORDER BY id DESC LIMIT 1",
 )
+// Short races keep automated checks quick; players get the full three laps.
+const laps = Number(process.env["SWITCHBACK_LAPS"]) || undefined
 const rooms = createRooms((code, race) => {
 	insert.run(
 		code,
@@ -32,7 +34,7 @@ const rooms = createRooms((code, race) => {
 		),
 		new Date().toISOString(),
 	)
-})
+}, laps)
 
 const api = new Elysia({ prefix: "/api" })
 	.post("/rooms", ({ status }) => {

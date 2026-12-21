@@ -134,9 +134,9 @@ function resample(path: Point[], length: number): Road {
 	for (let i = 0; i < count; i++) {
 		const a = (i - 2 + count) % count
 		const b = (i + 2) % count
-		// Heading is atan2(dx, dz), so a right turn increases it.
+		// Heading is atan2(dx, dz). Seen from behind, a right turn lowers it.
 		curvature[i] =
-			Math.atan2(dz[a] * dx[b] - dx[a] * dz[b], dx[a] * dx[b] + dz[a] * dz[b]) /
+			Math.atan2(dx[a] * dz[b] - dz[a] * dx[b], dx[a] * dx[b] + dz[a] * dz[b]) /
 			(4 * STEP)
 	}
 	return { xs, zs, dx, dz, curvature, count }
@@ -192,8 +192,9 @@ function finish(seed: number, next: () => number, road: Road): Course {
 		const ddz = mix(road.dz)
 		const size = Math.hypot(ddx, ddz)
 		return {
-			x: mix(road.xs) + (lane * ddz) / size,
-			z: mix(road.zs) - (lane * ddx) / size,
+			// Positive lanes are on the right as the chase camera sees the road.
+			x: mix(road.xs) - (lane * ddz) / size,
+			z: mix(road.zs) + (lane * ddx) / size,
 			heading: Math.atan2(ddx, ddz),
 			curvature: mix(road.curvature),
 		}
@@ -267,8 +268,8 @@ function finish(seed: number, next: () => number, road: Road): Course {
 			return {
 				distance,
 				lane:
-					Math.cos(center.heading) * (x - center.x) -
-					Math.sin(center.heading) * (z - center.z),
+					Math.sin(center.heading) * (z - center.z) -
+					Math.cos(center.heading) * (x - center.x),
 			}
 		},
 	}

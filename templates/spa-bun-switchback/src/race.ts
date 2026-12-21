@@ -28,6 +28,11 @@ const TOP_SPEED = 15
 const BOOST_SPEED = 22
 const PANEL_BOOST = 36
 const GRAVITY = 32
+/** The share of each bend the assist steers through by itself. */
+const ASSIST = 0.85
+/** How quickly an unsteered kart turns back to face along the road. */
+const ALIGN = 1.1
+const PANEL_IMPULSE = 6
 
 export type Input = { seq: number; steer: number; drift: boolean }
 export type Driver = {
@@ -180,7 +185,8 @@ export function drive(driver: Driver, input: Input, course: Course): Driver {
 	const forwardX = Math.sin(driver.heading)
 	const forwardZ = Math.cos(driver.heading)
 	let forward = driver.vx * forwardX + driver.vz * forwardZ
-	let side = driver.vx * forwardZ - driver.vz * forwardX
+	// Sideways speed, positive toward the kart's right.
+	let side = driver.vz * forwardX - driver.vx * forwardZ
 
 	const sliding =
 		drift && forward >= 5 && (driver.drifting || Math.abs(steer) >= 0.23)
@@ -201,10 +207,7 @@ export function drive(driver: Driver, input: Input, course: Course): Driver {
 	const target = boost
 		? BOOST_SPEED
 		: (sliding ? TOP_SPEED - 1 : TOP_SPEED) - Math.abs(curvature) * 30
-	forward +=
-		(target - forward) * (boost ? 0.07 : 0.032) +
-		(released ? 2.4 : 0) +
-		(onPanel && driver.boost < PANEL_BOOST - 1 ? 1.5 : 0)
+	forward += (target - forward) * (boost ? 0.07 : 0.032) + (released ? 2.4 : 0)
 
 	// Steering turns the body; grip pulls the velocity back in line with it.
 	// Some authority remains at a crawl, so a kart can turn away from a wall.
@@ -214,19 +217,35 @@ export function drive(driver: Driver, input: Input, course: Course): Driver {
 			? driver.driftSide
 			: Math.sign(steer)
 		: 0
-	const turnRate = sliding ? 1.1 + 0.9 * Math.abs(steer) : 1.4
+	const turnRate = sliding ? 1.1 + 0.5 * Math.abs(steer) : 1.4
 	const turn = sliding
-		? (slideDirection * 0.55 + steer * 1.1) * turnRate
+		? (slideDirection * 0.45 + steer * 0.6) * turnRate
 		: steer * turnRate
-	const heading = driver.heading + turn * authority * DT
+	// The steering assist follows most of the road's bend for the driver, and
+	// eases the nose back toward the road while the driver is not steering.
+	const road = course.at(driver.distance)
+	const align =
+		wrapAngle(road.heading - driver.heading) *
+		ALIGN *
+		(1 - Math.min(1, Math.abs(steer) * 1.5)) *
+		(sliding ? 0 : 1)
+	const heading =
+		driver.heading -
+		turn * authority * DT +
+		(align - road.curvature * forward * ASSIST) * DT
 	side *= sliding ? 0.93 : 0.74
 	// A kart kicked out by a drift carries some of its slide into the new heading.
 	if (sliding) side += -slideDirection * 0.18
 
 	const nextForwardX = Math.sin(heading)
 	const nextForwardZ = Math.cos(heading)
-	let vx = nextForwardX * forward + nextForwardZ * side
-	let vz = nextForwardZ * forward - nextForwardX * side
+	let vx = nextForwardX * forward - nextForwardZ * side
+	let vz = nextForwardZ * forward + nextForwardX * side
+	// A boost panel kicks the kart along the road the moment it rolls on.
+	if (onPanel && driver.boost < PANEL_BOOST - 1) {
+		vx += Math.sin(road.heading) * PANEL_IMPULSE
+		vz += Math.cos(road.heading) * PANEL_IMPULSE
+	}
 	let x = driver.x + vx * DT
 	let z = driver.z + vz * DT
 	let { distance, lane } = course.locate(x, z, driver.distance)
@@ -242,8 +261,8 @@ export function drive(driver: Driver, input: Input, course: Course): Driver {
 			x = point.x
 			z = point.z
 			lane = edge * limit
-			const normalX = Math.cos(point.heading) * edge
-			const normalZ = -Math.sin(point.heading) * edge
+			const normalX = -Math.cos(point.heading) * edge
+			const normalZ = Math.sin(point.heading) * edge
 			const into = vx * normalX + vz * normalZ
 			if (into > 0) {
 				vx -= normalX * into * 1.45
@@ -296,7 +315,7 @@ function botInput(driver: Driver, tick: number, course: Course): Input {
 	const { curvature } = course.at(driver.distance + 8)
 	return {
 		seq: tick,
-		steer: clamp(error * 2.4, -1, 1),
+		steer: clamp(-error * 2.4, -1, 1),
 		drift:
 			Math.abs(curvature) > 0.04 &&
 			Math.cos(phase) > 0.3 &&

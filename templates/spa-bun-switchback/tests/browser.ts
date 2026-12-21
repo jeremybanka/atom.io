@@ -42,11 +42,13 @@ const laneBeyond = (page: Page, limit: number, direction: 1 | -1) =>
 			0,
 		[limit, direction] as const,
 	)
+class Fell extends Error {}
 // When a wait fails, report what the game showed so a CI failure explains itself.
 const explain = async <T>(page: Page, waiting: Promise<T>): Promise<T> => {
 	try {
 		return await waiting
 	} catch (error) {
+		if (error instanceof Fell) throw error
 		const shown = await page
 			.locator(".game")
 			.evaluate((game) =>
@@ -54,6 +56,45 @@ const explain = async <T>(page: Page, waiting: Promise<T>): Promise<T> => {
 			)
 			.catch(() => "unavailable")
 		throw new Error(`${String(error)}\nGame state: ${shown}`, { cause: error })
+	}
+}
+// Karts can fall off open edges, which pauses a driver for four seconds. A
+// wait that sees its kart fall rejects with Fell, so the gesture can retry.
+const onRoad = async <T>(page: Page, waiting: Promise<T>): Promise<T> => {
+	let settled = false
+	const fell = until(page, "recovering", "true").then(
+		() => !settled,
+		() => false,
+	)
+	try {
+		const result = await Promise.race([
+			waiting,
+			fell.then((dropped) =>
+				dropped
+					? Promise.reject(new Fell("The kart fell"))
+					: new Promise<T>(() => {}),
+			),
+		])
+		return result
+	} finally {
+		settled = true
+	}
+}
+// Run an input gesture again after a fall, up to three times.
+const retrying = async (
+	page: Page,
+	gesture: () => Promise<void>,
+	release: () => Promise<void>,
+) => {
+	for (let attempt = 1; ; attempt++) {
+		await until(page, "recovering", "false")
+		try {
+			await gesture()
+			return
+		} catch (error) {
+			await release()
+			if (!(error instanceof Fell) || attempt >= 3) throw error
+		}
 	}
 }
 // Click a button drawn by the HUD at the position its layout reports.
@@ -150,26 +191,35 @@ try {
 
 			const track = await state(host).boundingBox()
 			assert.ok(track)
-			const startLane = await lane(host)
-			await host.mouse.move(
-				track.x + track.width * 0.45,
-				track.y + track.height * 0.55,
+			await retrying(
+				host,
+				async () => {
+					const startLane = await lane(host)
+					await host.mouse.move(
+						track.x + track.width * 0.45,
+						track.y + track.height * 0.55,
+					)
+					await host.mouse.down()
+					await host.mouse.move(
+						track.x + track.width * 0.51,
+						track.y + track.height * 0.55,
+					)
+					await onRoad(host, laneBeyond(host, startLane + 0.35, 1))
+					await host.mouse.up()
+				},
+				() => host.mouse.up(),
 			)
-			await host.mouse.down()
-			await host.mouse.move(
-				track.x + track.width * 0.51,
-				track.y + track.height * 0.55,
+			await retrying(
+				host,
+				async () => {
+					const keyLane = await lane(host)
+					await host.keyboard.down("ArrowLeft")
+					await onRoad(host, laneBeyond(host, keyLane - 0.35, -1))
+					await host.keyboard.up("ArrowLeft")
+				},
+				() => host.keyboard.up("ArrowLeft"),
 			)
-			await laneBeyond(host, startLane + 0.35, 1)
-			await host.mouse.up()
-			const keyLane = await lane(host)
-			await host.keyboard.down("ArrowLeft")
-			await laneBeyond(host, keyLane - 0.35, -1)
-			await host.keyboard.up("ArrowLeft")
 
-			const guestBefore = await lane(guest)
-			// An idle kart can slide against a wall, so steer toward the open side.
-			const side = guestBefore > 0 ? -1 : 1
 			const guestTrack = await state(guest).boundingBox()
 			assert.ok(guestTrack)
 			const touch = await guest.context().newCDPSession(guest)
@@ -177,28 +227,47 @@ try {
 				x: guestTrack.x + guestTrack.width * 0.52,
 				y: guestTrack.y + guestTrack.height * 0.55,
 			}
-			await touch.send("Input.dispatchTouchEvent", {
-				type: "touchStart",
-				touchPoints: [touchPoint],
-			})
-			await touch.send("Input.dispatchTouchEvent", {
-				type: "touchMove",
-				touchPoints: [{ ...touchPoint, x: touchPoint.x + side * 81 }],
-			})
-			await explain(guest, laneBeyond(guest, guestBefore + side * 0.2, side))
-			// Charge the drift before easing off, then return toward center
-			// without ending the same one-thumb gesture.
-			await explain(guest, until(guest, "drift", "ready"))
-			await touch.send("Input.dispatchTouchEvent", {
-				type: "touchMove",
-				touchPoints: [{ ...touchPoint, x: touchPoint.x + side * 18 }],
-			})
-			await explain(guest, until(guest, "drift", "ready"))
-			await touch.send("Input.dispatchTouchEvent", {
-				type: "touchEnd",
-				touchPoints: [],
-			})
-			await explain(guest, until(guest, "drift", "boost"))
+			let touching = false
+			const lift = async () => {
+				if (!touching) return
+				touching = false
+				await touch.send("Input.dispatchTouchEvent", {
+					type: "touchEnd",
+					touchPoints: [],
+				})
+			}
+			await retrying(
+				guest,
+				async () => {
+					const guestBefore = await lane(guest)
+					// Steer away from the nearer edge, toward open road.
+					const side = guestBefore > 0 ? -1 : 1
+					await touch.send("Input.dispatchTouchEvent", {
+						type: "touchStart",
+						touchPoints: [touchPoint],
+					})
+					touching = true
+					await touch.send("Input.dispatchTouchEvent", {
+						type: "touchMove",
+						touchPoints: [{ ...touchPoint, x: touchPoint.x + side * 81 }],
+					})
+					await explain(
+						guest,
+						onRoad(guest, laneBeyond(guest, guestBefore + side * 0.2, side)),
+					)
+					// Charge the drift before easing off, then return toward center
+					// without ending the same one-thumb gesture.
+					await explain(guest, onRoad(guest, until(guest, "drift", "ready")))
+					await touch.send("Input.dispatchTouchEvent", {
+						type: "touchMove",
+						touchPoints: [{ ...touchPoint, x: touchPoint.x + side * 18 }],
+					})
+					await explain(guest, onRoad(guest, until(guest, "drift", "ready")))
+					await lift()
+					await explain(guest, onRoad(guest, until(guest, "drift", "boost")))
+				},
+				lift,
+			)
 
 			if (!compiled) {
 				const startTimes = await Promise.all(

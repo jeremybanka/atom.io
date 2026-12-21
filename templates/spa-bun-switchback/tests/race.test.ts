@@ -44,8 +44,8 @@ function cruising(distance: number, lane: number, speed = 12): Driver {
 function shove(driver: Driver, amount: number): Driver {
 	return {
 		...driver,
-		vx: driver.vx + Math.cos(driver.heading) * amount,
-		vz: driver.vz - Math.sin(driver.heading) * amount,
+		vx: driver.vx - Math.cos(driver.heading) * amount,
+		vz: driver.vz + Math.sin(driver.heading) * amount,
 	}
 }
 
@@ -79,7 +79,8 @@ test("steering turns the body and grip carries the kart across the road", () => 
 	for (let seq = 1; seq <= 12; seq++)
 		driver = drive(driver, { seq, steer: 0.6, drift: false }, course)
 	const point = course.at(driver.distance)
-	expect(Math.sin(driver.heading - point.heading)).toBeGreaterThan(0.05)
+	// Turning right lowers the heading.
+	expect(Math.sin(driver.heading - point.heading)).toBeLessThan(-0.05)
 	expect(driver.lane).toBeGreaterThan(0.3)
 	expect(driver.ack).toBe(12)
 	expect(readInput({ seq: 1, steer: 2, drift: true })).toBeUndefined()
@@ -112,7 +113,7 @@ test("a rail turns a kart back onto the road", () => {
 	for (let seq = 1; seq <= 10; seq++) {
 		driver = drive(driver, { ...NEUTRAL, seq }, course)
 		const outward =
-			driver.vx * Math.cos(driver.heading) - driver.vz * Math.sin(driver.heading)
+			driver.vz * Math.sin(driver.heading) - driver.vx * Math.cos(driver.heading)
 		bounced ||= outward < 0
 	}
 	expect(driver.fall).toBe(0)

@@ -41,6 +41,7 @@ import {
 } from "./course.ts"
 import { Hud } from "./hud.ts"
 import { Toon, toonMaterial } from "./look.tsx"
+import { SpeedLines } from "./speed-lines.ts"
 import { DROP, GRID, RECOVERY, type Driver } from "./race.ts"
 import {
 	cameraAtom,
@@ -493,6 +494,11 @@ export function RaceScene(props: {
 	const size = useGetter(viewportAtom)
 	const karts = new Map<number, KartNodes>()
 	const hud = new Hud()
+	const lines = new SpeedLines()
+	// Smoothed acceleration drives the camera's pull-back, its FOV, and the streaks.
+	let lastSpeed: number | undefined
+	let surge = 0
+	let rush = 0
 	let host: HTMLElement
 	let initial = true
 	let viewAzimuth = 0
@@ -525,11 +531,12 @@ export function RaceScene(props: {
 						"aria-label",
 						"Three-dimensional race",
 					)
-					scene.add(hud.group)
+					scene.add(hud.group, lines.group)
 					return () => {
 						installed?.remove()
 						installed = undefined
 						hud.dispose()
+						lines.dispose()
 					}
 				}}
 				onFrame={({ scene, camera, delta }) => {
@@ -563,7 +570,26 @@ export function RaceScene(props: {
 					const own = drivers.find((driver) => driver.id === id)
 					// Portrait screens see less road to the sides, so the camera backs off.
 					const narrow = Math.max(0, 1 - size().width / size().height)
-					const follow = pose().follow * (1 + narrow * 0.6)
+					const racing = getState(raceAtom).phase === "racing"
+					const moving = racing && own && !own.fall
+					const speed = moving ? own.speed : 0
+					const change =
+						lastSpeed === undefined || delta <= 0
+							? 0
+							: (speed - lastSpeed) / delta
+					lastSpeed = speed
+					surge += (change - surge) * (1 - Math.exp(-delta * 4))
+					const push = Math.max(0, Math.min(6, surge))
+					const boosting = moving && own.boost > 0
+					rush +=
+						(Math.max(Math.min(1, (push - 0.6) / 3.5), boosting ? 0.85 : 0) -
+							rush) *
+						(1 - Math.exp(-delta * 6))
+					// Accelerating pulls the camera back and widens the view.
+					const follow =
+						pose().follow *
+						(1 + narrow * 0.6) *
+						(1 + push * 0.035 + speed * 0.005 + (boosting ? 0.08 : 0))
 					const height = pose().height * (1 + narrow * 0.35)
 					const start = course.at(-0.25)
 					const kart = own ?? { x: start.x, y: 0, z: start.z, fall: 0 }
@@ -597,8 +623,17 @@ export function RaceScene(props: {
 					look.lerp(aim, blend)
 					camera.lookAt(look)
 					initial = false
-					if (camera instanceof PerspectiveCamera)
+					if (camera instanceof PerspectiveCamera) {
+						const fov =
+							50 +
+							Math.max(0, Math.min(16, speed - 8)) * 0.45 +
+							push * 0.8 +
+							(boosting ? 4 : 0)
+						camera.fov += (fov - camera.fov) * (1 - Math.exp(-delta * 4))
+						camera.updateProjectionMatrix()
+						lines.update(camera, rush, delta)
 						props.overlay(hud, camera, own)
+					}
 				}}
 			>
 				<AmbientLight color="#ffffff" intensity={1} />

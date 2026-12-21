@@ -41,7 +41,7 @@ function withHotSignature(
 `
 }
 
-// Bun passes this at runtime, but bun-types 1.4.5 does not declare it.
+// Bun passes this at runtime, but bun-types 1.5.0 does not declare it.
 type BuildSide = { side?: `client` | `server` }
 
 export interface SpaBunPluginOptions {

@@ -1578,7 +1578,7 @@ importers:
         version: link:../../packages/atom.io
       elysia:
         specifier: 1.4.31
-        version: 1.4.31(@sinclair/typebox@0.34.52)(@typescript/typescript6@6.0.2)(bun-types@1.4.5)(exact-mirror@0.2.9(@sinclair/typebox@0.34.52))(file-type@22.3.0(supports-color@11.0.0))(openapi-types@12.1.3)
+        version: 1.4.31(@sinclair/typebox@0.34.52)(@typescript/typescript6@6.0.2)(bun-types@1.5.0)(exact-mirror@0.2.9(@sinclair/typebox@0.34.52))(file-type@22.3.0(supports-color@11.0.0))(openapi-types@12.1.3)
       exact-mirror:
         specifier: 0.2.9
         version: 0.2.9(@sinclair/typebox@0.34.52)
@@ -1596,8 +1596,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/eslint-plugin
       '@types/bun':
-        specifier: npm:bun-types@1.4.5
-        version: bun-types@1.4.5
+        specifier: npm:bun-types@1.5.0
+        version: bun-types@1.5.0
       '@types/three':
         specifier: 0.187.0
         version: 0.187.0
@@ -1611,8 +1611,8 @@ importers:
         specifier: 0.3.1
         version: 0.3.1(arktype@2.2.8)(supports-color@11.0.0)(zod@4.6.7)
       playwright:
-        specifier: 1.66.0
-        version: 1.66.0
+        specifier: 1.66.1
+        version: 1.66.1
       typescript:
         specifier: npm:@typescript/typescript6@6.0.2
         version: '@typescript/typescript6@6.0.2'
@@ -5984,9 +5984,6 @@ packages:
     resolution: {integrity: sha512-nEh+kZOPY1w+gcCMobZ6ETUp9WfibndnosbpwB1iJk/8Gt5ZF2bhS6+B6bPYz424KtwsR6Rflc3tCz1/ghX2dQ==}
     engines: {node: '>=4.0'}
 
-  bun-types@1.4.5:
-    resolution: {integrity: sha512-ECHn+9dhL3wv0G6u0+7dQvrnaimXiRDxxerYBmhTaLyJEEuvTPWk2Fye3XIf5Y++JIIiHKfQw4Z7V5D8KuiXbg==}
-
   bun-types@1.5.0:
     resolution: {integrity: sha512-HRxf3tNMrtEtkN0nxmBQYyMGxXufB67mFDxuDqxjvBsPsl7w1sdegPZbB7m8I57YhK+wMCNQt3yaKI4NFATr6w==}
 
@@ -7946,18 +7943,8 @@ packages:
   pkg-types@2.3.3:
     resolution: {integrity: sha512-j/lCFdcppV0JxWpCEITdbDltBxPP6cHT+yNJ6Go2OgoSA9518X847X9z0p6LtA4Nc16+eQzCZjRrWanTGvHJ5w==}
 
-  playwright-core@1.66.0:
-    resolution: {integrity: sha512-VjAtmvoI0E5oNYeas7l4sVNybr2Q0fW67YLQGdXQgYvG4YV2DivtSDRaKnVuJuRYhqE6lBs/Mbq7B0FELupSjA==}
-    engines: {node: '>=20'}
-    hasBin: true
-
   playwright-core@1.66.1:
     resolution: {integrity: sha512-lP5efAl+gYWinAxY57w9Nmrx84KG5xTxwNkMp+wygEFVXHLLjSIoVqRqW0DgJlLcTdr4qOKjyiyMb3tLHxJBAg==}
-    engines: {node: '>=20'}
-    hasBin: true
-
-  playwright@1.66.0:
-    resolution: {integrity: sha512-GG19jftmeefQi14e+ovv4xQP+ZSZubqV7ZMcszvP27vE9Ke2SX/RlwmToHvq+IWCTZnidHuEWgdG3j8tqgwTfg==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -13427,11 +13414,6 @@ snapshots:
     dependencies:
       '@types/node': 26.6.12
 
-  bun-types@1.4.5:
-    dependencies:
-      '@types/node': 26.6.12
-      undici-types: 8.9.0
-
   bun-types@1.5.0:
     dependencies:
       '@types/node': 26.6.12
@@ -13827,7 +13809,7 @@ snapshots:
 
   electron-to-chromium@1.5.427: {}
 
-  elysia@1.4.31(@sinclair/typebox@0.34.52)(@typescript/typescript6@6.0.2)(bun-types@1.4.5)(exact-mirror@0.2.9(@sinclair/typebox@0.34.52))(file-type@22.3.0(supports-color@11.0.0))(openapi-types@12.1.3):
+  elysia@1.4.31(@sinclair/typebox@0.34.52)(@typescript/typescript6@6.0.2)(bun-types@1.5.0)(exact-mirror@0.2.9(@sinclair/typebox@0.34.52))(file-type@22.3.0(supports-color@11.0.0))(openapi-types@12.1.3):
     dependencies:
       '@sinclair/typebox': 0.34.52
       cookie: 1.1.1
@@ -13837,7 +13819,7 @@ snapshots:
       memoirist: 0.4.0
       openapi-types: 12.1.3
     optionalDependencies:
-      '@types/bun': bun-types@1.4.5
+      '@types/bun': bun-types@1.5.0
       typescript: '@typescript/typescript6@6.0.2'
 
   emoji-regex@10.6.0: {}
@@ -16173,13 +16155,7 @@ snapshots:
       exsolve: 1.1.1
       pathe: 2.0.3
 
-  playwright-core@1.66.0: {}
-
   playwright-core@1.66.1: {}
-
-  playwright@1.66.0:
-    dependencies:
-      playwright-core: 1.66.0
 
   playwright@1.66.1:
     dependencies:

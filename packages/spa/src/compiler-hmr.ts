@@ -709,15 +709,15 @@ function stateKey(
 	options: Extract<Node, { type: `ObjectExpression` }>,
 	readonly: boolean,
 ): string | undefined {
-	let key: string | undefined
+	// A cooked template string is only null after a bad escape, which oxc rejects.
+	let key: string | null | undefined
 	for (const property of options.properties) {
 		if (property.type !== `Property` || property.computed) return
+		// A non-computed key is an identifier or a literal.
 		const name =
 			property.key.type === `Identifier`
 				? property.key.name
-				: property.key.type === `Literal`
-					? property.key.value
-					: undefined
+				: (property.key as Extract<Node, { type: `Literal` }>).value
 		if (readonly && (name === `const` || name === `set`)) return
 		if (name !== `key`) continue
 		const value = property.value
@@ -725,8 +725,8 @@ function stateKey(
 			value.type === `Literal` && typeof value.value === `string`
 				? value.value
 				: value.type === `TemplateLiteral` && !value.expressions.length
-					? (value.quasis[0].value.cooked ?? undefined)
+					? value.quasis[0].value.cooked
 					: undefined
 	}
-	return key
+	return key ?? undefined
 }

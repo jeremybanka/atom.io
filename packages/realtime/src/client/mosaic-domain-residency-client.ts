@@ -357,7 +357,7 @@ export function createMosaicDomainResidencyClient<
 	): void => {
 		for (const key of keys) {
 			const resident = residents.get(key)
-			if (resident === undefined || !resident.hydrated) continue
+			if (!resident?.hydrated) continue
 			const token =
 				resident.token.type === `mutable_atom`
 					? getJsonTokenFromStore(
@@ -801,7 +801,7 @@ export function createMosaicDomainResidencyClient<
 
 	const releaseRequest = async (id: string): Promise<void> => {
 		const request = requests.get(id)
-		if (request === undefined || !request.active) return
+		if (!request?.active) return
 		requests.delete(id)
 		try {
 			if (!disposed) await resync()

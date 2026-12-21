@@ -1,0 +1,13 @@
+{
+	"extends": "./tsconfig.json",
+	"contentMappers": [
+		{
+			"package": "reylo",
+			"extensions": [
+				".sql",
+				".reylo.yaml",
+				".reylo.yml"
+			]
+		}
+	]
+}

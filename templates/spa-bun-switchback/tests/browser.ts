@@ -143,7 +143,7 @@ try {
 				NODE_ENV: compiled ? "production" : "development",
 				PORT: "0",
 				SWITCHBACK_DB: ":memory:",
-				SWITCHBACK_LAPS: "2",
+				SWITCHBACK_LAPS: "3",
 			},
 			stdout: "inherit",
 			stderr: "inherit",
@@ -360,7 +360,7 @@ try {
 			for (const page of [host, guest]) await page.goto("about:blank")
 			const results = new URL(`/api/rooms/${code}/results`, url).href
 			let persisted: { id: number; finished: number }[] = []
-			for (let wait = 0; wait < 360 && !persisted.length; wait++) {
+			for (let wait = 0; wait < 480 && !persisted.length; wait++) {
 				await Bun.sleep(500)
 				const response = await fetch(results)
 				assert.ok(response.ok)

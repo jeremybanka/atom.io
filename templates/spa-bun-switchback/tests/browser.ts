@@ -153,6 +153,8 @@ try {
 			await host.keyboard.up("ArrowLeft")
 
 			const guestBefore = await lane(guest)
+			// An idle kart can slide against a wall, so steer toward the open side.
+			const side = guestBefore > 0 ? -1 : 1
 			const guestTrack = await state(guest).boundingBox()
 			assert.ok(guestTrack)
 			const touch = await guest.context().newCDPSession(guest)
@@ -166,16 +168,16 @@ try {
 			})
 			await touch.send("Input.dispatchTouchEvent", {
 				type: "touchMove",
-				touchPoints: [{ ...touchPoint, x: touchPoint.x - 81 }],
+				touchPoints: [{ ...touchPoint, x: touchPoint.x + side * 81 }],
 			})
-			await laneBeyond(guest, guestBefore - 0.2, -1)
+			await laneBeyond(guest, guestBefore + side * 0.2, side)
 			await guest
 				.locator('.game:is([data-drift="active"], [data-drift="ready"])')
 				.waitFor({ state: "attached" })
 			// Return toward center without ending the same one-thumb gesture.
 			await touch.send("Input.dispatchTouchEvent", {
 				type: "touchMove",
-				touchPoints: [{ ...touchPoint, x: touchPoint.x - 18 }],
+				touchPoints: [{ ...touchPoint, x: touchPoint.x + side * 18 }],
 			})
 			await until(guest, "drift", "ready")
 			await touch.send("Input.dispatchTouchEvent", {

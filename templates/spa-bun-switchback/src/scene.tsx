@@ -6,7 +6,6 @@ import {
 	DirectionalLight,
 	Group,
 	Mesh,
-	MeshStandardMaterial,
 	SphereGeometry,
 } from "@atom.io/spa/three"
 import {
@@ -16,13 +15,11 @@ import {
 	DoubleSide,
 	Float32BufferAttribute,
 	Fog,
-	GridHelper,
 	Group as ThreeGroup,
 	InstancedMesh,
 	Matrix4,
 	Mesh as ThreeMesh,
-	MeshBasicMaterial,
-	MeshStandardMaterial as StandardMaterial,
+	type MeshToonMaterial,
 	PerspectiveCamera,
 	PlaneGeometry,
 	Vector3,
@@ -34,6 +31,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js"
 import { connectionAtom, displayDrivers } from "./client.ts"
 import { COURSE_LENGTH, HALF_WIDTH, roadAt, SHOULDER_WIDTH } from "./course.ts"
 import { Hud } from "./hud.ts"
+import { Toon, toonMaterial } from "./look.tsx"
 import { GRID, type Driver } from "./race.ts"
 import { cameraAtom, kartColorSelectors, viewportAtom } from "./state.ts"
 
@@ -46,12 +44,15 @@ function ribbon(
 ): BufferGeometry {
 	const count = Math.max(1, Math.ceil((to - from) * 3))
 	const vertices: number[] = []
+	const uvs: number[] = []
 	const index: number[] = []
 	for (let i = 0; i <= count; i++) {
 		const progress = from + ((to - from) * i) / count
 		for (const lane of [left, right]) {
 			const { x, z } = roadAt(progress, lane)
 			vertices.push(x, y, z)
+			// Noise is measured in meters, so it keeps its scale along the whole loop.
+			uvs.push(lane / 4, progress / 4)
 		}
 		if (i < count) {
 			const a = 2 * i
@@ -60,6 +61,7 @@ function ribbon(
 	}
 	const geometry = new BufferGeometry()
 	geometry.setAttribute("position", new Float32BufferAttribute(vertices, 3))
+	geometry.setAttribute("uv", new Float32BufferAttribute(uvs, 2))
 	geometry.setIndex(index)
 	geometry.computeVertexNormals()
 	return geometry
@@ -79,34 +81,28 @@ function installCourse(scene: Scene): () => void {
 	scene.background = new Color("#d4ecff")
 	scene.fog = new Fog("#d4ecff", 60, 190)
 	const group = new ThreeGroup()
-	const asphalt = new StandardMaterial({
-		color: "#ddd2f2",
-		side: DoubleSide,
-		roughness: 0.97,
-	})
-	const shoulder = new MeshBasicMaterial({ color: "#ffc8dd", side: DoubleSide })
+	const asphalt = toonMaterial({ color: "#ddd2f2", side: DoubleSide })
+	const shoulder = toonMaterial({ color: "#ffc8dd", side: DoubleSide })
 	const marking = {
 		side: DoubleSide,
 		polygonOffset: true,
 		polygonOffsetFactor: -1,
 		polygonOffsetUnits: -2,
 	}
-	const painted = new MeshBasicMaterial({ color: "#ffffff", ...marking })
-	const yellow = new MeshBasicMaterial({ color: "#ffd56e", ...marking })
-	const pale = new MeshBasicMaterial({ color: "#ffffff", ...marking })
-	const block = new StandardMaterial({ roughness: 0.9 })
+	const painted = toonMaterial({ color: "#ffffff", ...marking })
+	const yellow = toonMaterial({ color: "#ffd56e", ...marking })
+	const pale = toonMaterial({ color: "#ffffff", ...marking })
+	// Tall walls repeat the grain more vertically so it is not stretched into streaks.
+	const block = toonMaterial({}, [3, 10])
 	const geometries = new Set<BufferGeometry>()
-	const strips = new Map<
-		MeshBasicMaterial | StandardMaterial,
-		BufferGeometry[]
-	>()
+	const strips = new Map<MeshToonMaterial, BufferGeometry[]>()
 	const strip = (
 		from: number,
 		to: number,
 		left: number,
 		right: number,
 		y: number,
-		material: MeshBasicMaterial | StandardMaterial,
+		material: MeshToonMaterial,
 	) => {
 		const pieces = strips.get(material) ?? []
 		pieces.push(ribbon(from, to, left, right, y))
@@ -195,14 +191,11 @@ function installCourse(scene: Scene): () => void {
 	group.add(towers)
 	const meadow = new ThreeMesh(
 		new PlaneGeometry(320, 320),
-		new StandardMaterial({ color: "#c4eed4", roughness: 1 }),
+		toonMaterial({ color: "#c4eed4" }, [90, 90]),
 	)
 	meadow.rotation.x = -Math.PI / 2
 	meadow.position.y = -0.03
 	group.add(meadow)
-	const ground = new GridHelper(320, 128, "#b1e3c6", "#bbe8cd")
-	ground.position.y = -0.018
-	group.add(ground)
 	scene.add(group)
 	return () => {
 		group.removeFromParent()
@@ -215,11 +208,9 @@ function installCourse(scene: Scene): () => void {
 			yellow,
 			pale,
 			block,
-			ground.material,
 			meadow.material,
 		])
 			material.dispose()
-		ground.geometry.dispose()
 		meadow.geometry.dispose()
 	}
 }
@@ -234,7 +225,7 @@ const BODY = {
 	nose: 0.68,
 	tail: 0.54,
 }
-const CHROME = { color: "#ffffff", metalness: 0.05, roughness: 0.35 }
+const CHROME = "#ffffff"
 
 // Four quarters share their seams, so the dome can rise higher than the
 // floor drops and the nose can run longer than the tail. A band keeps the
@@ -283,15 +274,15 @@ function Wheel(props: { position: [number, number, number] }): SpaElement {
 				<SphereGeometry
 					args={[0.11, 8, 2, 0, Math.PI * 2, Math.PI / 2 - 0.42, 0.84]}
 				/>
-				<MeshStandardMaterial color="#8a80a3" roughness={0.9} flatShading />
+				<Toon color="#8a80a3" />
 			</Mesh>
 			<Mesh scale={[1, 0.42, 1]}>
 				<SphereGeometry args={[0.1, 8, 2]} />
-				<MeshStandardMaterial color="#9a91b2" roughness={0.8} flatShading />
+				<Toon color="#9a91b2" />
 			</Mesh>
 			<Mesh scale={[1, 0.9, 1]}>
 				<SphereGeometry args={[0.05, 8, 2]} />
-				<MeshStandardMaterial color="#ffffff" roughness={0.45} flatShading />
+				<Toon color="#ffffff" />
 			</Mesh>
 		</Group>
 	)
@@ -302,14 +293,7 @@ function Kart(props: {
 	bind: (id: number, node: Object3D | null) => void
 }): SpaElement {
 	const color = useGetter(kartColorSelectors, props.id)
-	const paint = () => (
-		<MeshStandardMaterial
-			color={color()}
-			roughness={0.42}
-			metalness={0.08}
-			flatShading
-		/>
-	)
+	const paint = () => <Toon color={color()} />
 	return (
 		<Group
 			ref={(node) => {
@@ -322,28 +306,19 @@ function Kart(props: {
 			<Egg
 				inflate={1.012}
 				band={[0.68, 1.14]}
-				material={() => (
-					<MeshStandardMaterial
-						color="#dcefff"
-						roughness={0.12}
-						metalness={0.25}
-						flatShading
-					/>
-				)}
+				material={() => <Toon color="#dcefff" />}
 			/>
 			{/* Folding canvas roof: a narrower egg that only breaks the surface on top. */}
 			<Egg
 				inflate={1.07}
 				squeeze={0.66}
 				band={[0, 0.9]}
-				material={() => (
-					<MeshStandardMaterial color="#fff8ea" roughness={0.95} flatShading />
-				)}
+				material={() => <Toon color="#fff8ea" />}
 			/>
 			<Egg
 				inflate={1.02}
 				band={[1.4, 1.5]}
-				material={() => <MeshStandardMaterial {...CHROME} flatShading />}
+				material={() => <Toon color={CHROME} />}
 			/>
 			{[-1, 1].map((side) => (
 				<Group key={`lamp:${side}`} position={[side * 0.3, 0.4, 0.44]}>
@@ -353,36 +328,28 @@ function Kart(props: {
 					</Mesh>
 					<Mesh position={[0, 0, 0.088]} scale={[1, 1, 0.45]}>
 						<SphereGeometry args={[0.054, 6, 4]} />
-						<MeshStandardMaterial
-							color="#fff8e1"
-							emissive="#fff1c4"
-							emissiveIntensity={0.7}
-						/>
+						<Toon color="#fff8e1" emissive="#fff1c4" emissiveIntensity={0.7} />
 					</Mesh>
 				</Group>
 			))}
 			{[-1, 1].map((side) => (
 				<Mesh key={`tail:${side}`} position={[side * 0.25, 0.4, -0.42]}>
 					<SphereGeometry args={[0.045, 6, 4]} />
-					<MeshStandardMaterial
-						color="#ff9fbd"
-						emissive="#ff7aa6"
-						emissiveIntensity={0.6}
-					/>
+					<Toon color="#ff9fbd" emissive="#ff7aa6" emissiveIntensity={0.6} />
 				</Mesh>
 			))}
 			{/* Door handle and bumpers. */}
 			<Mesh position={[0, 0.44, 0.676]}>
 				<BoxGeometry args={[0.16, 0.025, 0.03]} />
-				<MeshStandardMaterial {...CHROME} />
+				<Toon color={CHROME} />
 			</Mesh>
 			<Mesh position={[0, 0.17, 0.5]}>
 				<BoxGeometry args={[0.46, 0.04, 0.05]} />
-				<MeshStandardMaterial {...CHROME} />
+				<Toon color={CHROME} />
 			</Mesh>
 			<Mesh position={[0, 0.19, -0.41]}>
 				<BoxGeometry args={[0.38, 0.04, 0.05]} />
-				<MeshStandardMaterial {...CHROME} />
+				<Toon color={CHROME} />
 			</Mesh>
 			<Wheel position={[-0.3, 0.1, 0.36]} />
 			<Wheel position={[0.3, 0.1, 0.36]} />
@@ -487,11 +454,11 @@ export function RaceScene(props: {
 						props.overlay(hud, camera, own)
 				}}
 			>
-				<AmbientLight color="#ffffff" intensity={2.5} />
+				<AmbientLight color="#ffffff" intensity={1} />
 				<DirectionalLight
 					color="#fff4e6"
-					position={[-9, 18, 5]}
-					intensity={1.6}
+					position={[-12, 10, 8]}
+					intensity={2.4}
 				/>
 				{Array.from({ length: GRID }, (_, id) => (
 					<Kart

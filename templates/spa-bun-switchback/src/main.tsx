@@ -1,3 +1,5 @@
+import "@librefonts/segnavia/font.css"
+
 import { render } from "@atom.io/spa"
 
 import { connect } from "./client.ts"

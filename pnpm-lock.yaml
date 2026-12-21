@@ -1570,6 +1570,9 @@ importers:
       '@atom.io/spa':
         specifier: workspace:*
         version: link:../../packages/spa
+      '@librefonts/segnavia':
+        specifier: 0.2.3
+        version: 0.2.3
       '@sinclair/typebox':
         specifier: 0.34.52
         version: 0.34.52
@@ -3109,6 +3112,9 @@ packages:
         optional: true
       yjs:
         optional: true
+
+  '@librefonts/segnavia@0.2.3':
+    resolution: {integrity: sha512-pjvxAdinIMrq2ZgaUOYpfRCRjrTxpne/vwDyshVGgb7iYNLcp4WKvkeOvLZn3ni7HAuI1hsVfO7z39LRQ2Yc6A==}
 
   '@manypkg/find-root@2.2.3':
     resolution: {integrity: sha512-jtEZKczWTueJYHjGpxU3KJQ08Gsrf4r6Q2GjmPp/RGk5leeYAA1eyDADSAF+KVCsQ6EwZd/FMcOFCoMhtqdCtQ==}
@@ -11022,6 +11028,8 @@ snapshots:
       lexical: 0.54.0(typescript@7.1.2)
     optionalDependencies:
       typescript: 7.1.2
+
+  '@librefonts/segnavia@0.2.3': {}
 
   '@manypkg/find-root@2.2.3':
     dependencies:

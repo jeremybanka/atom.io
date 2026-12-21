@@ -172,7 +172,37 @@ const BLUSH = "#ffc4dc"
 const PANEL = "rgba(255, 255, 255, 0.84)"
 const HOVER = "rgba(255, 236, 245, 0.95)"
 const EDGE = "rgba(205, 184, 230, 0.9)"
-const FONT = `system-ui, "Segoe UI", sans-serif`
+const FONT = `Segnavia, system-ui, sans-serif`
+
+// Canvas text does not redraw when a web font arrives, so panels redraw once it loads.
+let fontsLoaded = 0
+globalThis.document?.fonts
+	.load(`400 16px Segnavia`)
+	.then(() => {
+		fontsLoaded++
+	})
+	.catch(() => {})
+
+// A faint, fixed speckle gives the panels the same rough grain as the scene.
+let speckle: CanvasPattern | null | undefined
+function grain(context: CanvasRenderingContext2D): CanvasPattern | null {
+	if (speckle !== undefined) return speckle
+	const tile = document.createElement("canvas")
+	tile.width = tile.height = 96
+	const pixels = tile.getContext("2d")!.createImageData(96, 96)
+	let seed = 405
+	for (let index = 0; index < pixels.data.length; index += 4) {
+		seed = (seed * 16_807) % 2_147_483_647
+		const dark = seed % 2 === 0
+		pixels.data.set(
+			[dark ? 75 : 255, dark ? 61 : 255, dark ? 99 : 255, (seed % 26) + 6],
+			index,
+		)
+	}
+	tile.getContext("2d")!.putImageData(pixels, 0, 0)
+	speckle = context.createPattern(tile, "repeat")
+	return speckle
+}
 
 type Draw = (
 	context: CanvasRenderingContext2D,
@@ -201,6 +231,14 @@ function frame(
 	)
 	context.fillStyle = fill
 	context.fill()
+	const pattern = grain(context)
+	if (pattern) {
+		context.save()
+		context.clip()
+		context.fillStyle = pattern
+		context.fillRect(rect.x, rect.y, rect.width, rect.height)
+		context.restore()
+	}
 	context.strokeStyle = stroke
 	context.lineWidth = 1
 	context.stroke()
@@ -255,7 +293,7 @@ class Panel {
 		const dpr = Math.min(2, globalThis.devicePixelRatio || 1)
 		const width = Math.max(1, Math.round(rect.width * dpr))
 		const height = Math.max(1, Math.round(rect.height * dpr))
-		const sized = `${width}x${height}:${key}`
+		const sized = `${width}x${height}:${fontsLoaded}:${key}`
 		if (sized !== this.key) {
 			this.key = sized
 			if (this.canvas.width !== width || this.canvas.height !== height) {

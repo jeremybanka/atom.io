@@ -75,10 +75,10 @@ export async function connect() {
 				void connect()
 			}, 900)
 		})
-		if (transport) transport.replace(raw, crypto.randomUUID())
+		if (transport) transport.replace(raw, sessionId())
 		else {
 			transport = createWebSocketTransport(raw, {
-				sessionId: crypto.randomUUID(),
+				sessionId: sessionId(),
 				maxMessageBytes: 4096,
 			})
 			pullAtom(IMPLICIT.STORE, transport, lobbyAtom)
@@ -90,6 +90,14 @@ export async function connect() {
 			status: error instanceof Error ? error.message : "Could not connect",
 		})
 	}
+}
+
+// crypto.randomUUID only exists in secure contexts, and a phone joining over plain
+// HTTP on a LAN or tailnet is not one. A session id only has to be unique.
+function sessionId() {
+	return [...crypto.getRandomValues(new Uint32Array(4))]
+		.map((part) => part.toString(36))
+		.join("-")
 }
 
 export function start() {

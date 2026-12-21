@@ -723,7 +723,7 @@ it(`batches Bun patches, refreshing components before flushing their state`, () 
 	const root = render(() => <App />, host)
 	try {
 		const seen: string[] = []
-		const flush = vi.fn(() => seen.push(host.textContent!))
+		const flush = vi.fn(() => seen.push(host.textContent))
 		registerComponent(`bun-batch`, `App`, () => <span>new</span>)
 		queueBunState(flush)
 		vi.advanceTimersByTime(20)

@@ -42,6 +42,20 @@ const laneBeyond = (page: Page, limit: number, direction: 1 | -1) =>
 			0,
 		[limit, direction] as const,
 	)
+// When a wait fails, report what the game showed so a CI failure explains itself.
+const explain = async <T>(page: Page, waiting: Promise<T>): Promise<T> => {
+	try {
+		return await waiting
+	} catch (error) {
+		const shown = await page
+			.locator(".game")
+			.evaluate((game) =>
+				JSON.stringify(Object.assign({}, (game as HTMLElement).dataset)),
+			)
+			.catch(() => "unavailable")
+		throw new Error(`${String(error)}\nGame state: ${shown}`, { cause: error })
+	}
+}
 // Click a button drawn by the HUD at the position its layout reports.
 const press = async (page: Page, button: HudButton) => {
 	const viewport = page.viewportSize()
@@ -170,21 +184,20 @@ try {
 				type: "touchMove",
 				touchPoints: [{ ...touchPoint, x: touchPoint.x + side * 81 }],
 			})
-			await laneBeyond(guest, guestBefore + side * 0.2, side)
-			await guest
-				.locator('.game:is([data-drift="active"], [data-drift="ready"])')
-				.waitFor({ state: "attached" })
-			// Return toward center without ending the same one-thumb gesture.
+			await explain(guest, laneBeyond(guest, guestBefore + side * 0.2, side))
+			// Charge the drift before easing off, then return toward center
+			// without ending the same one-thumb gesture.
+			await explain(guest, until(guest, "drift", "ready"))
 			await touch.send("Input.dispatchTouchEvent", {
 				type: "touchMove",
 				touchPoints: [{ ...touchPoint, x: touchPoint.x + side * 18 }],
 			})
-			await until(guest, "drift", "ready")
+			await explain(guest, until(guest, "drift", "ready"))
 			await touch.send("Input.dispatchTouchEvent", {
 				type: "touchEnd",
 				touchPoints: [],
 			})
-			await until(guest, "drift", "boost")
+			await explain(guest, until(guest, "drift", "boost"))
 
 			if (!compiled) {
 				const startTimes = await Promise.all(

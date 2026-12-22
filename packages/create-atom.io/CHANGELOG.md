@@ -1,5 +1,12 @@
 # create-atom.io
 
+## 0.1.91
+
+### Patch Changes
+
+- Updated dependencies [c2d368d]
+  - @atom.io/template-spa-astro-ssr@0.0.28
+
 ## 0.1.90
 
 ### Patch Changes

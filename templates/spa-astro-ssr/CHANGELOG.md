@@ -1,5 +1,11 @@
 # @atom.io/template-spa-astro-ssr
 
+## 0.0.28
+
+### Patch Changes
+
+- c2d368d: Keep the Astro starter compatible with type-aware Oxlint by loading Reylo's SQL mapper through `tsconfig.reylo.json` during builds and `lint:types`.
+
 ## 0.0.27
 
 ### Patch Changes

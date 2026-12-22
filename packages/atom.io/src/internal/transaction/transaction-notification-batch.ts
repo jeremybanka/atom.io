@@ -1,7 +1,10 @@
 import type { StateUpdate } from "atom.io"
 import type { Subject } from "atom.io/foundations/subject"
 
-import { updateRootSubscriptions } from "../selector/update-root-subscriptions.ts"
+import {
+	ROOTS_CHANGED,
+	updateRootSubscriptions,
+} from "../selector/update-root-subscriptions.ts"
 import type { ReadableState } from "../state-types.ts"
 import type { Store } from "../store/index.ts"
 
@@ -134,16 +137,18 @@ export function notifyStateUpdate(
 	state: ReadableState<any, any>,
 	value: StateUpdate<any>,
 ): void {
+	const updateRoots =
+		state.type !== `atom` &&
+		state.type !== `mutable_atom` &&
+		!(ROOTS_CHANGED in value)
 	const errors = transactionNotificationErrors.get(store)
 	if (!errors) {
-		if (state.type !== `atom` && state.type !== `mutable_atom`)
-			updateRootSubscriptions(store, state)
+		if (updateRoots) updateRootSubscriptions(store, state)
 		state.subject.next(value)
 		return
 	}
 	try {
-		if (state.type !== `atom` && state.type !== `mutable_atom`)
-			updateRootSubscriptions(store, state)
+		if (updateRoots) updateRootSubscriptions(store, state)
 	} catch (error) {
 		errors.push(error)
 	}

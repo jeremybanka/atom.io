@@ -1,6 +1,9 @@
 import { arbitrary } from "../arbitrary.ts"
 import { readOrComputeValue } from "../get-state/read-or-compute-value.ts"
-import { updateRootSubscriptions } from "../selector/update-root-subscriptions.ts"
+import {
+	ROOTS_CHANGED,
+	updateRootSubscriptions,
+} from "../selector/update-root-subscriptions.ts"
 import type { Atom, Selector } from "../state-types.ts"
 import type { Store } from "../store/index.ts"
 import {
@@ -69,7 +72,10 @@ function notifySelectorUpdate(
 			: recallTransactionPreviousValue(target, selector.key).found)
 	) {
 		// The result can stay the same while its dependencies change.
-		updateRootSubscriptions(target, selector)
+		if (updateRootSubscriptions(target, selector)) {
+			const update = { newValue, oldValue, [ROOTS_CHANGED]: true }
+			notifyStateUpdate(target, selector, update)
+		}
 		return
 	}
 	notifyStateUpdate(target, selector, { newValue, oldValue })

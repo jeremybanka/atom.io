@@ -26,6 +26,33 @@ afterEach(() => {
 })
 
 describe(`lazy propagation system`, () => {
+	test(`only internal observers see a root switch with an unchanged value`, () => {
+		const firstAtom = atom<number>({ key: `first`, default: 0 })
+		const secondAtom = atom<number>({ key: `second`, default: 0 })
+		const toggleAtom = atom<boolean>({ key: `toggle`, default: false })
+		const selectedSelector = selector<number>({
+			key: `selected`,
+			get: ({ get }) => get(get(toggleAtom) ? secondAtom : firstAtom),
+		})
+		const trackRoots = vitest.fn()
+		const consume = vitest.fn()
+		Internal.subscribeToState(
+			Internal.IMPLICIT.STORE,
+			selectedSelector,
+			`roots`,
+			trackRoots,
+		)
+		subscribe(selectedSelector, consume)
+		setState(firstAtom, 0)
+		expect(trackRoots).not.toHaveBeenCalled()
+		setState(toggleAtom, true)
+		expect(trackRoots).toHaveBeenCalledTimes(1)
+		expect(consume).not.toHaveBeenCalled()
+		setState(secondAtom, 3)
+		expect(trackRoots).toHaveBeenCalledTimes(2)
+		expect(consume).toHaveBeenCalledExactlyOnceWith({ oldValue: 0, newValue: 3 })
+	})
+
 	test(`on subscribe, selectors in turn subscribe to their root atoms`, () => {
 		const countAtom = atom<number>({
 			key: `count`,

@@ -12,6 +12,7 @@ import type {
 import type { Canonical } from "atom.io/foundations/canonical"
 
 import { arbitrary } from "../arbitrary.ts"
+import { ROOTS_CHANGED } from "../selector/update-root-subscriptions.ts"
 import type { Store } from "../store/index.ts"
 import { findTimelineInStore } from "../timeline/index.ts"
 import type { RootStore } from "../transaction/index.ts"
@@ -84,11 +85,14 @@ export function subscribeInStore(store: Store, ...params: any[]): () => void {
 		key = (params[2] as string | undefined) ?? arbitrary()
 	}
 	switch (token.type) {
+		case `readonly_pure_selector`:
+		case `writable_pure_selector`:
+			return subscribeToState(store, token, key, (update) => {
+				if (!(ROOTS_CHANGED in update)) handleUpdate(update)
+			})
 		case `atom`:
 		case `mutable_atom`:
-		case `readonly_pure_selector`:
 		case `readonly_held_selector`:
-		case `writable_pure_selector`:
 		case `writable_held_selector`:
 			return subscribeToState(store, token, key, handleUpdate)
 		case `transaction`:

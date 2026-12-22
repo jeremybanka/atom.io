@@ -15,6 +15,7 @@ export type OpenOperation<
 	token: R
 	done: Set<string>
 	prev: Map<string, any>
+	notificationErrors?: unknown[]
 	timestamp: number
 	subEvents: (AtomUpdateEvent<any> | AtomCreationEvent<any>)[]
 }

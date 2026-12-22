@@ -134,7 +134,9 @@ export function notifyStateUpdate(
 	state: ReadableState<any, any>,
 	value: StateUpdate<any>,
 ): void {
-	const errors = transactionNotificationErrors.get(store)
+	const errors =
+		transactionNotificationErrors.get(store) ??
+		(store.operation.open ? store.operation.notificationErrors : undefined)
 	if (!errors) {
 		if (state.type !== `atom` && state.type !== `mutable_atom`)
 			updateRootSubscriptions(store, state)
@@ -164,13 +166,13 @@ export function notifySubjectAndCollectErrors<T>(
 	}
 }
 
-export function throwCollectedNotificationErrors(errors: unknown[]): void {
+export function throwCollectedNotificationErrors(
+	errors: unknown[],
+	message = `Transaction committed, but multiple observers threw.`,
+): void {
 	if (errors.length === 1) throw errors[0]
 	if (errors.length > 1) {
-		throw new AggregateError(
-			errors,
-			`Transaction committed, but multiple observers threw.`,
-		)
+		throw new AggregateError(errors, message)
 	}
 }
 

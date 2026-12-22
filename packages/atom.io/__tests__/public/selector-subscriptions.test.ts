@@ -46,6 +46,32 @@ describe(`skipUnchangedPrimitives`, () => {
 		})
 	})
 
+	it(`also applies the option to writable family members`, () => {
+		const { silo, countAtom } = fixture()
+		const bucketSelectors = silo.selectorFamily<number, number>({
+			key: `bucket`,
+			skipUnchangedPrimitives: true,
+			get:
+				(size) =>
+				({ get }) =>
+					Math.floor(get(countAtom) / size),
+			set:
+				(size) =>
+				({ set }, bucket) => {
+					set(countAtom, bucket * size)
+				},
+		})
+		const bucketSelector = silo.findState(bucketSelectors, 10)
+		const consume = vi.fn()
+		silo.subscribe(bucketSelector, consume)
+		silo.setState(countAtom, 9)
+		expect(consume).not.toHaveBeenCalled()
+		silo.setState(countAtom, 10)
+		expect(consume).toHaveBeenCalledExactlyOnceWith({ oldValue: 0, newValue: 1 })
+		silo.setState(bucketSelector, 2)
+		expect(silo.getState(countAtom)).toBe(20)
+	})
+
 	it(`tracks the new dependency after a transaction with an equal result`, () => {
 		const { silo, countAtom } = fixture()
 		const otherAtom = silo.atom<number>({ key: `other`, default: 0 })

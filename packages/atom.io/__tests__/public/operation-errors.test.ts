@@ -101,6 +101,28 @@ describe(`operation errors`, () => {
 		expect(silo.getState(countAtom)).toBe(2)
 	})
 
+	it(`leaves cleanup to the writable selector when a joined update fails`, () => {
+		const { silo, countAtom } = fixture()
+		const failure = new Error(`joined updater`)
+		const proxySelector = silo.selector<number>({
+			key: `proxy`,
+			get: ({ get }) => get(countAtom),
+			set: ({ set }) => {
+				set(countAtom, () => {
+					throw failure
+				})
+			},
+		})
+		const closed = vi.fn()
+		silo.store.on.operationClose.subscribe(`observe close`, closed)
+		expect(() => {
+			silo.setState(proxySelector, 1)
+		}).toThrow(failure)
+		expect(closed).toHaveBeenCalledTimes(1)
+		silo.setState(countAtom, 2)
+		expect(silo.getState(proxySelector)).toBe(2)
+	})
+
 	it(`keeps both errors when a deferred write also fails`, () => {
 		const { silo, countAtom } = fixture()
 		const otherAtom = silo.atom<number>({ key: `other`, default: 0 })

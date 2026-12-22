@@ -14,12 +14,11 @@ function fixture() {
 	return { silo, countAtom }
 }
 
-describe(`skipUnchangedPrimitives`, () => {
+describe(`selector notification equality`, () => {
 	it(`only notifies the flags that change when moving the cursor`, () => {
 		const { silo, countAtom } = fixture()
 		const flagSelectors = silo.selectorFamily<boolean, number>({
 			key: `flag`,
-			skipUnchangedPrimitives: true,
 			get:
 				(id) =>
 				({ get }) =>
@@ -29,28 +28,38 @@ describe(`skipUnchangedPrimitives`, () => {
 		for (const id of [0, 1, 2]) {
 			silo.subscribe(silo.findState(flagSelectors, id), consume)
 		}
-		const unchangedSelector = silo.selector<boolean>({
-			key: `unchanged`,
-			get: ({ get }) => get(countAtom) === 2,
-		})
-		const byDefault = vi.fn()
-		silo.subscribe(unchangedSelector, byDefault)
 
 		silo.setState(countAtom, 1)
 		expect(consume).toHaveBeenCalledTimes(2)
 		expect(consume).toHaveBeenCalledWith({ oldValue: true, newValue: false })
 		expect(consume).toHaveBeenCalledWith({ oldValue: false, newValue: true })
-		expect(byDefault).toHaveBeenCalledExactlyOnceWith({
-			oldValue: false,
-			newValue: false,
-		})
 	})
 
-	it(`also applies the option to writable family members`, () => {
+	it(`notifies in both directions between null and a function`, () => {
+		const { silo, countAtom } = fixture()
+		const readCount = () => silo.getState(countAtom)
+		const selectedSelector = silo.selector<(() => number) | null>({
+			key: `selected`,
+			get: ({ get }) => (get(countAtom) < 2 ? null : readCount),
+		})
+		const consume = vi.fn()
+		silo.subscribe(selectedSelector, consume)
+		silo.setState(countAtom, 1)
+		expect(consume).not.toHaveBeenCalled()
+		silo.setState(countAtom, 2)
+		silo.setState(countAtom, 3)
+		silo.setState(countAtom, 0)
+		expect(consume.mock.calls).toEqual([
+			[{ oldValue: null, newValue: readCount }],
+			[{ oldValue: readCount, newValue: readCount }],
+			[{ oldValue: readCount, newValue: null }],
+		])
+	})
+
+	it(`skips unchanged primitive results for writable family members`, () => {
 		const { silo, countAtom } = fixture()
 		const bucketSelectors = silo.selectorFamily<number, number>({
 			key: `bucket`,
-			skipUnchangedPrimitives: true,
 			get:
 				(size) =>
 				({ get }) =>
@@ -78,7 +87,6 @@ describe(`skipUnchangedPrimitives`, () => {
 		const toggleAtom = silo.atom<boolean>({ key: `toggle`, default: false })
 		const selectedSelector = silo.selector<number>({
 			key: `selected`,
-			skipUnchangedPrimitives: true,
 			get: ({ get }) => get(get(toggleAtom) ? otherAtom : countAtom),
 		})
 		const consume = vi.fn()
@@ -102,7 +110,6 @@ describe(`skipUnchangedPrimitives`, () => {
 		const values = [NaN, NaN, 0, -0, undefined, undefined, undefined]
 		const selectedSelector = silo.selector<number | undefined>({
 			key: `selected`,
-			skipUnchangedPrimitives: true,
 			get: ({ get }) => values[get(countAtom)],
 		})
 		const consume = vi.fn()
@@ -123,7 +130,6 @@ describe(`skipUnchangedPrimitives`, () => {
 		const ready = Promise.withResolvers<void>()
 		const pendingSelector = silo.selector<Loadable<number>>({
 			key: `pending`,
-			skipUnchangedPrimitives: true,
 			get: async ({ get }) => {
 				const count = get(countAtom)
 				await ready.promise
@@ -148,7 +154,6 @@ describe(`skipUnchangedPrimitives`, () => {
 		})
 		const selectedSelector = silo.selector<ViewOf<UList<string>>>({
 			key: `selected`,
-			skipUnchangedPrimitives: true,
 			get: ({ get }) => get(listAtom),
 		})
 		const consume = vi.fn()

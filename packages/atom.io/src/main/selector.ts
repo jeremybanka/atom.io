@@ -27,8 +27,6 @@ export type WritablePureSelectorOptions<T, E = never> = {
 	set: Write<(newValue: T) => void>
 	/** The classes of errors that might be thrown when deriving the atom's default value */
 	catch?: readonly Ctor<E>[]
-	/** Skip notifications when recomputation returns the same primitive by Object.is. Defaults to false. */
-	skipUnchangedPrimitives?: boolean
 }
 export type ReadonlyPureSelectorOptions<T, E = never> = {
 	/** The unique identifier of the selector */
@@ -37,8 +35,6 @@ export type ReadonlyPureSelectorOptions<T, E = never> = {
 	get: Read<() => T>
 	/** The classes of errors that might be thrown when deriving the atom's default value */
 	catch?: readonly Ctor<E>[]
-	/** Skip notifications when recomputation returns the same primitive by Object.is. Defaults to false. */
-	skipUnchangedPrimitives?: boolean
 }
 export type ReadonlyHeldSelectorOptions<T extends object> = {
 	/** The unique identifier of the selector */
@@ -160,8 +156,6 @@ export type WritablePureSelectorFamilyOptions<
 	set: (key: K) => Write<(newValue: T) => void>
 	/** The classes of errors that might be thrown when deriving the atom's default value */
 	catch?: readonly Ctor<E>[]
-	/** Skip notifications when recomputation returns the same primitive by Object.is. Defaults to false. */
-	skipUnchangedPrimitives?: boolean
 }
 export type ReadonlyPureSelectorFamilyOptions<
 	T,
@@ -174,8 +168,6 @@ export type ReadonlyPureSelectorFamilyOptions<
 	get: (key: K) => Read<() => T>
 	/** The classes of errors that might be thrown when deriving the atom's default value */
 	catch?: readonly Ctor<E>[]
-	/** Skip notifications when recomputation returns the same primitive by Object.is. Defaults to false. */
-	skipUnchangedPrimitives?: boolean
 }
 export type WritableHeldSelectorFamilyOptions<
 	T extends object,

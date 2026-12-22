@@ -61,12 +61,11 @@ function notifySelectorUpdate(
 	if (
 		(selector.type === `readonly_pure_selector` ||
 			selector.type === `writable_pure_selector`) &&
-		selector.skipUnchangedPrimitives &&
 		Object.is(oldValue, newValue) &&
 		(newValue === null ||
 			(typeof newValue !== `object` && typeof newValue !== `function`)) &&
 		(target.operation.open
-			? target.operation.prev.has(selector.key)
+			? oldValue !== undefined || target.operation.prev.has(selector.key)
 			: recallTransactionPreviousValue(target, selector.key).found)
 	) {
 		// The result can stay the same while its dependencies change.

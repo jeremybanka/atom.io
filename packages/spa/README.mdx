@@ -33,6 +33,16 @@ import StorybookConfig from "./exhibits/storybook/.storybook/main.ts" with {
 import StorybookStory from "./exhibits/storybook/src/Welcome.stories.tsx" with {
   type: "code",
 };
+import BunConfig from "./exhibits/bunfig.toml" with { type: "code" };
+import BunCompile from "./exhibits/bun-compile.ts" with { type: "code" };
+import BunStateHmr from "./exhibits/bun-state-hmr.ts" with { type: "code" };
+import BunStateConfig from "./exhibits/bunfig-state-hmr.toml" with {
+  type: "code",
+};
+import CreateBunTemplate from "./exhibits/create-bun-template.sh" with {
+  type: "code",
+};
+import RunBun from "./exhibits/run-bun.sh" with { type: "code" };
 import Main from "./exhibits/main.tsx" with { type: "code" };
 import Types from "./exhibits/tsconfig.json" with { type: "code" };
 import OptionalProps from "./exhibits/optional-props.tsx" with { type: "code" };
@@ -76,7 +86,7 @@ import StyleObjects from "./exhibits/style-objects.tsx" with { type: "code" };
 
 An experimental JSX framework whose state engine is atom.io. Components run once per mounted instance. Calls to accessors inside compiled JSX subscribe the affected DOM computations; atom.io updates those computations without rerunning component setup.
 
-The npm package is named @atom.io/spa. Its browser runtime, Vite compiler, server renderer, and Astro integration are implemented here. State and general reactions belong to atom.io.
+The npm package is named @atom.io/spa. Its browser runtime, JSX compiler, Vite and Bun plugins, server renderer, and Astro integration are implemented here. State and general reactions belong to atom.io.
 
 ## Start with the Astro template
 
@@ -150,7 +160,9 @@ The development plugin keeps SPA and atom.io outside dependency prebundling so r
 
 Hot updates rerun affected roots, including scene roots and independent Astro islands, with the same store and props source. Old scopes release subscriptions, listeners, refs, and onCleanup callbacks before replacement. Atoms, persistent family members, and timeline history remain; DOM-local values and component-owned family members disposed by cleanup reset. A failed hot setup displays an error while keeping its store available for the next edit.
 
-Keep state definitions and Astro store factories in separate modules from component-only views. State declarations, mixed runtime exports, re-exports, changed export boundaries, and top-level side effects use full reloads. Type-only exports are allowed. A component-only edit inside a mounted scene rebuilds the scene children under the existing host. The enclosing DOM, its focus, and the store survive. Shared components refresh each consuming scene. An edit also used by the enclosing view refreshes that view. A failed scene setup releases the partial scene and can recover under the same host on the next edit.
+By default, state declarations, mixed runtime exports, re-exports, changed export boundaries, and top-level side effects use full reloads. Type-only exports are allowed. A component-only edit inside a mounted scene rebuilds the scene children under the existing host. The enclosing DOM, its focus, and the store survive. Shared components refresh each consuming scene. An edit also used by the enclosing view refreshes that view. A failed scene setup releases the partial scene and can recover under the same host on the next edit.
+
+The Vite plugin's experimentalStateHmr option enables per-definition hot replacement for ordinary atoms, atom families, readonly pure selectors, and readonly pure selector families in the implicit store. Direct factory calls with literal keys can share a module with components, other state definitions, and ordinary exports. An edited definition replaces its cached value and live family members, clears timelines that own the replaced atoms, and refreshes dependent reads. Unrelated definitions and timelines keep their values. Removed declarations stay registered until a full reload. Fingerprints track the factory call, including inline type arguments. The plugin uses the existing reload fallback for edits to unsupported runtime code.
 
 Define persistent tokens in their own state module:
 
@@ -173,6 +185,32 @@ Pass the SPA component to stage from @atom.io/spa/storybook and use the result a
 Storybook arg updates flow through SPA's reactive props and preserve the mounted component and its state, including when an HTML decorator wraps the story again. Storybook's reload action gives the story a fresh SPA root. After a host has left the document, SPA disposes the root and its subscriptions at the next microtask. SPA reserves the atom-io-spa-story custom element in the preview window.
 
 Pass SPA root options as the second argument to stage when a story needs capabilities or a store. Without a store option, roots use the implicit atom.io store. Pass a function that returns a fresh store in the root options to isolate each mount.
+
+## Bun
+
+On Bun 1.4.5 or later, register the SPA compiler in bunfig.toml.
+
+<BunConfig />
+
+Use the HTML and main.tsx entrypoints from the Vite example to start Bun's frontend dev server.
+
+<RunBun />
+
+The plugin also works with HTML routes served by Bun.serve in development mode. By default, component-only edits keep existing atom values, and edits to state definitions or the component's runtime exports reload the page.
+
+For experimental per-definition replacement, add a bun-state-hmr.ts plugin module and register that file in bunfig.toml. It supports the same state definitions and shared modules as the Vite option.
+
+<BunStateHmr />
+
+<BunStateConfig />
+
+To compile a server together with the SPA pages it imports, pass the plugin to Bun.build. The bun compile command does not read plugins from bunfig.toml.
+
+<BunCompile />
+
+The Switchback starter uses per-definition HMR in a multiplayer Three.js racer. Bun runs the simulation and atom.io realtime streams the race to each driver.
+
+<CreateBunTemplate />
 
 ## Hooks
 
@@ -373,7 +411,7 @@ Konva owns hit testing, dragging, and draw batching. Write drag results back int
 
 ### Three.js
 
-Import Canvas, Group, Mesh, PerspectiveCamera, AmbientLight, DirectionalLight, PointLight, BoxGeometry, SphereGeometry, PlaneGeometry, MeshStandardMaterial, MeshBasicMaterial, MeshNormalMaterial, LineSegments, BufferGeometry, and LineBasicMaterial from @atom.io/spa/three. Canvas creates a WebGL renderer after browser mounting. Geometry and material children attach to their Mesh or LineSegments, with one of each supported. Position and rotation accept three-number tuples; scale also accepts a scalar. Point lights expose color, intensity, distance and decay.
+Import Canvas, Group, Mesh, PerspectiveCamera, AmbientLight, DirectionalLight, PointLight, BoxGeometry, SphereGeometry, PlaneGeometry, MeshStandardMaterial, MeshBasicMaterial, MeshNormalMaterial, MeshToonMaterial, LineSegments, BufferGeometry, and LineBasicMaterial from @atom.io/spa/three. Canvas creates a WebGL renderer after browser mounting. Geometry and material children attach to their Mesh or LineSegments, with one of each supported. Position and rotation accept three-number tuples; scale also accepts a scalar. Point lights expose color, intensity, distance and decay.
 
 <ThreeExample />
 

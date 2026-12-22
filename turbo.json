@@ -212,6 +212,10 @@
 		"lint": {
 			"dependsOn": ["lint:eslint", "lint:oxlint", "lint:types"]
 		},
+		"@atom.io/template-spa-bun-switchback#lint": {
+			"dependsOn": ["^build"]
+		},
+		"@atom.io/template-spa-bun-switchback#fmt:check": {},
 		"test:packaging": {
 			"dependsOn": ["build", "^build"],
 			"cache": false

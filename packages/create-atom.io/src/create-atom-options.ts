@@ -27,6 +27,10 @@ export const TEMPLATES = {
 		label: `Solid Lossless Numbers`,
 		description: `A Solid + Vite playground for exact rational arithmetic with @atom.io/solid.`,
 	},
+	"spa-bun-switchback": {
+		label: `SPA Bun Switchback`,
+		description: `An authoritative multiplayer racer with Three.js, atom.io realtime, and Bun HMR.`,
+	},
 } as const
 
 export type TemplateName = keyof typeof TEMPLATES

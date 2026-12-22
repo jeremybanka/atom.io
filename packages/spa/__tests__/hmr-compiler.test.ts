@@ -72,6 +72,12 @@ it.each([
 it(`reloads plain modules with state definitions or runtime exports`, () => {
 	expect(
 		requiresModuleReload(
+			`const identity = <T>(value: T) => value; export const value = identity(1)`,
+			`state.ts`,
+		),
+	).toBe(true)
+	expect(
+		requiresModuleReload(
 			`import { atom as createState } from 'atom.io'; const token = createState({key:'x',default:0})`,
 			`state.ts`,
 		),
@@ -196,4 +202,83 @@ it(`lets Vite self-accept safe client edits while reloading state or changed exp
 	expect(transform(source, `/src/View.tsx`).code).not.toContain(
 		`@atom.io/spa/hot`,
 	)
+})
+
+it(`tracks colocated state edits independently from other runtime edits`, async () => {
+	const plugin = spa({ experimentalStateHmr: true })
+	const configure = plugin.configResolved as Function
+	const transform = (plugin.transform as { handler: Function }).handler
+	const update = plugin.handleHotUpdate as Function
+	configure({ command: `serve`, mode: `development` })
+	const file = `/src/state.ts`
+	const source = `
+import { atom, selectorFamily, timeline } from 'atom.io'
+export const labels = ['hello']
+export const count = atom({ key: 'count', default: 0 })
+export const rulers = selectorFamily({ key: 'rulers', get: () => ({ get }) => get(count) + 1 })
+export const history = timeline({ key: 'history', scope: [count] })
+`
+	const code = transform(source, file).code
+	expect(code).toContain(`hotReadonlySelectorFamily`)
+	expect(parseSync(file, code).errors).toEqual([])
+	const send = vi.fn()
+	const modules = [{}]
+	const edit = (next: string) =>
+		update({
+			modules,
+			file,
+			server: { ws: { send } },
+			read: () => Promise.resolve(next),
+		})
+	expect(await edit(source.replace(`default: 0`, `default: 7`))).toEqual(modules)
+	expect(await edit(source.replace(`get(count) + 1`, `get(count) + 2`))).toEqual(
+		modules,
+	)
+	expect(send).not.toHaveBeenCalled()
+	expect(await edit(source.replace(`['hello']`, `['goodbye']`))).toEqual([])
+	expect(send).toHaveBeenCalledWith({ type: `full-reload` })
+})
+
+it(`batches colocated component and state updates from one multi-file save`, async () => {
+	const plugin = spa({ experimentalStateHmr: true })
+	;(plugin.configResolved as Function)({ command: `serve`, mode: `development` })
+	const transform = (plugin.transform as { handler: Function }).handler
+	const update = plugin.handleHotUpdate as Function
+	const send = vi.fn()
+	const edit = (file: string, code: string, modules: object[]) =>
+		update({
+			modules,
+			file,
+			server: { ws: { send } },
+			read: () => Promise.resolve(code),
+		})
+	const view = `import { atom } from 'atom.io'
+export const count = atom({ key: 'colocated', default: 0 })
+export function View() { return <p>before</p> }
+`
+	const code = transform(view, `/src/View.tsx`).code
+	expect(code).toContain(`__spaHotAtom(`)
+	expect(code).toContain(`__spaHotRegister(`)
+	expect(code).toContain(`import.meta.hot.on("vite:afterUpdate"`)
+	expect(code).not.toContain(`import.meta.hot.accept();`)
+	const component = `export function Label() { return <b>before</b> }`
+	transform(component, `/src/Label.tsx`)
+	const first = [{ id: `view` }],
+		second = [{ id: `label` }]
+	const stateEdit = edit(
+		`/src/View.tsx`,
+		view.replace(`default: 0`, `default: 1`),
+		first,
+	)
+	const componentEdit = edit(
+		`/src/Label.tsx`,
+		component.replace(`before`, `after`),
+		second,
+	)
+	expect(await stateEdit).toEqual([])
+	expect(await componentEdit).toEqual([...first, ...second])
+	expect(
+		await edit(`/src/state.ts`, `import { atom } from 'atom.io'; atom(`, []),
+	).toBeUndefined()
+	expect(send).not.toHaveBeenCalled()
 })

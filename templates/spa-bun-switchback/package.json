@@ -1,0 +1,70 @@
+{
+	"name": "@atom.io/template-spa-bun-switchback",
+	"version": "0.0.1",
+	"description": "A multiplayer Three.js racer with SPA, atom.io realtime, and Bun HMR.",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/jeremybanka/atom.io.git",
+		"directory": "templates/spa-bun-switchback"
+	},
+	"license": "MPL-2.0",
+	"type": "module",
+	"files": [
+		"src",
+		"scripts",
+		"tests",
+		"exhibits",
+		"index.html",
+		"bunfig.toml",
+		"mise.toml",
+		"eslint.config.ts",
+		"tsconfig.json",
+		"README.mdx",
+		"_gitignore"
+	],
+	"scripts": {
+		"dev": "bun src/server.ts",
+		"build": "bun scripts/build.ts",
+		"start": "NODE_ENV=production ./dist/switchback",
+		"fmt": "bun fmt",
+		"fmt:check": "bun fmt --check",
+		"lint": "bun lint && bun run lint:eslint",
+		"lint:eslint": "eslint --max-warnings 0 .",
+		"lint:types": "bun check",
+		"test:once": "bun test tests/race.test.ts",
+		"test:browser": "bun tests/browser.ts && bun tests/browser.ts --compiled",
+		"test:browser:install": "playwright install --only-shell chromium",
+		"verify": "bun scripts/verify.ts",
+		"verify:aot": "bun compile scripts/verify.ts --trim --outfile ./dist/verify-run",
+		"readme:write": "galley write README.mdx",
+		"readme:check": "galley check README.mdx"
+	},
+	"dependencies": {
+		"@atom.io/realtime": "workspace:*",
+		"@atom.io/spa": "workspace:*",
+		"@librefonts/segnavia": "0.2.3",
+		"@sinclair/typebox": "0.34.52",
+		"atom.io": "workspace:*",
+		"elysia": "1.4.31",
+		"exact-mirror": "0.2.9",
+		"file-type": "22.3.0",
+		"openapi-types": "12.1.3",
+		"three": "0.187.0"
+	},
+	"devDependencies": {
+		"@atom.io/eslint-plugin": "workspace:*",
+		"@types/bun": "npm:bun-types@1.5.0",
+		"@types/three": "0.187.0",
+		"@typescript-eslint/parser": "8.76.0",
+		"eslint": "10.17.0",
+		"galley.md": "0.3.1",
+		"playwright": "1.66.1",
+		"typescript": "npm:@typescript/typescript6@6.0.2"
+	},
+	"engines": {
+		"bun": ">=1.5.0"
+	},
+	"publishConfig": {
+		"access": "public"
+	}
+}

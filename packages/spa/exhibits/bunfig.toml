@@ -1,0 +1,2 @@
+[serve.static]
+plugins = ["@atom.io/spa/bun"]

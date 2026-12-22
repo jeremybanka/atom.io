@@ -113,6 +113,7 @@ export default {
 				"@atom.io/template-react-realtime-text-editor",
 				"@atom.io/template-solid-lossless-numbers",
 				"@atom.io/template-spa-astro-ssr",
+				"@atom.io/template-spa-bun-switchback",
 			],
 		},
 		"packages/eslint-plugin": {
@@ -290,7 +291,7 @@ export default {
 				"tonnage.config.ts",
 				"breakage.config.ts",
 				"vitest.config.ts",
-				"__tests__/{astro,resumption,hmr,hmr-astro}/**/*.{ts,tsx,mjs}",
+				"__tests__/{astro,resumption,hmr,hmr-astro,hmr-bun,hmr-state}/**/*.{ts,tsx,mjs}",
 				"__tests__/hmr-measure/main.tsx",
 				"__tests__/types.ts",
 				"__tests__/graphics.tsx",
@@ -360,6 +361,15 @@ export default {
 				"{src,bin}/**/*.{ts,tsx,js,cjs,mjs,astro}!",
 				"{tests,__tests__,__scripts__,examples,docs,__exhibits__}/**/*.{ts,tsx,js,cjs,mjs,mdx}",
 			],
+		},
+		"templates/spa-bun-switchback": {
+			ignoreBinaries: ["compile"], // A Bun subcommand.
+			entry: [
+				"src/{server,bun-plugin,main}.ts{,x}!",
+				"scripts/*.ts",
+				"tests/*.ts",
+			],
+			project: ["src/**/*.{ts,tsx}", "scripts/*.ts", "tests/*.ts"],
 		},
 		"templates/spa-astro-ssr": {
 			entry: [

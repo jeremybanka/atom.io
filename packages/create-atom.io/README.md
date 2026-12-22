@@ -25,6 +25,7 @@ programmatic project-creation API.
 | `react-node-backend`            | A React app paired with Node services for backend-shaped examples.                              |
 | `react-realtime-text-editor`    | A realtime React text editor with presence and selective per-user undo.                         |
 | `solid-lossless-numbers`        | A Solid + Vite playground for exact rational arithmetic with @atom.io/solid.                    |
+| `spa-bun-switchback`            | An authoritative multiplayer racer with Three.js, atom.io realtime, and Bun HMR.                |
 
 ## Usage
 
@@ -41,12 +42,12 @@ Pass options when you already know what you want:
 npm create atom.io@latest my-app -- --templateName=preact-svg-editor --packageManager=pnpm --useMise=true
 ```
 
-| Option             | Aliases                               | Values                                                                                                                                              |
-| ------------------ | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--packageManager` | `--package-manager`, `-m`             | `bun`, `npm`, `pnpm`, `yarn`                                                                                                                        |
-| `--templateName`   | `--template`, `--template-name`, `-t` | `spa-astro-ssr`, `preact-realtime-vector-editor`, `preact-svg-editor`, `react-node-backend`, `react-realtime-text-editor`, `solid-lossless-numbers` |
-| `--skipHints`      | `--skip-hints`, `-k`                  | `true`, `false`                                                                                                                                     |
-| `--useMise`        | `--use-mise`                          | `true`, `false`                                                                                                                                     |
+| Option             | Aliases                               | Values                                                                                                                                                                    |
+| ------------------ | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--packageManager` | `--package-manager`, `-m`             | `bun`, `npm`, `pnpm`, `yarn`                                                                                                                                              |
+| `--templateName`   | `--template`, `--template-name`, `-t` | `spa-astro-ssr`, `preact-realtime-vector-editor`, `preact-svg-editor`, `react-node-backend`, `react-realtime-text-editor`, `solid-lossless-numbers`, `spa-bun-switchback` |
+| `--skipHints`      | `--skip-hints`, `-k`                  | `true`, `false`                                                                                                                                                           |
+| `--useMise`        | `--use-mise`                          | `true`, `false`                                                                                                                                                           |
 
 Unknown or malformed options produce warnings on stderr before the initializer
 starts. They remain ignored; invalid values for recognized options fail validation.

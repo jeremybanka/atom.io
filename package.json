@@ -21,6 +21,7 @@
 		"fmt:check": "dprint check .",
 		"hooks:install": "mise x -- hk install --mise",
 		"lint": "dotenvx run -- turbo run lint lint:eslint:astro-template && pnpm run lint:unused && pnpm run lint:unused:production",
+		"lint:bun": "turbo run lint fmt:check --filter=@atom.io/template-spa-bun-switchback",
 		"lint:correctly": "correctly check --offline",
 		"lint:deps": "pin-checker --ignore-workspaces",
 		"lint:eslint": "dotenvx run -- turbo run lint:eslint lint:eslint:astro-template",

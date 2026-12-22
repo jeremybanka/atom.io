@@ -7,6 +7,8 @@ import { island } from "../src/astro-shared.ts"
 import { createRoot, dispose, within } from "../src/core.ts"
 import {
 	onRootDispose,
+	queueBunRefresh,
+	queueBunState,
 	refresh,
 	registerComponent,
 	trackRoot,
@@ -711,5 +713,32 @@ it(`releases the DOM dependency after its last conditional consumer unmounts`, (
 		expect(input.value).toBe(`draft`)
 	} finally {
 		root.dispose()
+	}
+})
+
+it(`batches Bun patches, refreshing components before flushing their state`, () => {
+	vi.useFakeTimers()
+	const App = registerComponent(`bun-batch`, `App`, () => <span>old</span>)
+	const host = document.createElement(`main`)
+	const root = render(() => <App />, host)
+	try {
+		const seen: string[] = []
+		const flush = vi.fn(() => seen.push(host.textContent))
+		registerComponent(`bun-batch`, `App`, () => <span>new</span>)
+		queueBunState(flush)
+		vi.advanceTimersByTime(20)
+		queueBunRefresh(`bun-batch`)
+		queueBunState(flush)
+		vi.advanceTimersByTime(20)
+		expect(flush).not.toHaveBeenCalled()
+		expect(host.textContent).toBe(`old`)
+		vi.advanceTimersByTime(10)
+		expect(flush).toHaveBeenCalledOnce()
+		expect(seen).toEqual([`new`])
+		vi.advanceTimersByTime(100)
+		expect(flush).toHaveBeenCalledOnce()
+	} finally {
+		root.dispose()
+		vi.useRealTimers()
 	}
 })

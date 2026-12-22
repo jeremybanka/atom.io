@@ -1,0 +1,15 @@
+[serve.static]
+plugins = ["./src/bun-plugin.ts"]
+# Tunnel hosts that may reach the dev server.
+allowedHosts = [".ngrok-free.app", ".trycloudflare.com"]
+
+[fmt]
+ignorePatterns = ["README.md", "CHANGELOG.md"]
+printWidth = 81
+semi = false
+useTabs = true
+
+[lint]
+maxWarnings = 0
+typeAware = true
+

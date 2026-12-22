@@ -7,6 +7,7 @@ import {
 	BoxGeometry,
 	Mesh,
 	MeshStandardMaterial,
+	MeshToonMaterial,
 	PointLight,
 	threeRenderer,
 } from "../src/three.ts"
@@ -98,6 +99,50 @@ it(`updates transforms and colors, attaches resources, and disposes owned resour
 	expect(scene.children).toHaveLength(0)
 	expect(disposeGeometry).toHaveBeenCalledTimes(1)
 	expect(disposeMaterial).toHaveBeenCalledTimes(1)
+})
+
+it(`creates toon materials that borrow their gradient and color maps`, () => {
+	const silo = new Silo({
+		name: `toon`,
+		lifespan: `ephemeral`,
+		isProduction: true,
+	})
+	const colorAtom = silo.atom<string>({ key: `color`, default: `pink` })
+	const gradient = new THREE.DataTexture(new Uint8Array([90, 180, 255]), 3, 1)
+	const grain = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1)
+	let material!: THREE.MeshToonMaterial
+	function App() {
+		const getColor = useGetter(colorAtom)
+		return (
+			<Mesh>
+				<BoxGeometry />
+				<MeshToonMaterial
+					color={getColor()}
+					gradientMap={gradient}
+					map={grain}
+					ref={(node) => {
+						if (node) material = node
+					}}
+				/>
+			</Mesh>
+		)
+	}
+	const root = threeRenderer.render(() => <App />, new THREE.Scene(), {
+		store: silo.store,
+	})
+	expect(material).toBeInstanceOf(THREE.MeshToonMaterial)
+	expect(material.gradientMap).toBe(gradient)
+	expect(material.map).toBe(grain)
+	silo.setState(colorAtom, `#00ff00`)
+	root.flush()
+	expect(material.color.getHexString()).toBe(`00ff00`)
+	const disposeMaterial = vi.spyOn(material, `dispose`)
+	const disposeGradient = vi.spyOn(gradient, `dispose`)
+	const disposeGrain = vi.spyOn(grain, `dispose`)
+	root.dispose()
+	expect(disposeMaterial).toHaveBeenCalledTimes(1)
+	expect(disposeGradient).not.toHaveBeenCalled()
+	expect(disposeGrain).not.toHaveBeenCalled()
 })
 
 it(`replaces keyed resources and rejects constructor changes without a new key`, () => {

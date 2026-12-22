@@ -24,6 +24,47 @@ function testSocket() {
 	return { socket, events, emit }
 }
 
+test(`switches equal-valued roots when an earlier listener subscribes during the update`, () => {
+	vi.useFakeTimers()
+	const silo = new Silo({
+		name: `selector-pulls`,
+		lifespan: `ephemeral`,
+		isProduction: false,
+	})
+	const { socket, events, emit } = testSocket()
+	const pickSecondAtom = silo.atom<boolean>({
+		key: `pickSecond`,
+		default: false,
+	})
+	const firstAtom = silo.atom<number>({ key: `first`, default: 0 })
+	const secondAtom = silo.atom<number>({ key: `second`, default: 0 })
+	const selectedSelector = silo.selector<number>({
+		key: `selected`,
+		get: ({ get }) => get(get(pickSecondAtom) ? secondAtom : firstAtom),
+	})
+	const consume = vi.fn()
+	silo.subscribe(pickSecondAtom, () => {
+		silo.subscribe(selectedSelector, consume)
+	})
+	const release = pullSelector(silo.store, socket, selectedSelector)
+	try {
+		expect(emit).toHaveBeenCalledWith(`sub:first`)
+		silo.setState(pickSecondAtom, true)
+		expect(emit).toHaveBeenCalledWith(`sub:second`)
+		vi.runAllTimers()
+		expect(emit).toHaveBeenCalledWith(`unsub:first`)
+		expect(events.listenerCount(`serve:first`)).toBe(0)
+
+		events.emit(`serve:second`, 42)
+		expect(silo.getState(selectedSelector)).toBe(42)
+		expect(consume).toHaveBeenLastCalledWith({ oldValue: 0, newValue: 42 })
+	} finally {
+		release()
+		vi.runAllTimers()
+		vi.useRealTimers()
+	}
+})
+
 describe.each([`selector`, `selector-family member`] as const)(
 	`overlapping pulls of a %s`,
 	(kind) => {

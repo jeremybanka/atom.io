@@ -81,6 +81,50 @@ describe(`selector notification equality`, () => {
 		expect(silo.getState(countAtom)).toBe(20)
 	})
 
+	it(`runs the setter without notifying when a direct write stays in the same bucket`, () => {
+		const { silo, countAtom } = fixture()
+		const bucketSelector = silo.selector<number>({
+			key: `bucket`,
+			get: ({ get }) => Math.floor(get(countAtom) / 10),
+			set: ({ set }, bucket) => {
+				set(countAtom, bucket * 10 + 1)
+			},
+		})
+		const consume = vi.fn()
+		silo.subscribe(bucketSelector, consume)
+
+		silo.setState(bucketSelector, 0)
+		expect(silo.getState(countAtom)).toBe(1)
+		expect(silo.getState(bucketSelector)).toBe(0)
+		expect(consume).not.toHaveBeenCalled()
+	})
+
+	it(`skips an unchanged boolean when a pending atom resolves`, async () => {
+		const { silo } = fixture()
+		const ready = Promise.withResolvers<number>()
+		const valueAtom = silo.atom<Loadable<number>>({
+			key: `value`,
+			default: () => ready.promise,
+		})
+		const positiveSelector = silo.selector<boolean>({
+			key: `positive`,
+			get: ({ get }) => {
+				const value = get(valueAtom)
+				return typeof value === `number` && value > 0
+			},
+		})
+		const consume = vi.fn()
+		silo.subscribe(positiveSelector, consume)
+		expect(silo.getState(positiveSelector)).toBe(false)
+
+		const pending = silo.getState(valueAtom)
+		ready.resolve(-1)
+		await pending
+		expect(silo.getState(valueAtom)).toBe(-1)
+		expect(silo.getState(positiveSelector)).toBe(false)
+		expect(consume).not.toHaveBeenCalled()
+	})
+
 	it(`tracks the new dependency after a transaction with an equal result`, () => {
 		const { silo, countAtom } = fixture()
 		const otherAtom = silo.atom<number>({ key: `other`, default: 0 })

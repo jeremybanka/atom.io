@@ -15,6 +15,7 @@
 		"exhibits",
 		"astro.config.ts",
 		"tsconfig.json",
+		"tsconfig.reylo.json",
 		"README.mdx",
 		"_gitignore",
 		"scripts",
@@ -23,9 +24,9 @@
 	],
 	"scripts": {
 		"dev": "npm run db:seed && astro dev",
-		"build": "npm run db:seed && tsc --noEmit --runExternalCode && astro build",
+		"build": "npm run lint:types && astro build",
 		"preview": "astro preview",
-		"lint:types": "npm run db:seed && tsc --noEmit --runExternalCode",
+		"lint:types": "npm run db:seed && tsc -p tsconfig.reylo.json --noEmit --runExternalCode",
 		"lint:oxlint": "oxlint src tests astro.config.ts",
 		"test": "npm run build && npm run test:browser",
 		"test:browser": "node tests/browser.ts && node tests/browser.ts --dev",
@@ -50,7 +51,7 @@
 		"@types/node": "26.6.12",
 		"galley.md": "0.4.0",
 		"oxlint": "1.98.0",
-		"oxlint-tsgolint": "7.0.2009",
+		"oxlint-tsgolint": "7.1.2000",
 		"playwright": "1.66.1",
 		"typescript": "7.1.2",
 		"vite": "8.4.4"

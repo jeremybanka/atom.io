@@ -1,3 +1,4 @@
+import type { Loadable } from "atom.io"
 import { Silo } from "atom.io"
 import { storageSync } from "atom.io/web"
 import { describe, expect, it, vi } from "vitest"
@@ -68,6 +69,32 @@ describe(`operation errors`, () => {
 		expect(silo.getState(otherAtom)).toBe(3)
 	})
 
+	it(`drains deferred writes before reporting a timeline subscriber error`, () => {
+		const { silo, countAtom } = fixture()
+		const otherAtom = silo.atom<number>({ key: `other`, default: 0 })
+		const proxySelector = silo.selector<number>({
+			key: `proxy`,
+			get: ({ get }) => get(countAtom),
+			set: ({ set }, value) => {
+				set(countAtom, value)
+			},
+		})
+		const historyTimeline = silo.timeline({ key: `history`, scope: [countAtom] })
+		silo.subscribe(historyTimeline, () => {
+			throw new Error(`timeline subscriber`)
+		})
+		silo.subscribe(countAtom, () => {
+			silo.setState(otherAtom, 10)
+		})
+
+		expect(() => {
+			silo.setState(proxySelector, 1)
+		}).toThrow(`timeline subscriber`)
+		expect.soft(silo.getState(otherAtom)).toBe(10)
+		silo.setState(otherAtom, 20)
+		expect(silo.getState(otherAtom)).toBe(20)
+	})
+
 	it(`recovers when a subscribed selector throws during recomputation`, () => {
 		const { silo, countAtom } = fixture()
 		const doubledSelector = silo.selector<number>({
@@ -88,6 +115,92 @@ describe(`operation errors`, () => {
 			oldValue: undefined,
 			newValue: 4,
 		})
+	})
+
+	it(`keeps tracking nested dependencies after a selector throws`, () => {
+		const { silo, countAtom } = fixture()
+		const innerSelector = silo.selector<number>({
+			key: `inner`,
+			get: ({ get }) => get(countAtom),
+		})
+		const doubledSelector = silo.selector<number>({
+			key: `doubled`,
+			get: ({ get }) => {
+				const count = get(innerSelector)
+				if (count === 1) throw new Error(`outer selector`)
+				return count * 2
+			},
+		})
+		const consume = vi.fn()
+		silo.subscribe(doubledSelector, consume)
+
+		expect(() => {
+			silo.setState(countAtom, 1)
+		}).toThrow(`outer selector`)
+		silo.setState(countAtom, 2)
+		expect(silo.getState(doubledSelector)).toBe(4)
+		silo.setState(countAtom, 3)
+		expect(silo.getState(doubledSelector)).toBe(6)
+		expect(consume).toHaveBeenCalledTimes(2)
+	})
+
+	it(`notifies the source and updates siblings when a pending selector throws`, () => {
+		const { silo, countAtom } = fixture()
+		const pending = Promise.withResolvers<number>()
+		const pendingSelector = silo.selector<Loadable<number>>({
+			key: `pending`,
+			get: ({ get }) => {
+				if (get(countAtom) === 1) throw new Error(`pending selector`)
+				return pending.promise
+			},
+		})
+		const doubledSelector = silo.selector<number>({
+			key: `doubled`,
+			get: ({ get }) => get(countAtom) * 2,
+		})
+		const consumeCount = vi.fn()
+		const consumeDoubled = vi.fn()
+		silo.subscribe(pendingSelector, vi.fn())
+		silo.subscribe(doubledSelector, consumeDoubled)
+		silo.subscribe(countAtom, consumeCount)
+
+		expect(() => {
+			silo.setState(countAtom, 1)
+		}).toThrow(`pending selector`)
+		expect(silo.getState(countAtom)).toBe(1)
+		expect.soft(consumeCount).toHaveBeenCalledExactlyOnceWith({
+			oldValue: 0,
+			newValue: 1,
+		})
+		expect.soft(silo.getState(doubledSelector)).toBe(2)
+		expect(consumeDoubled).toHaveBeenCalledExactlyOnceWith({
+			oldValue: 0,
+			newValue: 2,
+		})
+	})
+
+	it(`accepts writes after a selector throws as its source resolves`, async () => {
+		const { silo, countAtom } = fixture()
+		const sourceAtom = silo.atom<Loadable<number>>({
+			key: `source`,
+			default: () => Promise.resolve(1),
+		})
+		const pending = Promise.withResolvers<number>()
+		const compute = vi.fn((source: Loadable<number>) => {
+			if (source === 1) throw new Error(`failed on resolution`)
+			return pending.promise
+		})
+		const derivedSelector = silo.selector<Loadable<number>>({
+			key: `derived`,
+			get: ({ get }) => compute(get(sourceAtom)),
+		})
+
+		expect(silo.getState(derivedSelector)).toBeInstanceOf(Promise)
+		await silo.getState(sourceAtom)
+		expect(compute).toHaveBeenLastCalledWith(1)
+		expect.soft(silo.store.operation.open).toBe(false)
+		silo.setState(countAtom, 1)
+		expect(silo.getState(countAtom)).toBe(1)
 	})
 
 	it(`closes the operation even if the updater itself fails`, () => {
@@ -119,6 +232,8 @@ describe(`operation errors`, () => {
 			silo.setState(proxySelector, 1)
 		}).toThrow(failure)
 		expect(closed).toHaveBeenCalledTimes(1)
+		expect(silo.getState(countAtom)).toBe(0)
+		expect.soft(silo.getState(proxySelector)).toBe(0)
 		silo.setState(countAtom, 2)
 		expect(silo.getState(proxySelector)).toBe(2)
 	})

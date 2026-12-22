@@ -33,7 +33,7 @@
 		"@dprint/oxc": "0.56.0",
 		"@solidjs/vite-plugin": "3.0.1",
 		"@types/node": "26.6.12",
-		"dprint": "0.67.1",
+		"dprint": "0.67.2",
 		"dprint-plugin-malva": "0.16.2",
 		"eslint": "10.17.0",
 		"oxlint": "1.98.0",

@@ -112,6 +112,49 @@ describe(`transaction`, () => {
 		runTransaction(add_count_plus_some_valueTransaction)(777)
 		expect(getState(findState(countPlusSomeValueSelectors, 777))).toEqual(778)
 	})
+	it.each([
+		[`direct`, 10, 14],
+		[`cached`, 11, 15],
+		[`fresh`, 11, 15],
+		[`read-only`, 3, 15],
+		[`aborted`, 3, 15],
+	] as const)(
+		`keeps %s selector reads consistent across a transaction`,
+		(scenario, oldValue, newValue) => {
+			const countAtom = atom<number>({ key: `count`, default: 1 })
+			const doubledSelector = selector<number>({
+				key: `doubled`,
+				get: ({ get }) => get(countAtom) * 2,
+			})
+			const labelSelector = selector<number>({
+				key: `label`,
+				get: ({ get }) => get(doubledSelector) + 1,
+			})
+			const direct = scenario === `direct`
+			const subject = direct ? doubledSelector : labelSelector
+			if (scenario === `cached`) expect(getState(subject)).toBe(3)
+
+			const readTransaction = transaction<() => number>({
+				key: `read`,
+				do: ({ get, set }) => {
+					if (scenario !== `read-only`) set(countAtom, 5)
+					const value = get(subject)
+					if (scenario === `aborted`) throw new Error(`abort`)
+					return value
+				},
+			})
+			const read = runTransaction(readTransaction)
+			if (scenario === `aborted`) expect(read).toThrow(`abort`)
+			else expect(read()).toBe(oldValue)
+
+			expect(getState(subject)).toBe(oldValue)
+			const consume = vitest.fn()
+			subscribe(subject, consume)
+			setState(countAtom, 7)
+			expect(getState(subject)).toBe(newValue)
+			expect(consume).toHaveBeenCalledExactlyOnceWith({ oldValue, newValue })
+		},
+	)
 	it(`reads a fresh selector-family member through a selector`, () => {
 		const silo = new Silo({
 			name: `fresh-family-selector-transaction`,

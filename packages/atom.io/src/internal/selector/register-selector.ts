@@ -46,13 +46,13 @@ export function registerSelector(
 				| [ReadableToken<any, any, any>]
 		) => {
 			const target = newest(store)
-			const { token, family, subKey } = ensureState(store, ...params)
+			const { token, family, subKey } = ensureState(target, ...params)
 			let dependencyValue: unknown
 			if (`counterfeit` in token && family && subKey) {
-				dependencyValue = getFallback(store, token, family, subKey)
+				dependencyValue = getFallback(target, token, family, subKey)
 			} else {
-				const dependency = withdraw(store, token)
-				dependencyValue = readOrComputeValue(store, dependency)
+				const dependency = withdraw(target, token)
+				dependencyValue = readOrComputeValue(target, dependency)
 			}
 
 			store.logger.info(
@@ -74,7 +74,7 @@ export function registerSelector(
 					source: token.key,
 				},
 			)
-			updateSelectorAtoms(store, selectorType, selectorKey, token, covered)
+			updateSelectorAtoms(target, selectorType, selectorKey, token, covered)
 			return dependencyValue
 		},
 		set: (<T, K extends Canonical>(

@@ -378,7 +378,9 @@ describe(`Lexical Markdown editor`, () => {
 			<MosaicLexicalTextEditor {...properties} value="alpha" />,
 		)
 		await rendered.findByRole(`textbox`)
-		await new Promise((resolve) => requestAnimationFrame(resolve))
+		await act(async () => {
+			await new Promise((resolve) => requestAnimationFrame(resolve))
+		})
 		expect(rendered.container.querySelector(`collaborator-presence`)).toBeNull()
 
 		rendered.rerender(
@@ -391,6 +393,17 @@ describe(`Lexical Markdown editor`, () => {
 			expect(presence?.getAttribute(`data-selection-start`)).toBe(`8`)
 			expect(presence?.getAttribute(`data-selection-end`)).toBe(`8`)
 		})
+
+		// A previously measured caret must also disappear when its new
+		// position arrives ahead of the document update.
+		rendered.rerender(
+			<MosaicLexicalTextEditor
+				{...properties}
+				selections={[{ ...properties.selections[0], start: 10, end: 10 }]}
+				value="alphabet!"
+			/>,
+		)
+		expect(rendered.container.querySelector(`collaborator-presence`)).toBeNull()
 	})
 
 	test(`advances collaborator semantics in the projection render`, async () => {

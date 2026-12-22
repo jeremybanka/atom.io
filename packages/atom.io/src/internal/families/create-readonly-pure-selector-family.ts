@@ -60,6 +60,9 @@ export function createReadonlyPureSelectorFamily<T, K extends Canonical, E>(
 			key: fullKey,
 			get: options.get(key),
 		}
+		if (options.skipUnchangedPrimitives) {
+			individualOptions.skipUnchangedPrimitives = true
+		}
 		if (options.catch) {
 			individualOptions.catch = options.catch
 		}

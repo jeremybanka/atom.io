@@ -168,10 +168,12 @@ export function evictCachedValue(target: Store, key: string): void {
 		recompute()
 		return
 	}
-	if (target.operation.open) {
-		target.operation.prev.set(key, currentValue)
+	if (currentValue !== undefined || target.valueMap.has(key)) {
+		if (target.operation.open) {
+			target.operation.prev.set(key, currentValue)
+		}
+		retainTransactionPreviousValue(target, key, currentValue)
 	}
-	retainTransactionPreviousValue(target, key, currentValue)
 	deleteCachedValue(target, key)
 	target.logger.info(`🗑`, `state`, key, `evicted`)
 }

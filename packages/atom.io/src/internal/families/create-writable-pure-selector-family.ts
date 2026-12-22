@@ -62,6 +62,9 @@ export function createWritablePureSelectorFamily<T, K extends Canonical, E>(
 			get: options.get(key),
 			set: options.set(key),
 		}
+		if (options.skipUnchangedPrimitives) {
+			individualOptions.skipUnchangedPrimitives = true
+		}
 		if (options.catch) {
 			individualOptions.catch = options.catch
 		}

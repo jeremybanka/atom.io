@@ -80,6 +80,7 @@ export type ReadonlyHeldSelector<T> = Flat<
 export type WritablePureSelector<T, E> = Flat<
 	SelectorState & {
 		type: `writable_pure_selector`
+		skipUnchangedPrimitives?: boolean
 		getFrom: (target: Store) => E | T
 		setSelf: (newValue: T) => void
 		catch?: readonly Ctor<E>[]
@@ -90,6 +91,7 @@ export type WritablePureSelector<T, E> = Flat<
 export type ReadonlyPureSelector<T, E> = Flat<
 	SelectorState & {
 		type: `readonly_pure_selector`
+		skipUnchangedPrimitives?: boolean
 		getFrom: (target: Store) => E | T
 		catch?: readonly Ctor<E>[]
 		__T?: T

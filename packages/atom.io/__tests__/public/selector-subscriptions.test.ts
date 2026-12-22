@@ -1,5 +1,6 @@
-import type { Loadable, ReadonlyHeldSelectorOptions } from "atom.io"
+import type { Loadable, ReadonlyHeldSelectorOptions, ViewOf } from "atom.io"
 import { Silo } from "atom.io"
+import { UList } from "atom.io/transceivers/u-list"
 import { describe, expect, it, vi } from "vitest"
 
 function fixture() {
@@ -12,6 +13,125 @@ function fixture() {
 	const countAtom = silo.atom<number>({ key: `count`, default: 0 })
 	return { silo, countAtom }
 }
+
+describe(`skipUnchangedPrimitives`, () => {
+	it(`only notifies the flags that change when moving the cursor`, () => {
+		const { silo, countAtom } = fixture()
+		const flagSelectors = silo.selectorFamily<boolean, number>({
+			key: `flag`,
+			skipUnchangedPrimitives: true,
+			get:
+				(id) =>
+				({ get }) =>
+					get(countAtom) === id,
+		})
+		const consume = vi.fn()
+		for (const id of [0, 1, 2]) {
+			silo.subscribe(silo.findState(flagSelectors, id), consume)
+		}
+		const unchangedSelector = silo.selector<boolean>({
+			key: `unchanged`,
+			get: ({ get }) => get(countAtom) === 2,
+		})
+		const byDefault = vi.fn()
+		silo.subscribe(unchangedSelector, byDefault)
+
+		silo.setState(countAtom, 1)
+		expect(consume).toHaveBeenCalledTimes(2)
+		expect(consume).toHaveBeenCalledWith({ oldValue: true, newValue: false })
+		expect(consume).toHaveBeenCalledWith({ oldValue: false, newValue: true })
+		expect(byDefault).toHaveBeenCalledExactlyOnceWith({
+			oldValue: false,
+			newValue: false,
+		})
+	})
+
+	it(`tracks the new dependency after a transaction with an equal result`, () => {
+		const { silo, countAtom } = fixture()
+		const otherAtom = silo.atom<number>({ key: `other`, default: 0 })
+		const toggleAtom = silo.atom<boolean>({ key: `toggle`, default: false })
+		const selectedSelector = silo.selector<number>({
+			key: `selected`,
+			skipUnchangedPrimitives: true,
+			get: ({ get }) => get(get(toggleAtom) ? otherAtom : countAtom),
+		})
+		const consume = vi.fn()
+		silo.subscribe(selectedSelector, consume)
+		const changeTransaction = silo.transaction<() => void>({
+			key: `change`,
+			do: ({ set }) => {
+				set(countAtom, 1)
+				set(toggleAtom, true)
+			},
+		})
+		silo.runTransaction(changeTransaction)()
+		silo.setState(countAtom, 2)
+		expect(consume).not.toHaveBeenCalled()
+		silo.setState(otherAtom, 3)
+		expect(consume).toHaveBeenCalledExactlyOnceWith({ oldValue: 0, newValue: 3 })
+	})
+
+	it(`uses Object.is and distinguishes cached undefined from missing history`, () => {
+		const { silo, countAtom } = fixture()
+		const values = [NaN, NaN, 0, -0, undefined, undefined, undefined]
+		const selectedSelector = silo.selector<number | undefined>({
+			key: `selected`,
+			skipUnchangedPrimitives: true,
+			get: ({ get }) => values[get(countAtom)],
+		})
+		const consume = vi.fn()
+		silo.subscribe(selectedSelector, consume)
+		for (const index of [1, 2, 3, 4, 5]) silo.setState(countAtom, index)
+		expect(consume.mock.calls.map(([update]) => update.newValue)).toEqual([
+			0,
+			-0,
+			undefined,
+		])
+		silo.store.valueMap.delete(selectedSelector.key)
+		silo.setState(countAtom, 6)
+		expect(consume).toHaveBeenCalledTimes(4)
+	})
+
+	it(`keeps notifying when recomputation reuses a pending future`, async () => {
+		const { silo, countAtom } = fixture()
+		const ready = Promise.withResolvers<void>()
+		const pendingSelector = silo.selector<Loadable<number>>({
+			key: `pending`,
+			skipUnchangedPrimitives: true,
+			get: async ({ get }) => {
+				const count = get(countAtom)
+				await ready.promise
+				return count
+			},
+		})
+		const consume = vi.fn()
+		silo.subscribe(pendingSelector, consume)
+		const pending = silo.getState(pendingSelector)
+		silo.setState(countAtom, 1)
+		expect(silo.getState(pendingSelector)).toBe(pending)
+		expect(consume).toHaveBeenCalledTimes(1)
+		ready.resolve()
+		expect(await pending).toBe(1)
+	})
+
+	it(`keeps notifying when a mutable value retains its identity`, () => {
+		const { silo } = fixture()
+		const listAtom = silo.mutableAtom<UList<string>>({
+			key: `list`,
+			class: UList,
+		})
+		const selectedSelector = silo.selector<ViewOf<UList<string>>>({
+			key: `selected`,
+			skipUnchangedPrimitives: true,
+			get: ({ get }) => get(listAtom),
+		})
+		const consume = vi.fn()
+		silo.subscribe(selectedSelector, consume)
+		silo.setState(listAtom, (items) => items.add(`one`))
+		silo.setState(listAtom, (items) => items.add(`two`))
+		expect(consume).toHaveBeenCalledTimes(2)
+	})
+})
 
 describe(`selector subscriptions`, () => {
 	it.each([0, 1])(

@@ -1,10 +1,12 @@
 import { arbitrary } from "../arbitrary.ts"
 import { readOrComputeValue } from "../get-state/read-or-compute-value.ts"
+import { updateRootSubscriptions } from "../selector/update-root-subscriptions.ts"
 import type { Atom, Selector } from "../state-types.ts"
 import type { Store } from "../store/index.ts"
 import {
 	deferTransactionSelectorNotification,
 	notifyStateUpdate,
+	recallTransactionPreviousValue,
 } from "../transaction/transaction-notification-batch.ts"
 import { recallState } from "./recall-state.ts"
 
@@ -56,5 +58,20 @@ function notifySelectorUpdate(
 		`->`,
 		newValue,
 	)
+	if (
+		(selector.type === `readonly_pure_selector` ||
+			selector.type === `writable_pure_selector`) &&
+		selector.skipUnchangedPrimitives &&
+		Object.is(oldValue, newValue) &&
+		(newValue === null ||
+			(typeof newValue !== `object` && typeof newValue !== `function`)) &&
+		(target.operation.open
+			? target.operation.prev.has(selector.key)
+			: recallTransactionPreviousValue(target, selector.key).found)
+	) {
+		// The result can stay the same while its dependencies change.
+		updateRootSubscriptions(target, selector)
+		return
+	}
 	notifyStateUpdate(target, selector, { newValue, oldValue })
 }

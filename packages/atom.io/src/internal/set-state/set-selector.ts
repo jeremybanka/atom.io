@@ -23,8 +23,7 @@ export function setSelector<T>(
 			newValue = become(next, oldValue)
 			// Root updates during a setter must not publish the proposed value
 			// before we know which writes succeeded.
-			if (target.operation.notificationErrors)
-				target.operation.pendingSelectorNotifications ??= new Map()
+			target.operation.pendingSelectorNotifications ??= new Map()
 			break
 		case `writable_held_selector`:
 			constant = selector.const
@@ -42,7 +41,7 @@ export function setSelector<T>(
 		// A setter may have committed some of its writes. Read the actual
 		// dependencies next time instead of keeping the proposed value.
 		target.operation.done.delete(key)
-		target.operation.prev.set(key, oldValue)
+		if (!target.operation.prev.has(key)) target.operation.prev.set(key, oldValue)
 		deleteCachedValue(target, key)
 		throw error
 	}

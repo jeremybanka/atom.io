@@ -295,6 +295,39 @@ describe(`operation errors`, () => {
 		)
 	})
 
+	it(`keeps direct listeners on a failed dependency switch seen downstream first`, () => {
+		const { silo, countAtom } = fixture()
+		const otherAtom = silo.atom<number>({ key: `other`, default: 0 })
+		const selectedSelector = silo.selector<number>({
+			key: `selected`,
+			get: ({ get }) => {
+				if (get(countAtom) === 0) return -1
+				const other = get(otherAtom)
+				if (other === 0) throw new Error(`missing value`)
+				return other
+			},
+		})
+		const doubledSelector = silo.selector<number>({
+			key: `doubled`,
+			get: ({ get }) => get(selectedSelector) * 2,
+		})
+		const doubled = vi.fn()
+		const direct = vi.fn()
+		silo.subscribe(doubledSelector, doubled)
+		silo.subscribe(selectedSelector, direct)
+
+		expect(() => {
+			silo.setState(countAtom, 1)
+		}).toThrow(`missing value`)
+		silo.setState(otherAtom, 1)
+		expect(doubled).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining({ newValue: 2 }),
+		)
+		expect(direct).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining({ newValue: 1 }),
+		)
+	})
+
 	it(`keeps tracking nested dependencies after a selector throws`, () => {
 		const { silo, countAtom } = fixture()
 		const innerSelector = silo.selector<number>({
@@ -556,6 +589,45 @@ describe(`operation errors`, () => {
 		expect(silo.getState(proxySelector)).toBe(3)
 		expect(consume).toHaveBeenCalledTimes(2)
 		expect(consume).toHaveBeenLastCalledWith({ oldValue: 2, newValue: 3 })
+	})
+
+	it(`retains the value before the first write when a nested setter throws`, () => {
+		const { silo, countAtom } = fixture()
+		const failure = new Error(`inner setter`)
+		const innerSelector = silo.selector<number>({
+			key: `inner`,
+			get: ({ get }) => get(countAtom),
+			set: ({ set }, value) => {
+				set(countAtom, value)
+				throw failure
+			},
+		})
+		const outerSelector = silo.selector<number>({
+			key: `outer`,
+			get: ({ get }) => get(innerSelector),
+			set: ({ set }, value) => {
+				set(countAtom, 1)
+				set(innerSelector, value)
+			},
+		})
+		const consume = vi.fn()
+		silo.subscribe(innerSelector, consume)
+
+		expect(() => {
+			silo.setState(outerSelector, 0)
+		}).toThrow(failure)
+		expect(silo.getState(innerSelector)).toBe(0)
+		// Equal primitive values may suppress the update entirely.
+		expect.soft(consume.mock.calls.length).toBeLessThanOrEqual(1)
+		for (const [update] of consume.mock.calls) {
+			expect.soft(update).toEqual({ oldValue: 0, newValue: 0 })
+		}
+		consume.mockClear()
+		expect(() => {
+			silo.setState(outerSelector, 2)
+		}).toThrow(failure)
+		expect(silo.getState(innerSelector)).toBe(2)
+		expect(consume).toHaveBeenCalledExactlyOnceWith({ oldValue: 0, newValue: 2 })
 	})
 
 	it(`reads downstream selectors from the writes a failed setter committed`, () => {

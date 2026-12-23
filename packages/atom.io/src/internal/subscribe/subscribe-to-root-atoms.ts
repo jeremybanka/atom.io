@@ -49,13 +49,13 @@ function notifySelectorUpdate(
 		atomChange.newValue,
 	)
 	const failure = failedRecomputations(target)?.get(selector.key)
-	if (failure?.reported) return
 	const oldValue = recallState(target, selector)
 	let newValue: unknown
 	try {
 		if (failure) throw failure.error
 		newValue = readOrComputeValue(target, selector)
 	} catch (error) {
+		// Another listener may have reported the error before this one switched roots.
 		updateRootSubscriptions(target, selector)
 		if (recordSelectorFailure(target, selector.key, error)) throw error
 		return

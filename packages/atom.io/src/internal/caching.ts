@@ -181,7 +181,7 @@ export function evictCachedValue(target: Store, key: string): void {
 	const currentValue = target.valueMap.get(key)
 	if (currentValue instanceof Future) {
 		if (isChildStore(target) && !target.valueMap.hasOwn(key)) {
-			if (target.operation.open) {
+			if (target.operation.open && !target.operation.prev.has(key)) {
 				target.operation.prev.set(key, currentValue)
 			}
 			target.valueMap.delete(key)
@@ -218,10 +218,12 @@ export function evictCachedValue(target: Store, key: string): void {
 		}
 		return
 	}
-	if (target.operation.open) {
-		target.operation.prev.set(key, currentValue)
+	if (currentValue !== undefined || target.valueMap.has(key)) {
+		if (target.operation.open && !target.operation.prev.has(key)) {
+			target.operation.prev.set(key, currentValue)
+		}
+		retainTransactionPreviousValue(target, key, currentValue)
 	}
-	retainTransactionPreviousValue(target, key, currentValue)
 	deleteCachedValue(target, key)
 	target.logger.info(`🗑`, `state`, key, `evicted`)
 }

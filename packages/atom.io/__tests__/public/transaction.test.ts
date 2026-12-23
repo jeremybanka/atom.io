@@ -341,6 +341,34 @@ describe(`transaction reads`, () => {
 		}
 	})
 
+	it(`checks a late root cache entry against writes in an outer transaction`, () => {
+		const { silo, countAtom } = fixture()
+		const doubledSelector = silo.selector<number>({
+			key: `doubled`,
+			get: ({ get }) => get(countAtom) * 2,
+		})
+		const resultSelector = silo.selector<number>({
+			key: `result`,
+			get: ({ get }) => get(doubledSelector) + 1,
+		})
+		const readTransaction = silo.transaction<() => number>({
+			key: `read`,
+			do: ({ get }) => get(resultSelector),
+		})
+		const abortTransaction = silo.transaction<() => void>({
+			key: `abort`,
+			do: ({ set, run }) => {
+				set(countAtom, 5)
+				expect(silo.getState(resultSelector)).toBe(1)
+				expect(run(readTransaction)()).toBe(11)
+				throw new Error(`abort`)
+			},
+		})
+
+		expect(silo.runTransaction(abortTransaction)).toThrow(`abort`)
+		expect(silo.getState(resultSelector)).toBe(1)
+	})
+
 	it(`preserves the held selector object and its value after abort`, () => {
 		const { silo, countAtom } = fixture()
 		const heldSelector = silo.selector<{ count: number }>({

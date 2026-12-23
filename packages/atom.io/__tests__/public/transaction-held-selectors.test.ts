@@ -129,6 +129,81 @@ describe(`held selectors in transactions`, () => {
 		expect(read((get) => get(countsSelector).counts.get(user))).toBe(0)
 	})
 
+	it(`preserves aliased views and function properties without sharing writes`, () => {
+		const { silo, countAtom } = fixture()
+		const buffer = new ArrayBuffer(4)
+		const data = {
+			write: Object.assign((value: number) => value + 1, { count: 0 }),
+			bytes: new Uint8Array(buffer, 1, 2),
+			view: new DataView(buffer, 1, 2),
+		}
+		const bytesSelector = silo.selector<typeof data>({
+			key: `bytes`,
+			const: data,
+			get: ({ get }, self) => {
+				self.write.count = self.write(get(countAtom))
+				self.bytes[1] = self.write.count
+			},
+		})
+		const abortTransaction = silo.transaction<() => void>({
+			key: `abort`,
+			do: ({ get, set }) => {
+				set(countAtom, 5)
+				expect(get(bytesSelector).view.getUint8(1)).toBe(6)
+				throw new Error(`abort`)
+			},
+		})
+
+		expect(silo.runTransaction(abortTransaction)).toThrow(`abort`)
+		expect(data.view.getUint8(1)).toBe(0)
+		expect(data.write.count).toBe(0)
+	})
+
+	it(`isolates mutations and deletions of preexisting WeakMap entries`, () => {
+		const { silo, countAtom } = fixture()
+		const user = {}
+		const original = { count: 0 }
+		const data = { counts: new WeakMap([[user, original]]) }
+		const countsSelector = silo.selector<typeof data>({
+			key: `counts`,
+			const: data,
+			get: ({ get }, self) => {
+				const entry = self.counts.get(user)!
+				entry.count = get(countAtom)
+				expect(self.counts.get(user)).toBe(entry)
+			},
+		})
+		const abortTransaction = silo.transaction<() => void>({
+			key: `abort`,
+			do: ({ get, set }) => {
+				set(countAtom, 5)
+				const { counts } = get(countsSelector)
+				expect(counts.get(user)?.count).toBe(5)
+				expect(counts.delete(user)).toBe(true)
+				expect(counts.has(user)).toBe(false)
+				throw new Error(`abort`)
+			},
+		})
+
+		expect(silo.runTransaction(abortTransaction)).toThrow(`abort`)
+		expect(data.counts.get(user)).toBe(original)
+		expect(original.count).toBe(0)
+	})
+
+	it(`identifies the selector if its held value cannot be isolated`, () => {
+		const { silo, countAtom, read } = fixture()
+		const data = { ref: new WeakRef({}), count: 0 }
+		const resourceSelector = silo.selector<typeof data>({
+			key: `resource`,
+			const: data,
+			get: ({ get }, self) => {
+				self.count = get(countAtom)
+			},
+		})
+
+		expect(() => read((get) => get(resourceSelector))).toThrow(`resource`)
+	})
+
 	it(`can call held object methods that access private fields`, () => {
 		const { silo, countAtom, read } = fixture()
 		class Counter {
@@ -151,6 +226,108 @@ describe(`held selectors in transactions`, () => {
 		})
 
 		expect(read((get) => get(counterSelector).count)).toBe(1)
+	})
+
+	it(`reads cached private state without rerunning the constructor`, () => {
+		const { silo, countAtom, read } = fixture()
+		let constructions = 0
+		class Counter {
+			#count = 0
+			public constructor() {
+				constructions++
+			}
+			public update(count: number): void {
+				this.#count = count
+			}
+			public get count(): number {
+				return this.#count
+			}
+		}
+		const counterSelector = silo.selector<Counter>({
+			key: `counter`,
+			const: new Counter(),
+			get: ({ get }, self) => {
+				self.update(get(countAtom))
+			},
+		})
+
+		silo.setState(countAtom, 7)
+		expect(silo.getState(counterSelector).count).toBe(7)
+		expect(read((get) => get(counterSelector).count)).toBe(7)
+		expect(constructions).toBe(1)
+
+		const abortTransaction = silo.transaction<() => void>({
+			key: `abort`,
+			do: ({ get, set }) => {
+				set(countAtom, 8)
+				get(counterSelector)
+			},
+		})
+		let failure: unknown
+		try {
+			silo.runTransaction(abortTransaction)()
+		} catch (error) {
+			failure = error
+		}
+		expect(failure).toMatchObject({
+			message: expect.stringContaining(`counter`),
+			cause: expect.any(TypeError),
+		})
+		expect(silo.getState(countAtom)).toBe(7)
+		expect(silo.getState(counterSelector).count).toBe(7)
+	})
+
+	it(`keeps defaults read through a class instance in the transaction until commit`, () => {
+		const { silo } = fixture()
+		let initializations = 0
+		const idAtom = silo.atom<number>({
+			key: `id`,
+			default: () => ++initializations,
+		})
+		class Entry {
+			public id = 0
+		}
+		const entry = new Entry()
+		const entrySelector = silo.selector<Entry>({
+			key: `entry`,
+			const: entry,
+			get: ({ get }, self) => {
+				self.id = get(idAtom)
+			},
+		})
+		const abortTransaction = silo.transaction<() => void>({
+			key: `abort`,
+			do: ({ get }) => {
+				expect(get(entrySelector).id).toBe(1)
+				throw new Error(`abort`)
+			},
+		})
+
+		expect(silo.runTransaction(abortTransaction)).toThrow(`abort`)
+		expect(entry.id).toBe(0)
+		expect(silo.getState(idAtom)).toBe(2)
+	})
+
+	it(`preserves unrelated TypeErrors thrown by held getters`, () => {
+		const { silo, read } = fixture()
+		let calls = 0
+		const invalid = new TypeError(`invalid input`)
+		const invalidSelector = silo.selector<{ count: number }>({
+			key: `invalid`,
+			const: { count: 0 },
+			get: () => {
+				calls++
+				throw invalid
+			},
+		})
+		let failure: unknown
+		try {
+			read((get) => get(invalidSelector))
+		} catch (error) {
+			failure = error
+		}
+		expect(failure).toBe(invalid)
+		expect(calls).toBe(1)
 	})
 
 	it(`can call methods defined by a held Set subclass`, () => {

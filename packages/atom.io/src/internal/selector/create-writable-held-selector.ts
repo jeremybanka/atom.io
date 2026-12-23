@@ -35,7 +35,7 @@ export function createWritableHeldSelector<T extends object>(
 		store.logger.info(`✨`, type, key, `=`, value)
 		return value
 	}
-	const setSelf = (newValue: T, innerTarget: Store = target): void => {
+	const setSelf = (newValue: T, innerTarget: Store): void => {
 		options.set(tools.writer(innerTarget), newValue)
 	}
 

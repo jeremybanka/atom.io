@@ -30,7 +30,7 @@ export function createWritablePureSelector<T, K extends Canonical, E>(
 		store.logger.info(`✨`, type, key, `=`, value)
 		return value
 	}
-	const setSelf = (newValue: T, innerTarget: Store = target): void => {
+	const setSelf = (newValue: T, innerTarget: Store): void => {
 		options.set(tools.writer(innerTarget), newValue)
 	}
 

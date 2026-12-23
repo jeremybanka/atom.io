@@ -982,11 +982,11 @@ Sizes are exact minified and level-9 gzip JavaScript byte counts. Declarations, 
 
 | Recipe                           | Entry                             | Minified JS |  Gzip JS |
 | -------------------------------- | --------------------------------- | ----------: | -------: |
-| Family app with refs and history | `tonnage-recipes/family-app.ts`   |    73,323 B | 22,326 B |
-| Async interactive client app     | `tonnage-recipes/async-app.ts`    |    50,899 B | 16,296 B |
-| Interactive client app           | `tonnage-recipes/client-app.ts`   |    50,571 B | 16,135 B |
-| Hydrated interactive app         | `tonnage-recipes/hydrated-app.ts` |    50,572 B | 16,134 B |
-| Interactive Astro island         | `tonnage-recipes/astro-island.ts` |    57,748 B | 18,383 B |
+| Family app with refs and history | `tonnage-recipes/family-app.ts`   |    75,792 B | 23,072 B |
+| Async interactive client app     | `tonnage-recipes/async-app.ts`    |    53,368 B | 17,028 B |
+| Interactive client app           | `tonnage-recipes/client-app.ts`   |    53,040 B | 16,877 B |
+| Hydrated interactive app         | `tonnage-recipes/hydrated-app.ts` |    53,041 B | 16,876 B |
+| Interactive Astro island         | `tonnage-recipes/astro-island.ts` |    60,217 B | 19,112 B |
 
 Report maintained with [tonnage](https://github.com/jeremybanka/tonnage).
 

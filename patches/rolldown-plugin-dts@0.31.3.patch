@@ -1,0 +1,13 @@
+diff --git a/dist/index.mjs b/dist/index.mjs
+index c5ee014..99c7227 100644
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -787,7 +787,7 @@ function createGeneratePlugin(options) {
+ 					const mod = this.getModuleInfo(id);
+ 					const dtsId = filename_to_dts(id, languageContext);
+ 					const isDtsOnlyEntry = dtsOnlyEntries.get(dtsId)?.id === id;
+-					const isEntry = isDtsOnlyEntry || !!mod?.isEntry && (!entryMatcher || entryMatcher(path.relative(cwd, id)));
++					const isEntry = isDtsOnlyEntry || (!!mod?.isEntry || inputAliasMap.has(id)) && (!entryMatcher || entryMatcher(path.relative(cwd, id)));
+ 					dtsMap.set(dtsId, {
+ 						code,
+ 						id,

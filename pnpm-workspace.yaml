@@ -21,6 +21,11 @@ minimumReleaseAgeExclude:
   - treetrunks
   - tsdoc.json
 
+# Without this, an entry that another entry imports can lose its .d.ts file.
+# Remove once https://github.com/sxzz/rolldown-plugin-dts/issues/419 is fixed.
+patchedDependencies:
+  rolldown-plugin-dts@0.31.3: patches/rolldown-plugin-dts@0.31.3.patch
+
 autoInstallPeers: false
 verifyDepsBeforeRun: error
 

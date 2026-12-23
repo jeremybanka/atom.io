@@ -187,6 +187,9 @@ overrides:
 
 packageExtensionsChecksum: sha256-Ne5mG7xKL5cRGDkyiKtHL7s82Q4ZnFV1wgb4nuKd5WU=
 
+patchedDependencies:
+  rolldown-plugin-dts@0.31.3: caa1fb6627ed74dc3296cfe0ab11ffc6ba7d0e1693ffc018d90c4671d60c2384
+
 importers:
 
   .:
@@ -15595,7 +15598,7 @@ snapshots:
       '@reylosql/engine-win32-arm64': 0.13.0
       '@reylosql/engine-win32-x64': 0.13.0
 
-  rolldown-plugin-dts@0.31.3(rolldown@1.5.1)(typescript@6.0.3):
+  rolldown-plugin-dts@0.31.3(patch_hash=caa1fb6627ed74dc3296cfe0ab11ffc6ba7d0e1693ffc018d90c4671d60c2384)(rolldown@1.5.1)(typescript@6.0.3):
     dependencies:
       get-tsconfig: 5.0.0-beta.7
       obug: 3.0.0
@@ -15606,7 +15609,7 @@ snapshots:
     transitivePeerDependencies:
       - '@yuku-toolchain/wasm'
 
-  rolldown-plugin-dts@0.31.3(rolldown@1.5.1)(typescript@7.1.2):
+  rolldown-plugin-dts@0.31.3(patch_hash=caa1fb6627ed74dc3296cfe0ab11ffc6ba7d0e1693ffc018d90c4671d60c2384)(rolldown@1.5.1)(typescript@7.1.2):
     dependencies:
       get-tsconfig: 5.0.0-beta.7
       obug: 3.0.0
@@ -16090,7 +16093,7 @@ snapshots:
       obug: 3.0.0
       picomatch: 4.0.7
       rolldown: 1.5.1
-      rolldown-plugin-dts: 0.31.3(rolldown@1.5.1)(typescript@6.0.3)
+      rolldown-plugin-dts: 0.31.3(patch_hash=caa1fb6627ed74dc3296cfe0ab11ffc6ba7d0e1693ffc018d90c4671d60c2384)(rolldown@1.5.1)(typescript@6.0.3)
       tinyexec: 1.6.0
       tinyglobby: 0.2.17
       tinyps: 0.5.2
@@ -16116,7 +16119,7 @@ snapshots:
       obug: 3.0.0
       picomatch: 4.0.7
       rolldown: 1.5.1
-      rolldown-plugin-dts: 0.31.3(rolldown@1.5.1)(typescript@7.1.2)
+      rolldown-plugin-dts: 0.31.3(patch_hash=caa1fb6627ed74dc3296cfe0ab11ffc6ba7d0e1693ffc018d90c4671d60c2384)(rolldown@1.5.1)(typescript@7.1.2)
       tinyexec: 1.6.0
       tinyglobby: 0.2.17
       tinyps: 0.5.2

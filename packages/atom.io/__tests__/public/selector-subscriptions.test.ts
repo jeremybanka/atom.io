@@ -261,6 +261,147 @@ describe(`selector notification equality`, () => {
 	})
 })
 
+describe(`writable selector updates`, () => {
+	it(`reads the written value through the selector inside the transaction`, () => {
+		const { silo, countAtom } = fixture()
+		const proxySelector = silo.selector<number>({
+			key: `proxy`,
+			get: ({ get }) => get(countAtom),
+			set: ({ set }, value) => {
+				set(countAtom, value)
+			},
+		})
+		const updateTransaction = silo.transaction<() => [number, number]>({
+			key: `update`,
+			do: ({ get, set }) => {
+				set(proxySelector, 5)
+				return [get(countAtom), get(proxySelector)]
+			},
+		})
+
+		expect(silo.runTransaction(updateTransaction)()).toEqual([5, 5])
+	})
+
+	it(`keeps tracking a nested selector read by both the getter and setter`, () => {
+		const { silo, countAtom } = fixture()
+		const innerSelector = silo.selector<number>({
+			key: `inner`,
+			get: ({ get }) => get(countAtom),
+		})
+		const proxySelector = silo.selector<number>({
+			key: `proxy`,
+			get: ({ get }) => get(innerSelector),
+			set: ({ get, set }, value) => {
+				if (get(innerSelector) !== value) set(countAtom, value)
+			},
+		})
+		const consume = vi.fn()
+		silo.subscribe(proxySelector, consume)
+
+		silo.setState(proxySelector, 5)
+		expect(silo.getState(proxySelector)).toBe(5)
+		silo.setState(countAtom, 6)
+		expect.soft(silo.getState(proxySelector)).toBe(6)
+		expect(consume).toHaveBeenLastCalledWith({ oldValue: 5, newValue: 6 })
+	})
+
+	it(`allows unrelated writes after an unsubscribed selector gets invalid input`, () => {
+		const { silo, countAtom } = fixture()
+		const otherAtom = silo.atom<number>({ key: `other`, default: 0 })
+		const invalid = new Error(`invalid count`)
+		const proxySelector = silo.selector<number>({
+			key: `proxy`,
+			get: ({ get }) => {
+				const value = get(countAtom)
+				if (value === 1) throw invalid
+				return value
+			},
+			set: ({ set }, value) => {
+				set(countAtom, value)
+			},
+		})
+
+		// An unsubscribed getter may not run until the next read.
+		try {
+			silo.setState(proxySelector, 1)
+		} catch (error) {
+			if (error !== invalid) throw error
+		}
+		silo.setState(otherAtom, 2)
+		expect(silo.getState(otherAtom)).toBe(2)
+	})
+
+	it(`updates a downstream selector with both writes made by its source setter`, () => {
+		const { silo } = fixture()
+		const firstAtom = silo.atom<string>({ key: `first`, default: `Grace` })
+		const lastAtom = silo.atom<string>({ key: `last`, default: `Hopper` })
+		const fullNameSelector = silo.selector<string>({
+			key: `fullName`,
+			get: ({ get }) => `${get(firstAtom)} ${get(lastAtom)}`,
+			set: ({ set }, name) => {
+				const [first, last] = name.split(` `)
+				set(firstAtom, first)
+				set(lastAtom, last)
+			},
+		})
+		const greetingSelector = silo.selector<string>({
+			key: `greeting`,
+			get: ({ get }) => `Hi ${get(fullNameSelector)}`,
+		})
+		const consume = vi.fn()
+		silo.subscribe(greetingSelector, consume)
+
+		silo.setState(fullNameSelector, `Ada Lovelace`)
+		expect(silo.getState(fullNameSelector)).toBe(`Ada Lovelace`)
+		expect.soft(silo.getState(greetingSelector)).toBe(`Hi Ada Lovelace`)
+		expect(consume).toHaveBeenLastCalledWith({
+			oldValue: `Hi Grace Hopper`,
+			newValue: `Hi Ada Lovelace`,
+		})
+	})
+
+	it(`makes a primitive written to an async selector immediately available`, async () => {
+		const { silo } = fixture()
+		const valueAtom = silo.atom<Loadable<number>>({ key: `value`, default: 0 })
+		const asyncSelector = silo.selector<Loadable<number>>({
+			key: `async`,
+			get: ({ get }) => Promise.resolve(get(valueAtom)),
+			set: ({ set }, value) => {
+				set(valueAtom, value)
+			},
+		})
+		expect(await silo.getState(asyncSelector)).toBe(0)
+
+		silo.setState(asyncSelector, 5)
+		expect(silo.getState(valueAtom)).toBe(5)
+		expect(silo.getState(asyncSelector)).toBe(5)
+	})
+
+	it(`notifies subscribers of a source write that landed before the setter threw`, () => {
+		const { silo, countAtom } = fixture()
+		const failure = new Error(`setter failed`)
+		const proxySelector = silo.selector<number>({
+			key: `proxy`,
+			get: ({ get }) => get(countAtom),
+			set: ({ set }, value) => {
+				set(countAtom, value)
+				throw failure
+			},
+		})
+		const observed: number[] = []
+		silo.subscribe(proxySelector, ({ newValue }) => {
+			observed.push(newValue)
+		})
+
+		expect(() => {
+			silo.setState(proxySelector, 5)
+		}).toThrow(failure)
+		expect(silo.getState(countAtom)).toBe(5)
+		expect(silo.getState(proxySelector)).toBe(5)
+		expect(observed).toEqual([5])
+	})
+})
+
 describe(`selector subscriptions`, () => {
 	it.each([0, 1])(
 		`keeps the other consumer subscribed when consumer %i unsubscribes`,

@@ -314,6 +314,33 @@ describe(`transaction reads`, () => {
 		return { silo, countAtom }
 	}
 
+	it(`uses the transaction's writes when a new root subscription caches a selector`, () => {
+		const { silo, countAtom } = fixture()
+		const doubledSelector = silo.selector<number>({
+			key: `doubled`,
+			get: ({ get }) => get(countAtom) * 2,
+		})
+		const copyAtom = silo.atom<number>({ key: `copy`, default: -1 })
+		let stop: (() => void) | undefined
+		const copyDoubledTransaction = silo.transaction<() => void>({
+			key: `copyDoubled`,
+			do: ({ get, set }) => {
+				set(countAtom, 5)
+				stop = silo.subscribe(doubledSelector, vitest.fn())
+				set(copyAtom, get(doubledSelector))
+			},
+		})
+
+		try {
+			silo.runTransaction(copyDoubledTransaction)()
+			expect(silo.getState(countAtom)).toBe(5)
+			expect(silo.getState(doubledSelector)).toBe(10)
+			expect(silo.getState(copyAtom)).toBe(10)
+		} finally {
+			stop?.()
+		}
+	})
+
 	it(`preserves the held selector object and its value after abort`, () => {
 		const { silo, countAtom } = fixture()
 		const heldSelector = silo.selector<{ count: number }>({

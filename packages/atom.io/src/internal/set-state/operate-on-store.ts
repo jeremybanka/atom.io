@@ -9,6 +9,7 @@ import type { OpenOperation } from "../operation.ts"
 import { closeOperation, openOperation } from "../operation.ts"
 import type { WritableFamily } from "../state-types.ts"
 import { type Store, withdraw } from "../store/index.ts"
+import { throwCollectedNotificationErrors } from "../transaction/transaction-notification-batch.ts"
 import { dispatchOrDeferStateUpdate } from "./dispatch-state-update.ts"
 import { resetAtomOrSelector } from "./reset-atom-or-selector.ts"
 import { RESET_STATE } from "./reset-in-store.ts"
@@ -66,7 +67,29 @@ export function operateOnStore<T, TT extends T, K extends Canonical, E>(
 
 	const action = value === RESET_STATE ? `reset` : `set`
 
+	if (`counterfeit` in token && `family` in token) {
+		const subKey = token.family.subKey
+		const disposal = store.disposalTraces.buffer.find(
+			(item) => item?.key === subKey,
+		)
+		store.logger.error(
+			`❌`,
+			token.type,
+			token.key,
+			`could not be`,
+			action,
+			`because key`,
+			subKey,
+			`is not allocated.`,
+			disposal
+				? `this key was previously disposed:${disposal.trace}`
+				: `(no previous disposal trace found)`,
+		)
+		return
+	}
+
 	let target: Store & { operation: OpenOperation }
+	let notificationErrors: unknown[] | undefined
 
 	if (opMode === OWN_OP) {
 		const result = openOperation(store, token)
@@ -91,43 +114,39 @@ export function operateOnStore<T, TT extends T, K extends Canonical, E>(
 			return
 		}
 		target = result
+		notificationErrors = []
+		target.operation.notificationErrors = notificationErrors
 	} else {
 		target = store as Store & { operation: OpenOperation }
 	}
 
-	if (`counterfeit` in token && `family` in token) {
-		const subKey = token.family.subKey
-		const disposal = store.disposalTraces.buffer.find(
-			(item) => item?.key === subKey,
+	try {
+		const state = withdraw(target, token)
+		let protoUpdate: ProtoUpdate<E | T>
+		if (value === RESET_STATE) {
+			protoUpdate = resetAtomOrSelector(target, state)
+		} else {
+			protoUpdate = setAtomOrSelector(target, state, value)
+		}
+
+		const isNewlyCreated = Boolean(brandNewToken)
+		dispatchOrDeferStateUpdate(
+			target,
+			state,
+			protoUpdate,
+			isNewlyCreated,
+			family,
 		)
-		store.logger.error(
-			`❌`,
-			token.type,
-			token.key,
-			`could not be`,
-			action,
-			`because key`,
-			subKey,
-			`is not allocated.`,
-			disposal
-				? `this key was previously disposed:${disposal.trace}`
-				: `(no previous disposal trace found)`,
+	} catch (error) {
+		if (!notificationErrors) throw error
+		notificationErrors.push(error)
+	} finally {
+		if (notificationErrors) closeOperation(target)
+	}
+	if (notificationErrors) {
+		throwCollectedNotificationErrors(
+			notificationErrors,
+			`Multiple errors occurred during the state update.`,
 		)
-		return
-	}
-
-	const state = withdraw(target, token)
-	let protoUpdate: ProtoUpdate<E | T>
-	if (value === RESET_STATE) {
-		protoUpdate = resetAtomOrSelector(target, state)
-	} else {
-		protoUpdate = setAtomOrSelector(target, state, value)
-	}
-
-	const isNewlyCreated = Boolean(brandNewToken)
-	dispatchOrDeferStateUpdate(target, state, protoUpdate, isNewlyCreated, family)
-
-	if (opMode === OWN_OP) {
-		closeOperation(target)
 	}
 }

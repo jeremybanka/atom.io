@@ -1,4 +1,4 @@
-import { writeToCache } from "../caching.ts"
+import { deleteCachedValue, writeToCache } from "../caching.ts"
 import { readOrComputeValue } from "../get-state/index.ts"
 import { markDone, type OpenOperation } from "../operation.ts"
 import { heldValue } from "../selector/held-value.ts"
@@ -22,7 +22,9 @@ export function setSelector<T>(
 		case `writable_pure_selector`:
 			oldValue = readOrComputeValue(target, selector, `mut`)
 			newValue = become(next, oldValue)
-			newValue = writeToCache(target, selector, newValue)
+			// Root updates during a setter must not publish the proposed value
+			// before we know which writes succeeded.
+			target.operation.pendingSelectorNotifications ??= new Map()
 			break
 		case `writable_held_selector`:
 			constant = heldValue(target, selector)
@@ -32,7 +34,21 @@ export function setSelector<T>(
 	}
 
 	target.logger.info(`⭐`, type, key, `setting to`, newValue)
-	markDone(target, key)
-	selector.setSelf(newValue, target)
+	if (type === `writable_held_selector`) markDone(target, key)
+	try {
+		selector.setSelf(newValue, target)
+		target.operation.pendingSelectorNotifications?.delete(key)
+	} catch (error) {
+		// A setter may have committed some of its writes. Read the actual
+		// dependencies next time instead of keeping the proposed value.
+		target.operation.done.delete(key)
+		if (!target.operation.prev.has(key)) target.operation.prev.set(key, oldValue)
+		deleteCachedValue(target, key)
+		throw error
+	}
+	if (type === `writable_pure_selector`) {
+		newValue = writeToCache(target, selector, newValue)
+		markDone(target, key)
+	}
 	return { oldValue, newValue }
 }

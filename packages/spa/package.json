@@ -189,7 +189,7 @@
 		"@jridgewell/remapping": "2.3.5",
 		"csstype": "3.2.4",
 		"html-entities": "2.6.1",
-		"magic-string": "1.5.1",
+		"magic-string": "1.5.2",
 		"oxc-parser": "0.163.0"
 	},
 	"devDependencies": {
@@ -202,7 +202,7 @@
 		"@types/node": "26.6.12",
 		"@types/three": "0.187.0",
 		"@vitest/coverage-v8": "5.1.2",
-		"astro": "7.5.2",
+		"astro": "7.5.3",
 		"atom.io": "workspace:*",
 		"breakage": "0.10.3",
 		"esbuild": "0.28.2",
@@ -218,7 +218,7 @@
 		"three": "0.187.0",
 		"tsdown": "0.23.11",
 		"typescript": "7.1.2",
-		"vite": "8.4.4",
+		"vite": "8.4.5",
 		"vitest": "5.1.2"
 	},
 	"peerDependencies": {

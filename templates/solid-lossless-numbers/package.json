@@ -21,10 +21,10 @@
 	},
 	"dependencies": {
 		"@atom.io/solid": "workspace:*",
-		"@solidjs/web": "2.0.5",
+		"@solidjs/web": "2.0.6",
 		"atom.io": "workspace:*",
 		"rationality": "0.1.1",
-		"solid-js": "2.0.5"
+		"solid-js": "2.0.6"
 	},
 	"devDependencies": {
 		"@atom.io/eslint-plugin": "workspace:*",
@@ -33,14 +33,14 @@
 		"@dprint/oxc": "0.56.0",
 		"@solidjs/vite-plugin": "3.0.1",
 		"@types/node": "26.6.12",
-		"dprint": "0.67.1",
+		"dprint": "0.67.2",
 		"dprint-plugin-malva": "0.16.2",
 		"eslint": "10.17.0",
 		"oxlint": "1.98.0",
 		"oxlint-tsgolint": "7.1.2000",
 		"typescript": "npm:@typescript/typescript6@6.0.2",
 		"typescript-compiler": "npm:typescript@7.1.2",
-		"vite": "8.4.4"
+		"vite": "8.4.5"
 	},
 	"publishConfig": {
 		"access": "public"

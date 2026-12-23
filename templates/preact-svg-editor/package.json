@@ -44,7 +44,7 @@
 		"@preact/preset-vite": "2.10.6",
 		"@typescript-eslint/eslint-plugin": "8.76.0",
 		"@typescript-eslint/parser": "8.76.0",
-		"dprint": "0.67.1",
+		"dprint": "0.67.2",
 		"dprint-plugin-malva": "0.16.2",
 		"eslint": "10.17.0",
 		"eslint-plugin-import-x": "4.20.4",
@@ -53,7 +53,7 @@
 		"oxlint-tsgolint": "7.1.2000",
 		"typescript": "npm:@typescript/typescript6@6.0.2",
 		"typescript-compiler": "npm:typescript@7.1.2",
-		"vite": "8.4.4",
+		"vite": "8.4.5",
 		"vitest": "5.1.2"
 	},
 	"publishConfig": {

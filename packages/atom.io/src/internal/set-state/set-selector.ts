@@ -1,6 +1,8 @@
 import { writeToCache } from "../caching.ts"
 import { readOrComputeValue } from "../get-state/index.ts"
+import { isPrimitive } from "../is-primitive.ts"
 import { markDone, type OpenOperation } from "../operation.ts"
+import { safeCompute } from "../safe-compute.ts"
 import type { WritableSelector } from "../state-types.ts"
 import type { Store } from "../store/index.ts"
 import { become } from "./become.ts"
@@ -21,6 +23,20 @@ export function setSelector<T>(
 		case `writable_pure_selector`:
 			oldValue = readOrComputeValue(target, selector, `mut`)
 			newValue = become(next, oldValue)
+			if (isPrimitive(newValue)) {
+				// Publish the getter's result once the setter has updated its roots.
+				// The setter may normalize the input or write several atoms.
+				const setters = (target.operation.settingSelectors ??= new Set())
+				setters.add(key)
+				try {
+					selector.setSelf(newValue)
+				} finally {
+					setters.delete(key)
+				}
+				newValue = safeCompute(target, selector)
+				markDone(target, key)
+				return { oldValue, newValue }
+			}
 			newValue = writeToCache(target, selector, newValue)
 			break
 		case `writable_held_selector`:

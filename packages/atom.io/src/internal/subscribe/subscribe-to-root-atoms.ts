@@ -1,9 +1,5 @@
 import { arbitrary } from "../arbitrary.ts"
 import { readOrComputeValue } from "../get-state/read-or-compute-value.ts"
-import {
-	ROOTS_CHANGED,
-	updateRootSubscriptions,
-} from "../selector/update-root-subscriptions.ts"
 import type { Atom, Selector } from "../state-types.ts"
 import type { Store } from "../store/index.ts"
 import {
@@ -21,6 +17,12 @@ export function subscribeToRootDependency(
 	return atom.subject.subscribe(
 		`${selector.type}:${selector.key}:${arbitrary()}`,
 		(atomChange) => {
+			if (
+				target.operation.open &&
+				target.operation.settingSelectors?.has(selector.key)
+			) {
+				return
+			}
 			if (
 				deferTransactionSelectorNotification(target, selector.key, () => {
 					notifySelectorUpdate(target, selector, atom, atomChange)
@@ -61,22 +63,8 @@ function notifySelectorUpdate(
 		`->`,
 		newValue,
 	)
-	if (
-		(selector.type === `readonly_pure_selector` ||
-			selector.type === `writable_pure_selector`) &&
-		Object.is(oldValue, newValue) &&
-		(newValue === null ||
-			(typeof newValue !== `object` && typeof newValue !== `function`)) &&
-		(target.operation.open
-			? oldValue !== undefined || target.operation.prev.has(selector.key)
-			: recallTransactionPreviousValue(target, selector.key).found)
-	) {
-		// The result can stay the same while its dependencies change.
-		if (updateRootSubscriptions(target, selector)) {
-			const update = { newValue, oldValue, [ROOTS_CHANGED]: true }
-			notifyStateUpdate(target, selector, update)
-		}
-		return
-	}
-	notifyStateUpdate(target, selector, { newValue, oldValue })
+	const hasPrevious = target.operation.open
+		? oldValue !== undefined || target.operation.prev.has(selector.key)
+		: recallTransactionPreviousValue(target, selector.key).found
+	notifyStateUpdate(target, selector, { newValue, oldValue }, hasPrevious)
 }

@@ -51,6 +51,7 @@ test(`switches equal-valued roots when an earlier listener subscribes during the
 		expect(emit).toHaveBeenCalledWith(`sub:first`)
 		silo.setState(pickSecondAtom, true)
 		expect(emit).toHaveBeenCalledWith(`sub:second`)
+		expect(consume).not.toHaveBeenCalled()
 		vi.runAllTimers()
 		expect(emit).toHaveBeenCalledWith(`unsub:first`)
 		expect(events.listenerCount(`serve:first`)).toBe(0)

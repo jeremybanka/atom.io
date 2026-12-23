@@ -1,6 +1,8 @@
 import type { StateUpdate } from "atom.io"
 import type { Subject } from "atom.io/foundations/subject"
 
+import { isPrimitive } from "../is-primitive.ts"
+import type { OpenOperation } from "../operation.ts"
 import {
 	ROOTS_CHANGED,
 	updateRootSubscriptions,
@@ -30,6 +32,7 @@ const transactionFutureRecomputations = new WeakMap<
 	Map<string, () => void>
 >()
 const mutableSnapshotApplications = new WeakMap<Store, number>()
+const resolvedFutureNotifications = new WeakMap<Store, OpenOperation>()
 
 export function applyMutableSnapshot<Value>(
 	store: Store,
@@ -126,17 +129,45 @@ export function recallTransactionPreviousValue(
 	stateKey: string,
 ): { found: boolean; value: unknown } {
 	const previousValues =
-		transactionNotificationBatches.get(store)?.previousValues
+		transactionNotificationBatches.get(store)?.previousValues ??
+		resolvedFutureNotifications.get(store)?.prev
 	return previousValues?.has(stateKey)
 		? { found: true, value: previousValues.get(stateKey) }
 		: { found: false, value: undefined }
+}
+
+export function notifyResolvedFuture(
+	store: Store,
+	state: ReadableState<any, any>,
+	value: StateUpdate<any>,
+	operation: OpenOperation,
+): void {
+	resolvedFutureNotifications.set(store, operation)
+	try {
+		notifyStateUpdate(store, state, value)
+	} finally {
+		resolvedFutureNotifications.delete(store)
+	}
 }
 
 export function notifyStateUpdate(
 	store: Store,
 	state: ReadableState<any, any>,
 	value: StateUpdate<any>,
+	hasPrevious: boolean = `oldValue` in value,
 ): void {
+	const { oldValue, newValue } = value
+	if (
+		(state.type === `readonly_pure_selector` ||
+			state.type === `writable_pure_selector`) &&
+		hasPrevious &&
+		Object.is(oldValue, newValue) &&
+		isPrimitive(newValue)
+	) {
+		if (!updateRootSubscriptions(store, state)) return
+		const rootsChanged = { ...value, [ROOTS_CHANGED]: true }
+		value = rootsChanged
+	}
 	const updateRoots =
 		state.type !== `atom` &&
 		state.type !== `mutable_atom` &&

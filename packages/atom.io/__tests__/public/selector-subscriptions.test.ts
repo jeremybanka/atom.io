@@ -79,6 +79,8 @@ describe(`selector notification equality`, () => {
 		expect(consume).toHaveBeenCalledExactlyOnceWith({ oldValue: 0, newValue: 1 })
 		silo.setState(bucketSelector, 2)
 		expect(silo.getState(countAtom)).toBe(20)
+		expect(consume).toHaveBeenCalledTimes(2)
+		expect(consume).toHaveBeenLastCalledWith({ oldValue: 1, newValue: 2 })
 	})
 
 	it(`runs the setter without notifying when a direct write stays in the same bucket`, () => {
@@ -97,6 +99,26 @@ describe(`selector notification equality`, () => {
 		expect(silo.getState(countAtom)).toBe(1)
 		expect(silo.getState(bucketSelector)).toBe(0)
 		expect(consume).not.toHaveBeenCalled()
+	})
+
+	it(`compares the getter result after the setter normalizes a write`, () => {
+		const { silo, countAtom } = fixture()
+		const normalizedSelector = silo.selector<number>({
+			key: `normalized`,
+			get: ({ get }) => get(countAtom),
+			set: ({ set }, value) => {
+				set(countAtom, Math.max(1, value))
+			},
+		})
+		const consume = vi.fn()
+		silo.subscribe(normalizedSelector, consume)
+		silo.setState(normalizedSelector, 0)
+		expect(silo.getState(normalizedSelector)).toBe(1)
+		expect(consume).toHaveBeenCalledExactlyOnceWith({ oldValue: 0, newValue: 1 })
+
+		silo.setState(normalizedSelector, -1)
+		expect(silo.getState(normalizedSelector)).toBe(1)
+		expect(consume).toHaveBeenCalledTimes(1)
 	})
 
 	it(`skips an unchanged boolean when a pending atom resolves`, async () => {
@@ -123,6 +145,37 @@ describe(`selector notification equality`, () => {
 		expect(silo.getState(valueAtom)).toBe(-1)
 		expect(silo.getState(positiveSelector)).toBe(false)
 		expect(consume).not.toHaveBeenCalled()
+
+		silo.setState(valueAtom, Promise.resolve(1))
+		await silo.getState(valueAtom)
+		expect(consume).toHaveBeenCalledExactlyOnceWith({
+			oldValue: false,
+			newValue: true,
+		})
+	})
+
+	it(`applies writes immediately while notifying a resolved atom`, async () => {
+		const { silo, countAtom } = fixture()
+		const ready = Promise.withResolvers<number>()
+		const valueAtom = silo.atom<Loadable<number>>({
+			key: `value`,
+			default: () => ready.promise,
+		})
+		const observed: number[] = []
+		silo.subscribe(valueAtom, ({ newValue }) => {
+			if (typeof newValue === `number`) {
+				silo.setState(countAtom, newValue)
+				observed.push(silo.getState(countAtom))
+			}
+		})
+		silo.subscribe(valueAtom, () => {
+			observed.push(silo.getState(countAtom))
+		})
+
+		const pending = silo.getState(valueAtom)
+		ready.resolve(7)
+		await pending
+		expect(observed).toEqual([7, 7])
 	})
 
 	it(`tracks the new dependency after a transaction with an equal result`, () => {

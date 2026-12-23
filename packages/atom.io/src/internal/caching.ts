@@ -13,7 +13,7 @@ import { recordFutureActivity, recordStoreChange } from "./store-observation.ts"
 import { isChildStore } from "./transaction/index.ts"
 import {
 	deferTransactionFutureRecomputation,
-	notifyStateUpdate,
+	notifyResolvedFuture,
 	retainTransactionPreviousValue,
 } from "./transaction/transaction-notification-batch.ts"
 
@@ -65,10 +65,21 @@ export function writeToCache<T, E>(
 		recordFutureActivity(target, key, `started`)
 		future
 			.then(function handleResolvedFuture(resolved) {
-				const current = target.valueMap.get(key)
-				if (current === future) {
+				if (target.valueMap.get(key) !== future) return
+				const opened = openOperation(target, state)
+				if (typeof opened === `number`) {
+					const unsubscribe = target.on.operationClose.subscribe(
+						`resolve:${key}`,
+						() => {
+							unsubscribe()
+							handleResolvedFuture(resolved)
+						},
+					)
+					return
+				}
+				const operation = opened.operation
+				try {
 					recordFutureActivity(target, key, `resolved`)
-					openOperation(target, state)
 					writeToCache(target, state, resolved)
 					// oxlint-disable-next-line typescript/switch-exhaustiveness-check
 					switch (type) {
@@ -81,11 +92,17 @@ export function writeToCache<T, E>(
 							break
 						// held selectors, by definition, don't become promises
 					}
-					closeOperation(target)
-					notifyStateUpdate(target, state, {
-						newValue: resolved,
-						oldValue: future,
-					})
+				} finally {
+					closeOperation(opened)
+				}
+				// Effects must be able to write synchronously during settlement.
+				if (Object.is(target.valueMap.get(key), resolved)) {
+					notifyResolvedFuture(
+						target,
+						state,
+						{ newValue: resolved, oldValue: future },
+						operation,
+					)
 				}
 			})
 			.catch((thrown) => {

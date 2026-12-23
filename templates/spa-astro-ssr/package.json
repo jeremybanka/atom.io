@@ -36,11 +36,11 @@
 		"test:browser:install": "playwright install --only-shell chromium"
 	},
 	"dependencies": {
-		"@astrojs/node": "11.2.1",
+		"@astrojs/node": "11.2.2",
 		"@atom.io/spa": "workspace:*",
 		"@trpc/client": "11.37.2",
 		"@trpc/server": "11.37.2",
-		"astro": "7.5.2",
+		"astro": "7.5.3",
 		"atom.io": "workspace:*",
 		"resumability": "workspace:*",
 		"reylo": "0.12.0",

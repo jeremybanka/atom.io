@@ -42,7 +42,11 @@ export function createWritablePureSelector<T, K extends Canonical, E>(
 	}
 
 	const setSelf = (newValue: T): void => {
-		options.set(setterToolkit, newValue)
+		try {
+			options.set(setterToolkit, newValue)
+		} finally {
+			covered.clear()
+		}
 	}
 
 	const mySelector: WritablePureSelector<T, E> = {

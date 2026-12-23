@@ -1,7 +1,8 @@
 import type { StateUpdate } from "atom.io"
 import type { Subject } from "atom.io/foundations/subject"
 
-import type { OpenOperation } from "../operation.ts"
+import type { OpenOperation, SelectorFailure } from "../operation.ts"
+import { getSelectorDependencyKeys } from "../selector/get-selector-dependency-keys.ts"
 import { updateRootSubscriptions } from "../selector/update-root-subscriptions.ts"
 import type { ReadableState } from "../state-types.ts"
 import type { Store } from "../store/index.ts"
@@ -13,7 +14,7 @@ type DeferredStateNotification = {
 
 type TransactionNotificationBatch = {
 	phase: `collecting` | `state` | `selector`
-	failedRecomputations?: Set<string>
+	failedRecomputations?: Map<string, SelectorFailure>
 	readonly previousValues: Map<string, unknown>
 	readonly selectorNotifications: Map<string, () => void>
 	readonly stateNotifications: Map<string, DeferredStateNotification>
@@ -92,10 +93,31 @@ export function deferTransactionSelectorNotification(
 	selectorKey: string,
 	notify: () => void,
 ): boolean {
+	if (store.operation.open && store.operation.pendingSelectorNotifications) {
+		store.operation.pendingSelectorNotifications.set(selectorKey, notify)
+		return true
+	}
 	const batch = transactionNotificationBatches.get(store)
 	if (batch?.phase !== `state`) return false
 	batch.selectorNotifications.set(selectorKey, notify)
 	return true
+}
+
+export function flushSelectorNotifications(
+	store: Store,
+	errors: unknown[],
+): void {
+	if (!store.operation.open) return
+	const pending = store.operation.pendingSelectorNotifications
+	if (!pending) return
+	delete store.operation.pendingSelectorNotifications
+	for (const notify of pending.values()) {
+		try {
+			notify()
+		} catch (error) {
+			errors.push(error)
+		}
+	}
 }
 
 function currentOperation(store: Store): OpenOperation | undefined {
@@ -104,12 +126,51 @@ function currentOperation(store: Store): OpenOperation | undefined {
 		: resolvedFutureNotifications.get(store)
 }
 
-export function failedFutureRecomputation(store: Store, key: string): boolean {
-	const batch = transactionNotificationBatches.get(store)
-	return (
-		currentOperation(store)?.failedRecomputations?.has(key) === true ||
-		batch?.failedRecomputations?.has(key) === true
-	)
+export function failedRecomputations(
+	store: Store,
+): Map<string, SelectorFailure> | undefined {
+	const context =
+		transactionNotificationBatches.get(store) ?? currentOperation(store)
+	return context?.failedRecomputations
+}
+
+// Keep each failed evaluation until its next invalidation. Nested readers can
+// encounter a dependency first, before its own subscription runs.
+export function rememberSelectorFailure(
+	store: Store,
+	key: string,
+	error: unknown,
+): SelectorFailure | undefined {
+	const context =
+		transactionNotificationBatches.get(store) ?? currentOperation(store)
+	if (!context) return undefined
+	const failures = (context.failedRecomputations ??= new Map())
+	const previous = failures.get(key)
+	if (previous) return previous
+	if (failures.size > 0) {
+		for (const dependency of getSelectorDependencyKeys(store, key)) {
+			const failure = failures.get(dependency)
+			if (failure && Object.is(failure.error, error)) {
+				failures.set(key, failure)
+				return failure
+			}
+		}
+	}
+	const failure = { error, reported: false }
+	failures.set(key, failure)
+	return failure
+}
+
+export function recordSelectorFailure(
+	store: Store,
+	key: string,
+	error: unknown,
+): boolean {
+	const failure = rememberSelectorFailure(store, key, error)
+	if (!failure) return true
+	if (failure.reported) return false
+	failure.reported = true
+	return true
 }
 
 export function deferTransactionFutureRecomputation(
@@ -218,9 +279,7 @@ export function flushTransactionNotificationBatch(store: Store): unknown[] {
 			try {
 				recompute()
 			} catch (error) {
-				batch.failedRecomputations ??= new Set()
-				batch.failedRecomputations.add(key)
-				errors.push(error)
+				if (recordSelectorFailure(store, key, error)) errors.push(error)
 			}
 		}
 		batch.phase = `state`

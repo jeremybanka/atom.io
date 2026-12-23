@@ -45,7 +45,11 @@ export function createWritableHeldSelector<T extends object>(
 	}
 
 	const setSelf = (): void => {
-		options.set(setterToolkit, constant)
+		try {
+			options.set(setterToolkit, constant)
+		} finally {
+			covered.clear()
+		}
 	}
 
 	const mySelector: WritableHeldSelector<T> = {

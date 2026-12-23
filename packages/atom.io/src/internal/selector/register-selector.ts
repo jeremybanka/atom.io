@@ -27,6 +27,10 @@ import { JOIN_OP, operateOnStore } from "../set-state/operate-on-store.ts"
 import type { Store } from "../store/index.ts"
 import { withdraw } from "../store/index.ts"
 import { recordDependencyChange } from "../store-observation.ts"
+import {
+	failedRecomputations,
+	rememberSelectorFailure,
+} from "../transaction/transaction-notification-batch.ts"
 import { updateSelectorAtoms } from "./update-selector-atoms.ts"
 
 export function registerSelector(
@@ -48,11 +52,31 @@ export function registerSelector(
 			const target = newest(store)
 			const { token, family, subKey } = ensureState(store, ...params)
 			let dependencyValue: unknown
-			if (`counterfeit` in token && family && subKey) {
-				dependencyValue = getFallback(store, token, family, subKey)
-			} else {
-				const dependency = withdraw(store, token)
-				dependencyValue = readOrComputeValue(store, dependency)
+			try {
+				const failure = failedRecomputations(target)?.get(token.key)
+				if (failure) throw failure.error
+				if (`counterfeit` in token && family && subKey) {
+					dependencyValue = getFallback(store, token, family, subKey)
+				} else {
+					const dependency = withdraw(store, token)
+					dependencyValue = readOrComputeValue(store, dependency)
+				}
+			} catch (error) {
+				rememberSelectorFailure(target, token.key, error)
+				throw error
+			} finally {
+				// A thrown dependency still determines when this selector can recover.
+				recordDependencyChange(target, token.key, selectorKey)
+				target.selectorGraph.set(
+					{
+						upstreamSelectorKey: token.key,
+						downstreamSelectorKey: selectorKey,
+					},
+					{
+						source: token.key,
+					},
+				)
+				updateSelectorAtoms(store, selectorType, selectorKey, token, covered)
 			}
 
 			store.logger.info(
@@ -63,18 +87,6 @@ export function registerSelector(
 				dependencyValue,
 				`)`,
 			)
-
-			recordDependencyChange(target, token.key, selectorKey)
-			target.selectorGraph.set(
-				{
-					upstreamSelectorKey: token.key,
-					downstreamSelectorKey: selectorKey,
-				},
-				{
-					source: token.key,
-				},
-			)
-			updateSelectorAtoms(store, selectorType, selectorKey, token, covered)
 			return dependencyValue
 		},
 		set: (<T, K extends Canonical>(

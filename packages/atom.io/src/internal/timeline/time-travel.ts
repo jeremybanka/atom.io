@@ -9,6 +9,10 @@ import {
 } from "../events/index.ts"
 import type { Store } from "../store/index.ts"
 import { recordStoreChange } from "../store-observation.ts"
+import {
+	notifySubjectAndCollectErrors,
+	throwCollectedNotificationErrors,
+} from "../transaction/transaction-notification-batch.ts"
 
 export function timeTravel(
 	store: Store,
@@ -47,7 +51,6 @@ export function timeTravel(
 		return
 	}
 
-	timelineData.timeTraveling = action === `redo` ? `into_future` : `into_past`
 	let nextIndex = timelineData.at
 	let events: TimelineEvent<any>[]
 	switch (action) {
@@ -70,39 +73,49 @@ export function timeTravel(
 
 	const applying = action === `redo` ? `newValue` : `oldValue`
 
-	for (const event of events) {
-		switch (event.type) {
-			case `atom_creation`: {
-				ingestCreationEvent(store, event, applying)
-				break
-			}
-			case `atom_disposal`: {
-				ingestDisposalEvent(store, event, applying)
-				break
-			}
-			case `atom_update`: {
-				ingestAtomUpdateEvent(store, event, applying)
-				break
-			}
-			case `selector_update`: {
-				ingestSelectorUpdateEvent(store, event, applying)
-				break
-			}
-			case `transaction_outcome`: {
-				ingestTransactionOutcomeEvent(store, event, applying)
-				break
+	timelineData.timeTraveling = action === `redo` ? `into_future` : `into_past`
+	try {
+		for (const event of events) {
+			switch (event.type) {
+				case `atom_creation`: {
+					ingestCreationEvent(store, event, applying)
+					break
+				}
+				case `atom_disposal`: {
+					ingestDisposalEvent(store, event, applying)
+					break
+				}
+				case `atom_update`: {
+					ingestAtomUpdateEvent(store, event, applying)
+					break
+				}
+				case `selector_update`: {
+					ingestSelectorUpdateEvent(store, event, applying)
+					break
+				}
+				case `transaction_outcome`: {
+					ingestTransactionOutcomeEvent(store, event, applying)
+					break
+				}
 			}
 		}
+	} finally {
+		timelineData.timeTraveling = null
 	}
 
 	recordStoreChange(store, `timelines`, token.key)
-	timelineData.subject.next({
-		type: `timeline_update`,
-		event: action,
-		at: timelineData.at,
-		length: timelineData.history.length,
-	})
-	timelineData.timeTraveling = null
+	const errors: unknown[] = []
+	notifySubjectAndCollectErrors(
+		timelineData.subject,
+		{
+			type: `timeline_update`,
+			event: action,
+			at: timelineData.at,
+			length: timelineData.history.length,
+		},
+		errors,
+	)
+	throwCollectedNotificationErrors(errors, `Multiple timeline observers threw.`)
 	store.logger.info(
 		`⏸️`,
 		`timeline`,

@@ -9,7 +9,10 @@ import type { OpenOperation } from "../operation.ts"
 import { closeOperation, openOperation } from "../operation.ts"
 import type { WritableFamily } from "../state-types.ts"
 import { type Store, withdraw } from "../store/index.ts"
-import { throwCollectedNotificationErrors } from "../transaction/transaction-notification-batch.ts"
+import {
+	flushSelectorNotifications,
+	throwCollectedNotificationErrors,
+} from "../transaction/transaction-notification-batch.ts"
 import { dispatchOrDeferStateUpdate } from "./dispatch-state-update.ts"
 import { resetAtomOrSelector } from "./reset-atom-or-selector.ts"
 import { RESET_STATE } from "./reset-in-store.ts"
@@ -143,10 +146,9 @@ export function operateOnStore<T, TT extends T, K extends Canonical, E>(
 	} finally {
 		if (notificationErrors) {
 			try {
+				flushSelectorNotifications(target, notificationErrors)
+			} finally {
 				closeOperation(target)
-			} catch (error) {
-				// A deferred write can also fail while the operation closes.
-				notificationErrors.push(error)
 			}
 		}
 	}

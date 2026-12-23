@@ -21,7 +21,10 @@ export function setSelector<T>(
 		case `writable_pure_selector`:
 			oldValue = readOrComputeValue(target, selector, `mut`)
 			newValue = become(next, oldValue)
-			newValue = writeToCache(target, selector, newValue)
+			// Root updates during a setter must not publish the proposed value
+			// before we know which writes succeeded.
+			if (target.operation.notificationErrors)
+				target.operation.pendingSelectorNotifications ??= new Map()
 			break
 		case `writable_held_selector`:
 			constant = selector.const
@@ -31,15 +34,21 @@ export function setSelector<T>(
 	}
 
 	target.logger.info(`⭐`, type, key, `setting to`, newValue)
-	markDone(target, key)
+	if (type === `writable_held_selector`) markDone(target, key)
 	try {
 		selector.setSelf(newValue)
+		target.operation.pendingSelectorNotifications?.delete(key)
 	} catch (error) {
 		// A setter may have committed some of its writes. Read the actual
 		// dependencies next time instead of keeping the proposed value.
 		target.operation.done.delete(key)
+		target.operation.prev.set(key, oldValue)
 		deleteCachedValue(target, key)
 		throw error
+	}
+	if (type === `writable_pure_selector`) {
+		newValue = writeToCache(target, selector, newValue)
+		markDone(target, key)
 	}
 	return { oldValue, newValue }
 }

@@ -4,6 +4,8 @@ import type { Store } from "./store/index.ts"
 import { isChildStore } from "./transaction/is-root-store.ts"
 import { notifySubjectAndCollectErrors } from "./transaction/transaction-notification-batch.ts"
 
+export type SelectorFailure = { error: unknown; reported: boolean }
+
 export type OperationProgress =
 	| OpenOperation<any>
 	| {
@@ -17,7 +19,8 @@ export type OpenOperation<
 	done: Set<string>
 	prev: Map<string, any>
 	notificationErrors?: unknown[]
-	failedRecomputations?: Set<string>
+	failedRecomputations?: Map<string, SelectorFailure>
+	pendingSelectorNotifications?: Map<string, () => void>
 	timestamp: number
 	subEvents: (AtomUpdateEvent<any> | AtomCreationEvent<any>)[]
 }

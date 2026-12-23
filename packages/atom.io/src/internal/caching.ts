@@ -3,6 +3,7 @@ import { Future } from "atom.io/foundations/future"
 import { Tracker, type Transceiver } from "./mutable/index.ts"
 import { closeOperation, openOperation } from "./operation.ts"
 import { safeCompute } from "./safe-compute.ts"
+import { updateRootSubscriptions } from "./selector/update-root-subscriptions.ts"
 import {
 	evictDownstreamFromAtom,
 	evictDownstreamFromSelector,
@@ -13,7 +14,9 @@ import { recordFutureActivity, recordStoreChange } from "./store-observation.ts"
 import { isChildStore } from "./transaction/index.ts"
 import {
 	deferTransactionFutureRecomputation,
+	failedRecomputations,
 	notifyResolvedFuture,
+	recordSelectorFailure,
 	retainTransactionPreviousValue,
 	throwCollectedNotificationErrors,
 } from "./transaction/transaction-notification-batch.ts"
@@ -173,6 +176,8 @@ export function readFromCache<T, E>(
 }
 
 export function evictCachedValue(target: Store, key: string): void {
+	// A corrective write during commit permits a fresh evaluation.
+	failedRecomputations(target)?.delete(key)
 	const currentValue = target.valueMap.get(key)
 	if (currentValue instanceof Future) {
 		if (isChildStore(target) && !target.valueMap.hasOwn(key)) {
@@ -198,6 +203,7 @@ export function evictCachedValue(target: Store, key: string): void {
 				// A late resolution of the old Future must not restore a stale value.
 				if (target.valueMap.get(key) === currentValue)
 					deleteCachedValue(target, key)
+				if (selector) updateRootSubscriptions(target, selector)
 				throw error
 			}
 		}
@@ -207,9 +213,8 @@ export function evictCachedValue(target: Store, key: string): void {
 		} catch (error) {
 			if (!target.operation.open || !target.operation.notificationErrors)
 				throw error
-			target.operation.notificationErrors.push(error)
-			target.operation.failedRecomputations ??= new Set()
-			target.operation.failedRecomputations.add(key)
+			if (recordSelectorFailure(target, key, error))
+				target.operation.notificationErrors.push(error)
 		}
 		return
 	}

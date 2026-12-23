@@ -70,7 +70,29 @@ export function operateOnStore<T, TT extends T, K extends Canonical, E>(
 
 	const action = value === RESET_STATE ? `reset` : `set`
 
+	if (`counterfeit` in token && `family` in token) {
+		const subKey = token.family.subKey
+		const disposal = store.disposalTraces.buffer.find(
+			(item) => item?.key === subKey,
+		)
+		store.logger.error(
+			`❌`,
+			token.type,
+			token.key,
+			`could not be`,
+			action,
+			`because key`,
+			subKey,
+			`is not allocated.`,
+			disposal
+				? `this key was previously disposed:${disposal.trace}`
+				: `(no previous disposal trace found)`,
+		)
+		return
+	}
+
 	let target: Store & { operation: OpenOperation }
+	let notificationErrors: unknown[] | undefined
 
 	if (opMode === OWN_OP) {
 		const result = openOperation(store, token)
@@ -95,61 +117,44 @@ export function operateOnStore<T, TT extends T, K extends Canonical, E>(
 			return
 		}
 		target = result
+		notificationErrors = []
+		target.operation.notificationErrors = notificationErrors
 	} else {
 		target = store as Store & { operation: OpenOperation }
 	}
 
-	if (`counterfeit` in token && `family` in token) {
-		const subKey = token.family.subKey
-		const disposal = store.disposalTraces.buffer.find(
-			(item) => item?.key === subKey,
-		)
-		store.logger.error(
-			`❌`,
-			token.type,
-			token.key,
-			`could not be`,
-			action,
-			`because key`,
-			subKey,
-			`is not allocated.`,
-			disposal
-				? `this key was previously disposed:${disposal.trace}`
-				: `(no previous disposal trace found)`,
-		)
-		return
-	}
-
-	const errors: unknown[] | undefined = opMode === OWN_OP ? [] : undefined
 	try {
 		const state = withdraw(target, token)
-		const protoUpdate =
-			value === RESET_STATE
-				? resetAtomOrSelector(target, state)
-				: setAtomOrSelector(target, state, value)
+		let protoUpdate: ProtoUpdate<E | T>
+		if (value === RESET_STATE) {
+			protoUpdate = resetAtomOrSelector(target, state)
+		} else {
+			protoUpdate = setAtomOrSelector(target, state, value)
+		}
+
+		const isNewlyCreated = Boolean(brandNewToken)
 		dispatchOrDeferStateUpdate(
 			target,
 			state,
 			protoUpdate,
-			Boolean(brandNewToken),
+			isNewlyCreated,
 			family,
 		)
 	} catch (error) {
-		if (!errors) throw error
-		errors.push(error)
+		if (!notificationErrors) throw error
+		notificationErrors.push(error)
 	} finally {
-		if (errors) {
-			flushSelectorNotifications(target, errors)
+		if (notificationErrors) {
 			try {
+				flushSelectorNotifications(target, notificationErrors)
+			} finally {
 				closeOperation(target)
-			} catch (error) {
-				errors.push(error)
 			}
 		}
 	}
-	if (errors) {
+	if (notificationErrors) {
 		throwCollectedNotificationErrors(
-			errors,
+			notificationErrors,
 			`Multiple errors occurred during the state update.`,
 		)
 	}

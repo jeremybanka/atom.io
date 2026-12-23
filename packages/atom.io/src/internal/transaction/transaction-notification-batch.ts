@@ -2,7 +2,8 @@ import type { StateUpdate } from "atom.io"
 import type { Subject } from "atom.io/foundations/subject"
 
 import { isPrimitive } from "../is-primitive.ts"
-import type { OpenOperation } from "../operation.ts"
+import type { OpenOperation, SelectorFailure } from "../operation.ts"
+import { getSelectorDependencyKeys } from "../selector/get-selector-dependency-keys.ts"
 import {
 	ROOTS_CHANGED,
 	updateRootSubscriptions,
@@ -17,6 +18,7 @@ type DeferredStateNotification = {
 
 type TransactionNotificationBatch = {
 	phase: `collecting` | `state` | `selector`
+	failedRecomputations?: Map<string, SelectorFailure>
 	readonly previousValues: Map<string, unknown>
 	readonly selectorNotifications: Map<string, () => void>
 	readonly stateNotifications: Map<string, DeferredStateNotification>
@@ -122,6 +124,59 @@ export function flushSelectorNotifications(
 	}
 }
 
+function currentOperation(store: Store): OpenOperation | undefined {
+	return store.operation.open
+		? store.operation
+		: resolvedFutureNotifications.get(store)
+}
+
+export function failedRecomputations(
+	store: Store,
+): Map<string, SelectorFailure> | undefined {
+	const context =
+		transactionNotificationBatches.get(store) ?? currentOperation(store)
+	return context?.failedRecomputations
+}
+
+// Keep each failed evaluation until its next invalidation. Nested readers can
+// encounter a dependency first, before its own subscription runs.
+export function rememberSelectorFailure(
+	store: Store,
+	key: string,
+	error: unknown,
+): SelectorFailure | undefined {
+	const context =
+		transactionNotificationBatches.get(store) ?? currentOperation(store)
+	if (!context) return undefined
+	const failures = (context.failedRecomputations ??= new Map())
+	const previous = failures.get(key)
+	if (previous) return previous
+	if (failures.size > 0) {
+		for (const dependency of getSelectorDependencyKeys(store, key)) {
+			const failure = failures.get(dependency)
+			if (failure && Object.is(failure.error, error)) {
+				failures.set(key, failure)
+				return failure
+			}
+		}
+	}
+	const failure = { error, reported: false }
+	failures.set(key, failure)
+	return failure
+}
+
+export function recordSelectorFailure(
+	store: Store,
+	key: string,
+	error: unknown,
+): boolean {
+	const failure = rememberSelectorFailure(store, key, error)
+	if (!failure) return true
+	if (failure.reported) return false
+	failure.reported = true
+	return true
+}
+
 export function deferTransactionFutureRecomputation(
 	store: Store,
 	selectorKey: string,
@@ -193,7 +248,9 @@ export function notifyStateUpdate(
 		state.type !== `atom` &&
 		state.type !== `mutable_atom` &&
 		!(ROOTS_CHANGED in value)
-	const errors = transactionNotificationErrors.get(store)
+	const errors =
+		transactionNotificationErrors.get(store) ??
+		currentOperation(store)?.notificationErrors
 	if (!errors) {
 		if (updateRoots) updateRootSubscriptions(store, state)
 		state.subject.next(value)
@@ -223,10 +280,12 @@ export function notifySubjectAndCollectErrors<T>(
 
 export function throwCollectedNotificationErrors(
 	errors: unknown[],
-	message: string = `Transaction committed, but multiple observers threw.`,
+	message = `Transaction committed, but multiple observers threw.`,
 ): void {
 	if (errors.length === 1) throw errors[0]
-	if (errors.length > 1) throw new AggregateError(errors, message)
+	if (errors.length > 1) {
+		throw new AggregateError(errors, message)
+	}
 }
 
 export function flushTransactionNotificationBatch(store: Store): unknown[] {
@@ -235,13 +294,12 @@ export function flushTransactionNotificationBatch(store: Store): unknown[] {
 	if (!batch) return errors
 
 	try {
-		for (const recompute of transactionFutureRecomputations
-			.get(store)
-			?.values() ?? []) {
+		const recomputations = transactionFutureRecomputations.get(store)
+		for (const [key, recompute] of recomputations ?? []) {
 			try {
 				recompute()
 			} catch (error) {
-				errors.push(error)
+				if (recordSelectorFailure(store, key, error)) errors.push(error)
 			}
 		}
 		batch.phase = `state`

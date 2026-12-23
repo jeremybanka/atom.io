@@ -1,4 +1,4 @@
-import { writeToCache } from "../caching.ts"
+import { deleteCachedValue, writeToCache } from "../caching.ts"
 import { readOrComputeValue } from "../get-state/index.ts"
 import { markDone, type OpenOperation } from "../operation.ts"
 import type { WritableSelector } from "../state-types.ts"
@@ -27,7 +27,14 @@ export function setSelector<T>(
 		// Keep selector observers on the pre-write value until the setter's
 		// writes settle. This includes writes made before a thrown error.
 		target.operation.pendingSelectorNotifications ??= new Map()
-		selector.setSelf(proposal)
+		try {
+			selector.setSelf(proposal)
+		} catch (error) {
+			target.operation.done.delete(key)
+			target.operation.prev.set(key, oldValue)
+			deleteCachedValue(target, key)
+			throw error
+		}
 		// An async getter would put a completed write back into a loading state.
 		// Synchronous selectors derive their result lazily from the final roots.
 		let newValue = proposal
@@ -43,6 +50,13 @@ export function setSelector<T>(
 	become(next, constant)
 	target.logger.info(`⭐`, type, key, `setting to`, constant)
 	markDone(target, key)
-	selector.setSelf(constant)
+	try {
+		selector.setSelf(constant)
+	} catch (error) {
+		target.operation.done.delete(key)
+		target.operation.prev.set(key, constant)
+		deleteCachedValue(target, key)
+		throw error
+	}
 	return { oldValue: constant, newValue: constant }
 }

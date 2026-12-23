@@ -37,11 +37,14 @@ export function createReadonlyHeldSelector<T extends object>(
 
 	const getFrom = (innerTarget: Store) => {
 		clearSelectorDependencies(innerTarget, key)
-		options.get({ get, find, json, relations }, constant)
-		writeToCache(innerTarget, readonlySelector, constant)
-		store.logger.info(`✨`, type, key, `=`, constant)
-		covered.clear()
-		return constant
+		try {
+			options.get({ get, find, json, relations }, constant)
+			writeToCache(innerTarget, readonlySelector, constant)
+			store.logger.info(`✨`, type, key, `=`, constant)
+			return constant
+		} finally {
+			covered.clear()
+		}
 	}
 
 	const readonlySelector: ReadonlyHeldSelector<T> = {

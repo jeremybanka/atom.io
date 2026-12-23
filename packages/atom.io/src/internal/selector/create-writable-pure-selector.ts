@@ -27,19 +27,22 @@ export function createWritablePureSelector<T, K extends Canonical, E>(
 	store.logger.info(`🔨`, type, key, `is being created`)
 
 	const setterToolkit = registerSelector(target, type, key, covered)
-	const { find, get, json, relations } = setterToolkit
-	const getterToolkit = { find, get, json, relations }
+	const toolkitFor = (innerTarget: Store) =>
+		innerTarget === target
+			? setterToolkit
+			: registerSelector(innerTarget, type, key, new Set())
 
 	const getFrom = (innerTarget: Store): E | T => {
 		clearSelectorDependencies(innerTarget, key)
-		const value = options.get(getterToolkit)
-		store.logger.info(`✨`, type, key, `=`, value)
 		covered.clear()
+		const { find, get, json, relations } = toolkitFor(innerTarget)
+		const value = options.get({ find, get, json, relations })
+		store.logger.info(`✨`, type, key, `=`, value)
 		return value
 	}
 
 	const setSelf = (newValue: T): void => {
-		options.set(setterToolkit, newValue)
+		options.set(toolkitFor(newest(target)), newValue)
 	}
 
 	const mySelector: WritablePureSelector<T, E> = {

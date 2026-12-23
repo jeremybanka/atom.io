@@ -440,7 +440,7 @@ Sizes are exact minified and level-9 gzip JavaScript byte counts. Declarations, 
 
 | Recipe                        | Entry                         | Minified JS |   Gzip JS |
 | ----------------------------- | ----------------------------- | ----------: | --------: |
-| Interactive app with debugger | `tonnage-recipes/debugger.ts` | 1,086,967 B | 330,222 B |
+| Interactive app with debugger | `tonnage-recipes/debugger.ts` | 1,087,805 B | 330,432 B |
 
 Report maintained with [tonnage](https://github.com/jeremybanka/tonnage).
 

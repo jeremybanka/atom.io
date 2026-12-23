@@ -303,6 +303,8 @@ describe(`writable selector updates`, () => {
 		silo.setState(countAtom, 6)
 		expect.soft(silo.getState(proxySelector)).toBe(6)
 		expect(consume).toHaveBeenLastCalledWith({ oldValue: 5, newValue: 6 })
+		silo.setState(countAtom, 7)
+		expect(consume).toHaveBeenLastCalledWith({ oldValue: 6, newValue: 7 })
 	})
 
 	it(`allows unrelated writes after an unsubscribed selector gets invalid input`, () => {
@@ -331,6 +333,90 @@ describe(`writable selector updates`, () => {
 		expect(silo.getState(otherAtom)).toBe(2)
 	})
 
+	it(`reports a downstream getter failure once and accepts subsequent writes`, () => {
+		const { silo, countAtom } = fixture()
+		const otherAtom = silo.atom<number>({ key: `other`, default: 0 })
+		const failure = new Error(`invalid count`)
+		const compute = vi.fn((count: number) => {
+			if (count === 1) throw failure
+			return count
+		})
+		const proxySelector = silo.selector<number>({
+			key: `proxy`,
+			get: ({ get }) => compute(get(countAtom)),
+			set: ({ set }, value) => {
+				set(countAtom, value)
+			},
+		})
+		const doubledSelector = silo.selector<number>({
+			key: `doubled`,
+			get: ({ get }) => get(proxySelector) * 2,
+		})
+		silo.subscribe(doubledSelector, vi.fn())
+		silo.subscribe(countAtom, () => {
+			silo.setState(otherAtom, 7)
+		})
+
+		expect(() => {
+			silo.setState(proxySelector, 1)
+		}).toThrow(failure)
+		expect(compute.mock.calls).toEqual([[0], [1]])
+		expect(silo.getState(otherAtom)).toBe(7)
+		silo.setState(otherAtom, 8)
+		expect(silo.getState(otherAtom)).toBe(8)
+	})
+
+	it(`publishes committed object writes to direct and downstream subscribers after a throw`, () => {
+		const { silo, countAtom } = fixture()
+		const failure = new Error(`count exceeds limit`)
+		const cappedSelector = silo.selector<{ count: number }>({
+			key: `capped`,
+			get: ({ get }) => ({ count: get(countAtom) }),
+			set: ({ set }, { count }) => {
+				set(countAtom, Math.min(count, 3))
+				if (count > 3) throw failure
+			},
+		})
+		const doubledSelector = silo.selector<number>({
+			key: `doubled`,
+			get: ({ get }) => get(cappedSelector).count * 2,
+		})
+		const direct = vi.fn()
+		const downstream = vi.fn()
+		silo.subscribe(cappedSelector, direct)
+		silo.subscribe(doubledSelector, downstream)
+
+		expect(() => {
+			silo.setState(cappedSelector, { count: 10 })
+		}).toThrow(failure)
+		expect(direct).toHaveBeenCalledExactlyOnceWith({
+			oldValue: { count: 0 },
+			newValue: { count: 3 },
+		})
+		expect(downstream).toHaveBeenCalledExactlyOnceWith({
+			oldValue: 0,
+			newValue: 6,
+		})
+		silo.setState(countAtom, 2)
+		expect(silo.getState(doubledSelector)).toBe(4)
+	})
+
+	it(`stays silent when a setter declines a change`, () => {
+		const { silo, countAtom } = fixture()
+		const positiveSelector = silo.selector<number>({
+			key: `positive`,
+			get: ({ get }) => get(countAtom),
+			set: ({ set }, value) => {
+				if (value > 0) set(countAtom, value)
+			},
+		})
+		const consume = vi.fn()
+		silo.subscribe(positiveSelector, consume)
+		silo.setState(positiveSelector, -1)
+		expect(silo.getState(positiveSelector)).toBe(0)
+		expect(consume).not.toHaveBeenCalled()
+	})
+
 	it(`updates a downstream selector with both writes made by its source setter`, () => {
 		const { silo } = fixture()
 		const firstAtom = silo.atom<string>({ key: `first`, default: `Grace` })
@@ -354,10 +440,65 @@ describe(`writable selector updates`, () => {
 		silo.setState(fullNameSelector, `Ada Lovelace`)
 		expect(silo.getState(fullNameSelector)).toBe(`Ada Lovelace`)
 		expect.soft(silo.getState(greetingSelector)).toBe(`Hi Ada Lovelace`)
+		expect(consume).toHaveBeenCalledTimes(1)
 		expect(consume).toHaveBeenLastCalledWith({
 			oldValue: `Hi Grace Hopper`,
 			newValue: `Hi Ada Lovelace`,
 		})
+	})
+
+	it(`discards a selector result read between two writes in the same setter`, () => {
+		const { silo, countAtom } = fixture()
+		const otherAtom = silo.atom<number>({ key: `other`, default: 0 })
+		const sumSelector = silo.selector<number>({
+			key: `sum`,
+			get: ({ get }) => get(countAtom) + get(otherAtom),
+			set: ({ set }, sum) => {
+				set(countAtom, sum / 2)
+				set(otherAtom, sum / 2)
+			},
+		})
+		const consume = vi.fn()
+		silo.subscribe(sumSelector, consume)
+		silo.subscribe(countAtom, () => {
+			silo.getState(sumSelector)
+		})
+
+		silo.setState(sumSelector, 10)
+		expect(silo.getState(sumSelector)).toBe(10)
+		expect(consume).toHaveBeenCalledExactlyOnceWith({
+			oldValue: 0,
+			newValue: 10,
+		})
+	})
+
+	it(`preserves both setter and deferred write failures during publication`, () => {
+		const { silo, countAtom } = fixture()
+		const original = new Error(`setter failed`)
+		const deferred = new Error(`deferred write failed`)
+		const proxySelector = silo.selector<number>({
+			key: `proxy`,
+			get: ({ get }) => get(countAtom),
+			set: ({ set }, value) => {
+				set(countAtom, value)
+				throw original
+			},
+		})
+		silo.subscribe(proxySelector, () => {
+			silo.setState(countAtom, () => {
+				throw deferred
+			})
+		})
+
+		expect(() => {
+			silo.setState(proxySelector, 5)
+		}).toThrow(
+			expect.objectContaining({
+				name: `AggregateError`,
+				errors: [original, deferred],
+			}),
+		)
+		expect(silo.getState(countAtom)).toBe(5)
 	})
 
 	it(`makes a primitive written to an async selector immediately available`, async () => {
@@ -375,6 +516,42 @@ describe(`writable selector updates`, () => {
 		silo.setState(asyncSelector, 5)
 		expect(silo.getState(valueAtom)).toBe(5)
 		expect(silo.getState(asyncSelector)).toBe(5)
+
+		const writeTransaction = silo.transaction<() => Loadable<number>>({
+			key: `write`,
+			do: ({ get, set }) => {
+				set(asyncSelector, 6)
+				return get(asyncSelector)
+			},
+		})
+		expect(silo.runTransaction(writeTransaction)()).toBe(6)
+	})
+
+	it(`keeps an aborted async read out of the parent's synchronous writes`, () => {
+		const { silo, countAtom } = fixture()
+		const proxySelector = silo.selector<Loadable<number>>({
+			key: `proxy`,
+			get: ({ get }) => {
+				const count = get(countAtom)
+				return count === 1 ? Promise.resolve(count) : count
+			},
+			set: ({ set }, value) => {
+				if (typeof value === `number`) set(countAtom, Math.min(value, 3))
+			},
+		})
+		expect(silo.getState(proxySelector)).toBe(0)
+		const abortTransaction = silo.transaction<() => void>({
+			key: `abort`,
+			do: ({ get, set }) => {
+				set(countAtom, 1)
+				expect(get(proxySelector)).toBeInstanceOf(Promise)
+				throw new Error(`abort`)
+			},
+		})
+		expect(silo.runTransaction(abortTransaction)).toThrow(`abort`)
+
+		silo.setState(proxySelector, 10)
+		expect(silo.getState(proxySelector)).toBe(3)
 	})
 
 	it(`notifies subscribers of a source write that landed before the setter threw`, () => {

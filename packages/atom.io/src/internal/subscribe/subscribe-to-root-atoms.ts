@@ -18,12 +18,6 @@ export function subscribeToRootDependency(
 		`${selector.type}:${selector.key}:${arbitrary()}`,
 		(atomChange) => {
 			if (
-				target.operation.open &&
-				target.operation.settingSelectors?.has(selector.key)
-			) {
-				return
-			}
-			if (
 				deferTransactionSelectorNotification(target, selector.key, () => {
 					notifySelectorUpdate(target, selector, atom, atomChange)
 				})

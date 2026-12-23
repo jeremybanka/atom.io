@@ -95,10 +95,31 @@ export function deferTransactionSelectorNotification(
 	selectorKey: string,
 	notify: () => void,
 ): boolean {
+	if (store.operation.open && store.operation.pendingSelectorNotifications) {
+		store.operation.pendingSelectorNotifications.set(selectorKey, notify)
+		return true
+	}
 	const batch = transactionNotificationBatches.get(store)
 	if (batch?.phase !== `state`) return false
 	batch.selectorNotifications.set(selectorKey, notify)
 	return true
+}
+
+export function flushSelectorNotifications(
+	store: Store,
+	errors: unknown[],
+): void {
+	if (!store.operation.open) return
+	const pending = store.operation.pendingSelectorNotifications
+	if (!pending) return
+	delete store.operation.pendingSelectorNotifications
+	for (const notify of pending.values()) {
+		try {
+			notify()
+		} catch (error) {
+			errors.push(error)
+		}
+	}
 }
 
 export function deferTransactionFutureRecomputation(
@@ -200,14 +221,12 @@ export function notifySubjectAndCollectErrors<T>(
 	}
 }
 
-export function throwCollectedNotificationErrors(errors: unknown[]): void {
+export function throwCollectedNotificationErrors(
+	errors: unknown[],
+	message: string = `Transaction committed, but multiple observers threw.`,
+): void {
 	if (errors.length === 1) throw errors[0]
-	if (errors.length > 1) {
-		throw new AggregateError(
-			errors,
-			`Transaction committed, but multiple observers threw.`,
-		)
-	}
+	if (errors.length > 1) throw new AggregateError(errors, message)
 }
 
 export function flushTransactionNotificationBatch(store: Store): unknown[] {

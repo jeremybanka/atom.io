@@ -186,7 +186,7 @@ export function evictCachedValue(target: Store, key: string): void {
 		return
 	}
 	if (currentValue !== undefined || target.valueMap.has(key)) {
-		if (target.operation.open) {
+		if (target.operation.open && !target.operation.prev.has(key)) {
 			target.operation.prev.set(key, currentValue)
 		}
 		retainTransactionPreviousValue(target, key, currentValue)

@@ -9,6 +9,10 @@ import type { OpenOperation } from "../operation.ts"
 import { closeOperation, openOperation } from "../operation.ts"
 import type { WritableFamily } from "../state-types.ts"
 import { type Store, withdraw } from "../store/index.ts"
+import {
+	flushSelectorNotifications,
+	throwCollectedNotificationErrors,
+} from "../transaction/transaction-notification-batch.ts"
 import { dispatchOrDeferStateUpdate } from "./dispatch-state-update.ts"
 import { resetAtomOrSelector } from "./reset-atom-or-selector.ts"
 import { RESET_STATE } from "./reset-in-store.ts"
@@ -116,18 +120,37 @@ export function operateOnStore<T, TT extends T, K extends Canonical, E>(
 		return
 	}
 
-	const state = withdraw(target, token)
-	let protoUpdate: ProtoUpdate<E | T>
-	if (value === RESET_STATE) {
-		protoUpdate = resetAtomOrSelector(target, state)
-	} else {
-		protoUpdate = setAtomOrSelector(target, state, value)
+	const errors: unknown[] | undefined = opMode === OWN_OP ? [] : undefined
+	try {
+		const state = withdraw(target, token)
+		const protoUpdate =
+			value === RESET_STATE
+				? resetAtomOrSelector(target, state)
+				: setAtomOrSelector(target, state, value)
+		dispatchOrDeferStateUpdate(
+			target,
+			state,
+			protoUpdate,
+			Boolean(brandNewToken),
+			family,
+		)
+	} catch (error) {
+		if (!errors) throw error
+		errors.push(error)
+	} finally {
+		if (errors) {
+			flushSelectorNotifications(target, errors)
+			try {
+				closeOperation(target)
+			} catch (error) {
+				errors.push(error)
+			}
+		}
 	}
-
-	const isNewlyCreated = Boolean(brandNewToken)
-	dispatchOrDeferStateUpdate(target, state, protoUpdate, isNewlyCreated, family)
-
-	if (opMode === OWN_OP) {
-		closeOperation(target)
+	if (errors) {
+		throwCollectedNotificationErrors(
+			errors,
+			`Multiple errors occurred during the state update.`,
+		)
 	}
 }

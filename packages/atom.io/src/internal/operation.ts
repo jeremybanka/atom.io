@@ -14,7 +14,7 @@ export type OpenOperation<
 	open: true
 	token: R
 	done: Set<string>
-	settingSelectors?: Set<string>
+	pendingSelectorNotifications?: Map<string, () => void>
 	prev: Map<string, any>
 	timestamp: number
 	subEvents: (AtomUpdateEvent<any> | AtomCreationEvent<any>)[]

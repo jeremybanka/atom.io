@@ -186,6 +186,8 @@ later.
 
 A selector is also a reactive variable, but its value is derived from other atoms or selectors.
 
+When a dependency changes, a subscribed pure selector recomputes and tracks its new dependencies. If the result is the same primitive as before according to `Object.is`, it skips the subscriber callback. Switching between a primitive and an object or function always triggers the callback. Objects and functions can change while keeping the same reference, so they always trigger the callback too.
+
 <Exhibit src="core/selector/use-a-selector.ts" />
 
 In this example, we can see that by setting `dividendState` to a new value, the value of `quotientState` is automatically updated.

@@ -30,7 +30,16 @@ export function evictDownstreamFromAtom(
 			)
 		}
 		for (const downstreamKey of downstreamKeys) {
-			if (isDone(target, downstreamKey)) {
+			// An atom listener can read a selector between two writes in a setter.
+			// Invalidate that intermediate result before delivering the final one.
+			if (
+				isDone(target, downstreamKey) &&
+				!(
+					target.operation.open &&
+					target.operation.pendingSelectorNotifications &&
+					target.valueMap.has(downstreamKey)
+				)
+			) {
 				continue
 			}
 			evictCachedValue(target, downstreamKey)

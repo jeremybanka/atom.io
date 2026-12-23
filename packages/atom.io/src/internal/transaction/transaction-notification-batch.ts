@@ -1,9 +1,13 @@
 import type { StateUpdate } from "atom.io"
 import type { Subject } from "atom.io/foundations/subject"
 
+import { isPrimitive } from "../is-primitive.ts"
 import type { OpenOperation, SelectorFailure } from "../operation.ts"
 import { getSelectorDependencyKeys } from "../selector/get-selector-dependency-keys.ts"
-import { updateRootSubscriptions } from "../selector/update-root-subscriptions.ts"
+import {
+	ROOTS_CHANGED,
+	updateRootSubscriptions,
+} from "../selector/update-root-subscriptions.ts"
 import type { ReadableState } from "../state-types.ts"
 import type { Store } from "../store/index.ts"
 
@@ -201,7 +205,8 @@ export function recallTransactionPreviousValue(
 	stateKey: string,
 ): { found: boolean; value: unknown } {
 	const previousValues =
-		transactionNotificationBatches.get(store)?.previousValues
+		transactionNotificationBatches.get(store)?.previousValues ??
+		resolvedFutureNotifications.get(store)?.prev
 	return previousValues?.has(stateKey)
 		? { found: true, value: previousValues.get(stateKey) }
 		: { found: false, value: undefined }
@@ -225,19 +230,34 @@ export function notifyStateUpdate(
 	store: Store,
 	state: ReadableState<any, any>,
 	value: StateUpdate<any>,
+	hasPrevious: boolean = `oldValue` in value,
 ): void {
+	const { oldValue, newValue } = value
+	if (
+		(state.type === `readonly_pure_selector` ||
+			state.type === `writable_pure_selector`) &&
+		hasPrevious &&
+		Object.is(oldValue, newValue) &&
+		isPrimitive(newValue)
+	) {
+		if (!updateRootSubscriptions(store, state)) return
+		const rootsChanged = { ...value, [ROOTS_CHANGED]: true }
+		value = rootsChanged
+	}
+	const updateRoots =
+		state.type !== `atom` &&
+		state.type !== `mutable_atom` &&
+		!(ROOTS_CHANGED in value)
 	const errors =
 		transactionNotificationErrors.get(store) ??
 		currentOperation(store)?.notificationErrors
 	if (!errors) {
-		if (state.type !== `atom` && state.type !== `mutable_atom`)
-			updateRootSubscriptions(store, state)
+		if (updateRoots) updateRootSubscriptions(store, state)
 		state.subject.next(value)
 		return
 	}
 	try {
-		if (state.type !== `atom` && state.type !== `mutable_atom`)
-			updateRootSubscriptions(store, state)
+		if (updateRoots) updateRootSubscriptions(store, state)
 	} catch (error) {
 		errors.push(error)
 	}

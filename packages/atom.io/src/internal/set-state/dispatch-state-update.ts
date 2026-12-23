@@ -104,6 +104,13 @@ export function dispatchOrDeferStateUpdate<T, E>(
 		return /* bailing early here to avoid redundant update */
 	}
 	const { key, subject, type } = state
+	// The queued root notification will read the final getter result once.
+	if (
+		type === `writable_pure_selector` &&
+		target.operation.pendingSelectorNotifications?.has(key)
+	) {
+		return
+	}
 
 	let update: StateUpdate<T>
 	if (hasOldValue) {

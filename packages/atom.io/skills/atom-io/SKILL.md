@@ -16,6 +16,7 @@ These paths are relative to `docs/` in the installed package.
 - `pages/atom.io-react.md` and `pages/atom.io-solid.md` cover framework bindings.
 - `pages/you-dont-need-use-effect.md` maps common React effects to atom.io patterns.
 - `pages/remote-data.md` covers queries, RPC-backed state, and loading flows.
+- `pages/incremental-selectors.md` covers slow derived values and replacing held selectors. The selector option `const` is deprecated; do not use it in new code.
 - `pages/typesafe-router.md` covers typed routing with TreeTrunks.
 
 ## Work with loadables

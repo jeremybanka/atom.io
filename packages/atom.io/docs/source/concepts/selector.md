@@ -25,3 +25,7 @@ selector can be recomputed and its subscribers can observe the new value.
 
 Use selectors for derived views, formatted values, filtered collections, and
 other state that should not be stored separately from its source data.
+
+Return a new value from `get` instead of changing an existing object. Held selectors,
+declared with the `const` option, change one object in place and are deprecated.
+See [incremental selectors](/docs/incremental-selectors).

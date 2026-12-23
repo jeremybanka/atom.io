@@ -69,6 +69,95 @@ describe(`operation errors`, () => {
 		expect(silo.getState(otherAtom)).toBe(3)
 	})
 
+	it(`reports each failing selector once and finishes a transaction commit`, () => {
+		const { silo, countAtom } = fixture()
+		const pending = Promise.withResolvers<number>()
+		const pendingFailure = new Error(`pending`)
+		const syncFailure = new Error(`synchronous`)
+		const pendingSelector = silo.selector<Loadable<number>>({
+			key: `pending`,
+			get: ({ get }) => {
+				const count = get(countAtom)
+				if (count === 1) throw pendingFailure
+				return count === 0 ? pending.promise : count
+			},
+		})
+		const doubledSelector = silo.selector<number>({
+			key: `doubled`,
+			get: ({ get }) => {
+				const count = get(countAtom)
+				if (count === 1) throw syncFailure
+				return count * 2
+			},
+		})
+		const incrementTransaction = silo.transaction<() => void>({
+			key: `increment`,
+			do: ({ set }) => {
+				set(countAtom, (count) => count + 1)
+			},
+		})
+		const consumePending = vi.fn()
+		const consumeDoubled = vi.fn()
+		const consumeCommit = vi.fn()
+		silo.subscribe(pendingSelector, consumePending)
+		silo.subscribe(doubledSelector, consumeDoubled)
+		const stop = silo.subscribe(incrementTransaction, consumeCommit)
+		const increment = silo.runTransaction(incrementTransaction)
+
+		expect(increment).toThrow(
+			expect.objectContaining({
+				name: `AggregateError`,
+				errors: [pendingFailure, syncFailure],
+			}),
+		)
+		expect(silo.getState(countAtom)).toBe(1)
+		expect(consumeCommit).toHaveBeenCalledTimes(1)
+		expect(consumePending).not.toHaveBeenCalled()
+		expect(consumeDoubled).not.toHaveBeenCalled()
+
+		stop()
+		increment()
+		expect(consumeCommit).toHaveBeenCalledTimes(1)
+		expect(consumePending).toHaveBeenCalledExactlyOnceWith({
+			oldValue: undefined,
+			newValue: 2,
+		})
+		expect(consumeDoubled).toHaveBeenCalledExactlyOnceWith({
+			oldValue: undefined,
+			newValue: 4,
+		})
+	})
+
+	it(`settles history and runs later effects when an onRecord callback throws`, () => {
+		const { silo, countAtom } = fixture()
+		const failure = new Error(`onRecord`)
+		const historyTimeline = silo.timeline({
+			key: `history`,
+			scope: [countAtom],
+			effects: [
+				({ onRecord, cullUndoSteps }) => {
+					onRecord(() => {
+						throw failure
+					})
+					onRecord(() => {
+						cullUndoSteps(0)
+					})
+				},
+			],
+		})
+		const consume = vi.fn()
+		silo.subscribe(historyTimeline, consume)
+
+		expect(() => {
+			silo.setState(countAtom, 1)
+		}).toThrow(failure)
+		expect(silo.getState(countAtom)).toBe(1)
+		expect(silo.inspectTimeline(historyTimeline)).toEqual({ at: 0, length: 0 })
+		expect(consume).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining({ at: 0, length: 0 }),
+		)
+	})
+
 	it(`drains deferred writes before reporting a timeline subscriber error`, () => {
 		const { silo, countAtom } = fixture()
 		const otherAtom = silo.atom<number>({ key: `other`, default: 0 })

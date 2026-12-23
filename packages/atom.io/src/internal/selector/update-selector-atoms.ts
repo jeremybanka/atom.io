@@ -1,6 +1,5 @@
 import type { ReadableToken } from "atom.io"
 
-import { newest } from "../lineage.ts"
 import type { Store } from "../store/index.ts"
 import { traceRootSelectorAtoms } from "./trace-selector-atoms.ts"
 
@@ -15,10 +14,9 @@ export function updateSelectorAtoms(
 	dependency: ReadableToken<unknown, any, unknown>,
 	covered: Set<string>,
 ): void {
-	const target = newest(store)
 	const { type: dependencyType, key: dependencyKey } = dependency
 	if (dependencyType === `atom` || dependencyType === `mutable_atom`) {
-		target.selectorAtoms.set({
+		store.selectorAtoms.set({
 			selectorKey,
 			atomKey: dependencyKey,
 		})
@@ -39,7 +37,7 @@ export function updateSelectorAtoms(
 				.join(`, `)} ]`,
 		)
 		for (const { key: atomKey } of rootKeys.values()) {
-			target.selectorAtoms = target.selectorAtoms.set({
+			store.selectorAtoms = store.selectorAtoms.set({
 				selectorKey,
 				atomKey,
 			})

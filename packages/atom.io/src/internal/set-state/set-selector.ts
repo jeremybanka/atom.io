@@ -1,6 +1,7 @@
 import { writeToCache } from "../caching.ts"
 import { readOrComputeValue } from "../get-state/index.ts"
 import { markDone, type OpenOperation } from "../operation.ts"
+import { heldValue } from "../selector/held-value.ts"
 import type { WritableSelector } from "../state-types.ts"
 import type { Store } from "../store/index.ts"
 import { become } from "./become.ts"
@@ -24,7 +25,7 @@ export function setSelector<T>(
 			newValue = writeToCache(target, selector, newValue)
 			break
 		case `writable_held_selector`:
-			constant = selector.const
+			constant = heldValue(target, selector)
 			become(next, constant)
 			oldValue = constant
 			newValue = constant
@@ -32,6 +33,6 @@ export function setSelector<T>(
 
 	target.logger.info(`⭐`, type, key, `setting to`, newValue)
 	markDone(target, key)
-	selector.setSelf(newValue)
+	selector.setSelf(newValue, target)
 	return { oldValue, newValue }
 }

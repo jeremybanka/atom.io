@@ -11,8 +11,7 @@ import type { ReadonlyPureSelector } from "../state-types.ts"
 import type { Store } from "../store/index.ts"
 import { recordStoreChange, StateSubject } from "../store-observation.ts"
 import type { RootStore } from "../transaction/index.ts"
-import { clearSelectorDependencies } from "./clear-selector-dependencies.ts"
-import { registerSelector } from "./register-selector.ts"
+import { selectorToolkits } from "./selector-toolkits.ts"
 
 export function createReadonlyPureSelector<T, K extends Canonical, E>(
 	store: Store,
@@ -21,24 +20,14 @@ export function createReadonlyPureSelector<T, K extends Canonical, E>(
 ): ReadonlyPureSelectorToken<T, K, E> {
 	const target = newest(store)
 	const subject = new StateSubject<StateUpdate<E | T>>(store, options.key)
-	const covered = new Set<string>()
 	const key = options.key
 	const type = `readonly_pure_selector` as const
 	store.logger.info(`🔨`, type, key, `is being created`)
 
-	const { get, find, json, relations } = registerSelector(
-		target,
-		type,
-		key,
-		covered,
-	)
-
-	const getFrom = () => {
-		const innerTarget = newest(store)
-		clearSelectorDependencies(innerTarget, key)
-		const value = options.get({ get, find, json, relations })
+	const tools = selectorToolkits(target, type, key)
+	const getFrom = (innerTarget: Store) => {
+		const value = options.get(tools.reader(innerTarget))
 		store.logger.info(`✨`, type, key, `=`, value)
-		covered.clear()
 		return value
 	}
 

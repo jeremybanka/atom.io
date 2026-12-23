@@ -340,6 +340,55 @@ describe(`transaction reads`, () => {
 		expect(silo.getState(heldSelector)).toBe(original)
 	})
 
+	it(`isolates writable held objects across nested transactions and retains the root instance`, () => {
+		const { silo, countAtom } = fixture()
+		class Counter {
+			public data = { count: 0 }
+			public update(count: number): void {
+				this.data.count = count
+			}
+		}
+		const heldSelector = silo.selector<Counter>({
+			key: `held`,
+			const: new Counter(),
+			get: ({ get }, self) => {
+				self.update(get(countAtom))
+			},
+			set: ({ set }, self) => {
+				set(countAtom, self.data.count)
+			},
+		})
+		const original = silo.getState(heldSelector)
+		const changeTransaction = silo.transaction<() => void>({
+			key: `change`,
+			do: ({ get, set }) => {
+				const previous = get(heldSelector)
+				set(heldSelector, (self) => {
+					self.update(5)
+					return self
+				})
+				expect(get(heldSelector)).toBe(previous)
+				expect(get(countAtom)).toBe(5)
+				expect(original.data.count).toBe(0)
+			},
+		})
+		const abortTransaction = silo.transaction<() => void>({
+			key: `abort`,
+			do: ({ get, run }) => {
+				run(changeTransaction)()
+				expect(get(heldSelector).data.count).toBe(5)
+				throw new Error(`abort`)
+			},
+		})
+
+		expect(silo.runTransaction(abortTransaction)).toThrow(`abort`)
+		expect(original.data.count).toBe(0)
+		expect(silo.getState(countAtom)).toBe(0)
+		silo.runTransaction(changeTransaction)()
+		expect(silo.getState(heldSelector)).toBe(original)
+		expect(original.data.count).toBe(5)
+	})
+
 	it(`keeps a nested async selector from notifying subscribers after abort`, async () => {
 		const { silo, countAtom } = fixture()
 		const ready = Promise.withResolvers<void>()
@@ -385,11 +434,16 @@ describe(`transaction reads`, () => {
 			key: `doubled`,
 			get: ({ get }) => get(countAtom) * 2,
 		})
+		const outerSelector = silo.selector<number>({
+			key: `outer`,
+			get: ({ get }) => get(doubledSelector) + 1,
+		})
 		const abortTransaction = silo.transaction<() => void>({
 			key: `abort`,
 			do: ({ set }) => {
 				set(countAtom, 5)
 				silo.getState(doubledSelector)
+				silo.getState(outerSelector)
 				throw new Error(`abort`)
 			},
 		})
@@ -397,6 +451,35 @@ describe(`transaction reads`, () => {
 		expect(silo.runTransaction(abortTransaction)).toThrow(`abort`)
 		expect(silo.getState(countAtom)).toBe(0)
 		expect(silo.getState(doubledSelector)).toBe(0)
+		expect(silo.getState(outerSelector)).toBe(1)
+		const consume = vitest.fn()
+		const stop = silo.subscribe(outerSelector, consume)
+		silo.setState(countAtom, 7)
+		stop()
+		expect(consume).toHaveBeenCalledExactlyOnceWith({
+			oldValue: 1,
+			newValue: 15,
+		})
+	})
+
+	it(`keeps a nested lazy initialization private until the outer transaction commits`, () => {
+		let initializations = 0
+		const { silo, countAtom } = fixture(() => ++initializations)
+		const readTransaction = silo.transaction<() => number>({
+			key: `read`,
+			do: ({ get }) => get(countAtom),
+		})
+		const abortTransaction = silo.transaction<() => void>({
+			key: `abort`,
+			do: ({ get, run }) => {
+				expect(run(readTransaction)()).toBe(1)
+				expect(get(countAtom)).toBe(1)
+				throw new Error(`abort`)
+			},
+		})
+
+		expect(silo.runTransaction(abortTransaction)).toThrow(`abort`)
+		expect(silo.getState(countAtom)).toBe(2)
 	})
 
 	it.each([`atom`, `selector`] as const)(

@@ -10,8 +10,8 @@ import type { WritableHeldSelector } from "../state-types.ts"
 import type { Store } from "../store/index.ts"
 import { recordStoreChange, StateSubject } from "../store-observation.ts"
 import type { RootStore } from "../transaction/index.ts"
-import { clearSelectorDependencies } from "./clear-selector-dependencies.ts"
-import { registerSelector } from "./register-selector.ts"
+import { heldValue } from "./held-value.ts"
+import { selectorToolkits } from "./selector-toolkits.ts"
 
 export function createWritableHeldSelector<T extends object>(
 	store: Store,
@@ -23,26 +23,20 @@ export function createWritableHeldSelector<T extends object>(
 		store,
 		options.key,
 	)
-	const covered = new Set<string>()
-	const { key, const: constant } = options
+	const { key } = options
 	const type = `writable_held_selector` as const
 	store.logger.info(`🔨`, type, key, `is being created`)
 
-	const setterToolkit = registerSelector(target, type, key, covered)
-	const { find, get, json, relations } = setterToolkit
-	const getterToolkit = { find, get, json, relations }
-
-	const getFrom = (innerTarget: Store): T => {
-		clearSelectorDependencies(innerTarget, key)
-		options.get(getterToolkit, constant)
-		writeToCache(innerTarget, mySelector, constant)
-		store.logger.info(`✨`, type, key, `=`, constant)
-		covered.clear()
-		return constant
+	const tools = selectorToolkits(target, type, key)
+	const getFrom = (innerTarget: Store) => {
+		const value = heldValue(innerTarget, mySelector)
+		options.get(tools.reader(innerTarget), value)
+		writeToCache(innerTarget, mySelector, value)
+		store.logger.info(`✨`, type, key, `=`, value)
+		return value
 	}
-
-	const setSelf = (): void => {
-		options.set(setterToolkit, constant)
+	const setSelf = (newValue: T, innerTarget: Store = target): void => {
+		options.set(tools.writer(innerTarget), newValue)
 	}
 
 	const mySelector: WritableHeldSelector<T> = {

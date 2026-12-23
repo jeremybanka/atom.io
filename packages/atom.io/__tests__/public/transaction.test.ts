@@ -1,4 +1,4 @@
-import type { TransactionOutcomeEvent } from "atom.io"
+import type { Loadable, TransactionOutcomeEvent } from "atom.io"
 import {
 	atom,
 	atomFamily,
@@ -112,6 +112,49 @@ describe(`transaction`, () => {
 		runTransaction(add_count_plus_some_valueTransaction)(777)
 		expect(getState(findState(countPlusSomeValueSelectors, 777))).toEqual(778)
 	})
+	it.each([
+		[`direct`, 10, 14],
+		[`cached`, 11, 15],
+		[`fresh`, 11, 15],
+		[`read-only`, 3, 15],
+		[`aborted`, 3, 15],
+	] as const)(
+		`keeps %s selector reads consistent across a transaction`,
+		(scenario, oldValue, newValue) => {
+			const countAtom = atom<number>({ key: `count`, default: 1 })
+			const doubledSelector = selector<number>({
+				key: `doubled`,
+				get: ({ get }) => get(countAtom) * 2,
+			})
+			const labelSelector = selector<number>({
+				key: `label`,
+				get: ({ get }) => get(doubledSelector) + 1,
+			})
+			const direct = scenario === `direct`
+			const subject = direct ? doubledSelector : labelSelector
+			if (scenario === `cached`) expect(getState(subject)).toBe(3)
+
+			const readTransaction = transaction<() => number>({
+				key: `read`,
+				do: ({ get, set }) => {
+					if (scenario !== `read-only`) set(countAtom, 5)
+					const value = get(subject)
+					if (scenario === `aborted`) throw new Error(`abort`)
+					return value
+				},
+			})
+			const read = runTransaction(readTransaction)
+			if (scenario === `aborted`) expect(read).toThrow(`abort`)
+			else expect(read()).toBe(oldValue)
+
+			expect(getState(subject)).toBe(oldValue)
+			const consume = vitest.fn()
+			subscribe(subject, consume)
+			setState(countAtom, 7)
+			expect(getState(subject)).toBe(newValue)
+			expect(consume).toHaveBeenCalledExactlyOnceWith({ oldValue, newValue })
+		},
+	)
 	it(`reads a fresh selector-family member through a selector`, () => {
 		const silo = new Silo({
 			name: `fresh-family-selector-transaction`,
@@ -257,6 +300,367 @@ describe(`transaction`, () => {
 			}),
 		)
 	})
+})
+
+describe(`transaction reads`, () => {
+	function fixture(initialCount: number | (() => number) = 0) {
+		const silo = new Silo({
+			name: `transaction-reads`,
+			lifespan: `ephemeral`,
+			isProduction: false,
+		})
+		for (const logger of silo.store.loggers) logger.logLevel = null
+		const countAtom = silo.atom<number>({ key: `count`, default: initialCount })
+		return { silo, countAtom }
+	}
+
+	it(`uses the transaction's writes when a new root subscription caches a selector`, () => {
+		const { silo, countAtom } = fixture()
+		const doubledSelector = silo.selector<number>({
+			key: `doubled`,
+			get: ({ get }) => get(countAtom) * 2,
+		})
+		const copyAtom = silo.atom<number>({ key: `copy`, default: -1 })
+		let stop: (() => void) | undefined
+		const copyDoubledTransaction = silo.transaction<() => void>({
+			key: `copyDoubled`,
+			do: ({ get, set }) => {
+				set(countAtom, 5)
+				stop = silo.subscribe(doubledSelector, vitest.fn())
+				set(copyAtom, get(doubledSelector))
+			},
+		})
+
+		try {
+			silo.runTransaction(copyDoubledTransaction)()
+			expect(silo.getState(countAtom)).toBe(5)
+			expect(silo.getState(doubledSelector)).toBe(10)
+			expect(silo.getState(copyAtom)).toBe(10)
+		} finally {
+			stop?.()
+		}
+	})
+
+	it(`checks a late root cache entry against writes in an outer transaction`, () => {
+		const { silo, countAtom } = fixture()
+		const doubledSelector = silo.selector<number>({
+			key: `doubled`,
+			get: ({ get }) => get(countAtom) * 2,
+		})
+		const resultSelector = silo.selector<number>({
+			key: `result`,
+			get: ({ get }) => get(doubledSelector) + 1,
+		})
+		const readTransaction = silo.transaction<() => number>({
+			key: `read`,
+			do: ({ get }) => get(resultSelector),
+		})
+		const abortTransaction = silo.transaction<() => void>({
+			key: `abort`,
+			do: ({ set, run }) => {
+				set(countAtom, 5)
+				expect(silo.getState(resultSelector)).toBe(1)
+				expect(run(readTransaction)()).toBe(11)
+				throw new Error(`abort`)
+			},
+		})
+
+		expect(silo.runTransaction(abortTransaction)).toThrow(`abort`)
+		expect(silo.getState(resultSelector)).toBe(1)
+	})
+
+	it(`preserves the held selector object and its value after abort`, () => {
+		const { silo, countAtom } = fixture()
+		const heldSelector = silo.selector<{ count: number }>({
+			key: `held`,
+			const: { count: 0 },
+			get: ({ get }, self) => {
+				self.count = get(countAtom)
+			},
+		})
+		const original = silo.getState(heldSelector)
+		expect(original.count).toBe(0)
+		const abortTransaction = silo.transaction<() => void>({
+			key: `abort`,
+			do: ({ get, set }) => {
+				set(countAtom, 5)
+				get(heldSelector)
+				throw new Error(`abort`)
+			},
+		})
+
+		expect(silo.runTransaction(abortTransaction)).toThrow(`abort`)
+		expect(silo.getState(countAtom)).toBe(0)
+		expect(original.count).toBe(0)
+		expect(silo.getState(heldSelector)).toBe(original)
+	})
+
+	it(`preserves cycles and shared entries while isolating held collections`, () => {
+		const { silo, countAtom } = fixture()
+		type Entry = { time: Date; links: Set<Entry> }
+		const entry: Entry = { time: new Date(0), links: new Set() }
+		entry.links.add(entry)
+		const history = {
+			entries: [entry],
+			times: new Map([[entry, entry.time]]),
+		}
+		const historySelector = silo.selector<typeof history>({
+			key: `history`,
+			const: history,
+			get: ({ get }, self) => {
+				self.entries[0].time.setTime(get(countAtom))
+			},
+		})
+		const original = silo.getState(historySelector)
+		const abortTransaction = silo.transaction<() => void>({
+			key: `abort`,
+			do: ({ get, set }) => {
+				set(countAtom, 5)
+				const local = get(historySelector)
+				const copy = local.entries[0]
+				expect(copy.links.has(copy)).toBe(true)
+				expect(local.times.get(copy)).toBe(copy.time)
+				expect(copy.time.getTime()).toBe(5)
+				expect(entry.time.getTime()).toBe(0)
+				throw new Error(`abort`)
+			},
+		})
+
+		expect(silo.runTransaction(abortTransaction)).toThrow(`abort`)
+		expect(silo.getState(historySelector)).toBe(original)
+		expect(original.entries[0]).toBe(entry)
+		expect(entry.time.getTime()).toBe(0)
+	})
+
+	it(`isolates writable held objects across nested transactions and retains the root instance`, () => {
+		const { silo, countAtom } = fixture()
+		class Counter {
+			public data = { count: 0 }
+			public update(count: number): void {
+				this.data.count = count
+			}
+		}
+		const heldSelector = silo.selector<Counter>({
+			key: `held`,
+			const: new Counter(),
+			get: ({ get }, self) => {
+				self.update(get(countAtom))
+			},
+			set: ({ set }, self) => {
+				set(countAtom, self.data.count)
+			},
+		})
+		const original = silo.getState(heldSelector)
+		const changeTransaction = silo.transaction<() => void>({
+			key: `change`,
+			do: ({ get, set }) => {
+				const previous = get(heldSelector)
+				set(heldSelector, (self) => {
+					self.update(5)
+					return self
+				})
+				expect(get(heldSelector)).toBe(previous)
+				expect(get(countAtom)).toBe(5)
+				expect(original.data.count).toBe(0)
+			},
+		})
+		const abortTransaction = silo.transaction<() => void>({
+			key: `abort`,
+			do: ({ get, run }) => {
+				run(changeTransaction)()
+				expect(get(heldSelector).data.count).toBe(5)
+				throw new Error(`abort`)
+			},
+		})
+
+		expect(silo.runTransaction(abortTransaction)).toThrow(`abort`)
+		expect(original.data.count).toBe(0)
+		expect(silo.getState(countAtom)).toBe(0)
+		silo.runTransaction(changeTransaction)()
+		expect(silo.getState(heldSelector)).toBe(original)
+		expect(original.data.count).toBe(5)
+	})
+
+	it(`keeps a nested async selector from notifying subscribers after abort`, async () => {
+		const { silo, countAtom } = fixture()
+		const ready = Promise.withResolvers<void>()
+		const doubledSelector = silo.selector<Loadable<number>>({
+			key: `doubled`,
+			get: async ({ get }) => {
+				const count = get(countAtom)
+				if (count !== 0) await ready.promise
+				return count * 2
+			},
+		})
+		const outerSelector = silo.selector<Loadable<number>>({
+			key: `outer`,
+			get: ({ get }) => get(doubledSelector),
+		})
+		let pending: Loadable<number> | undefined
+		const abortTransaction = silo.transaction<() => void>({
+			key: `abort`,
+			do: ({ get, set }) => {
+				set(countAtom, 5)
+				pending = get(outerSelector)
+				throw new Error(`abort`)
+			},
+		})
+
+		expect(await silo.getState(doubledSelector)).toBe(0)
+		const consume = vitest.fn()
+		const stop = silo.subscribe(doubledSelector, consume)
+		try {
+			expect(silo.runTransaction(abortTransaction)).toThrow(`abort`)
+			ready.resolve()
+			await pending
+			expect(silo.getState(doubledSelector)).toBe(0)
+			expect(consume).not.toHaveBeenCalled()
+		} finally {
+			stop()
+		}
+	})
+
+	it(`keeps aborted writes out of the silo.getState selector cache`, () => {
+		const { silo, countAtom } = fixture()
+		const doubledSelector = silo.selector<number>({
+			key: `doubled`,
+			get: ({ get }) => get(countAtom) * 2,
+		})
+		const outerSelector = silo.selector<number>({
+			key: `outer`,
+			get: ({ get }) => get(doubledSelector) + 1,
+		})
+		const abortTransaction = silo.transaction<() => void>({
+			key: `abort`,
+			do: ({ set }) => {
+				set(countAtom, 5)
+				silo.getState(doubledSelector)
+				silo.getState(outerSelector)
+				throw new Error(`abort`)
+			},
+		})
+
+		expect(silo.runTransaction(abortTransaction)).toThrow(`abort`)
+		expect(silo.getState(countAtom)).toBe(0)
+		expect(silo.getState(doubledSelector)).toBe(0)
+		expect(silo.getState(outerSelector)).toBe(1)
+		const consume = vitest.fn()
+		const stop = silo.subscribe(outerSelector, consume)
+		silo.setState(countAtom, 7)
+		stop()
+		expect(consume).toHaveBeenCalledExactlyOnceWith({
+			oldValue: 1,
+			newValue: 15,
+		})
+	})
+
+	it(`uses the receiving silo for installed selector reads and writes`, () => {
+		const { silo, countAtom } = fixture()
+		const { silo: target } = fixture(10)
+		const doubledSelector = silo.selector<number>({
+			key: `doubled`,
+			get: ({ get }) => get(countAtom) * 2,
+			set: ({ set }, doubled) => {
+				set(countAtom, doubled / 2)
+			},
+		})
+		const counterSelector = silo.selector<{ count: number }>({
+			key: `counter`,
+			const: { count: 0 },
+			get: ({ get }, self) => {
+				self.count = get(countAtom)
+			},
+			set: ({ set }, self) => {
+				set(countAtom, self.count)
+			},
+		})
+		const resultSelector = silo.selector<{ doubled: number }>({
+			key: `result`,
+			const: { doubled: 0 },
+			get: ({ get }, self) => {
+				self.doubled = get(doubledSelector)
+			},
+		})
+		const original = silo.getState(resultSelector)
+		target.install(
+			[doubledSelector, counterSelector, resultSelector],
+			silo.store,
+		)
+		const changeTransaction = target.transaction<() => number>({
+			key: `change`,
+			do: ({ get, set }) => {
+				set(doubledSelector, get(doubledSelector) + 2)
+				expect(get(counterSelector).count).toBe(11)
+				set(counterSelector, (self) => {
+					self.count++
+					return self
+				})
+				return get(resultSelector).doubled
+			},
+		})
+
+		expect(target.runTransaction(changeTransaction)()).toBe(24)
+		expect(target.getState(countAtom)).toBe(12)
+		expect(silo.getState(countAtom)).toBe(0)
+		expect(original.doubled).toBe(0)
+	})
+
+	it(`does not overwrite a root write with a transactional lazy default`, () => {
+		const { silo, countAtom } = fixture(() => 1)
+		const readTransaction = silo.transaction<() => number>({
+			key: `read`,
+			do: ({ get }) => {
+				const initial = get(countAtom)
+				silo.setState(countAtom, 7)
+				return initial
+			},
+		})
+
+		expect(silo.runTransaction(readTransaction)()).toBe(1)
+		expect(silo.getState(countAtom)).toBe(7)
+	})
+
+	it(`keeps a nested lazy initialization private until the outer transaction commits`, () => {
+		let initializations = 0
+		const { silo, countAtom } = fixture(() => ++initializations)
+		const readTransaction = silo.transaction<() => number>({
+			key: `read`,
+			do: ({ get }) => get(countAtom),
+		})
+		const abortTransaction = silo.transaction<() => void>({
+			key: `abort`,
+			do: ({ get, run }) => {
+				expect(run(readTransaction)()).toBe(1)
+				expect(get(countAtom)).toBe(1)
+				throw new Error(`abort`)
+			},
+		})
+
+		expect(silo.runTransaction(abortTransaction)).toThrow(`abort`)
+		expect(silo.getState(countAtom)).toBe(2)
+	})
+
+	it.each([`atom`, `selector`] as const)(
+		`preserves the lazy default after a read-only transaction reads the %s`,
+		(source) => {
+			let initializations = 0
+			const { silo, countAtom } = fixture(() => ++initializations)
+			const selectedCountSelector = silo.selector<number>({
+				key: `selectedCount`,
+				get: ({ get }) => get(countAtom),
+			})
+			const readTransaction = silo.transaction<() => number>({
+				key: `read`,
+				do: ({ get }) =>
+					get(source === `atom` ? countAtom : selectedCountSelector),
+			})
+
+			const first = silo.runTransaction(readTransaction)()
+			expect(first).toBe(1)
+			expect(silo.getState(countAtom)).toBe(first)
+			expect(initializations).toBe(1)
+		},
+	)
 })
 
 describe(`nesting transactions`, () => {

@@ -10,8 +10,8 @@ import type { ReadonlyHeldSelector } from "../state-types.ts"
 import type { Store } from "../store/index.ts"
 import { recordStoreChange, StateSubject } from "../store-observation.ts"
 import type { RootStore } from "../transaction/index.ts"
-import { clearSelectorDependencies } from "./clear-selector-dependencies.ts"
-import { registerSelector } from "./register-selector.ts"
+import { heldValue } from "./held-value.ts"
+import { selectorToolkits } from "./selector-toolkits.ts"
 
 export function createReadonlyHeldSelector<T extends object>(
 	store: Store,
@@ -23,28 +23,17 @@ export function createReadonlyHeldSelector<T extends object>(
 		store,
 		options.key,
 	)
-	const covered = new Set<string>()
-	const { key, const: constant } = options
+	const { key } = options
 	const type = `readonly_held_selector` as const
 	store.logger.info(`🔨`, type, key, `is being created`)
 
-	const { get, find, json, relations } = registerSelector(
-		target,
-		type,
-		key,
-		covered,
-	)
-
+	const tools = selectorToolkits(target, type, key)
 	const getFrom = (innerTarget: Store) => {
-		clearSelectorDependencies(innerTarget, key)
-		try {
-			options.get({ get, find, json, relations }, constant)
-			writeToCache(innerTarget, readonlySelector, constant)
-			store.logger.info(`✨`, type, key, `=`, constant)
-			return constant
-		} finally {
-			covered.clear()
-		}
+		const value = heldValue(innerTarget, readonlySelector)
+		options.get(tools.reader(innerTarget), value)
+		writeToCache(innerTarget, readonlySelector, value)
+		store.logger.info(`✨`, type, key, `=`, value)
+		return value
 	}
 
 	const readonlySelector: ReadonlyHeldSelector<T> = {

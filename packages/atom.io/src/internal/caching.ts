@@ -51,7 +51,11 @@ export function writeToCache<T, E>(
 ): E | Future<E | T> | T {
 	const { key, type } = state
 	const currentValue = target.valueMap.get(key)
-	if (currentValue instanceof Future && !currentValue.done) {
+	if (
+		currentValue instanceof Future &&
+		!currentValue.done &&
+		(!isChildStore(target) || target.valueMap.hasOwn(key))
+	) {
 		const future = currentValue
 		if (value instanceof Promise) {
 			future.use(value)
@@ -69,7 +73,7 @@ export function writeToCache<T, E>(
 		recordFutureActivity(target, key, `started`)
 		future
 			.then(function handleResolvedFuture(resolved) {
-				if (target.valueMap.get(key) !== future) return
+				if (isChildStore(target) || target.valueMap.get(key) !== future) return
 				const opened = openOperation(target, state)
 				if (typeof opened === `number`) {
 					const unsubscribe = target.on.operationClose.subscribe(

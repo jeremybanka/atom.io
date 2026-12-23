@@ -28,8 +28,8 @@ Sizes are exact minified and level-9 gzip JavaScript byte counts. Declarations, 
 
 | Import                            | Minified JS |  Gzip JS |
 | --------------------------------- | ----------: | -------: |
-| `atom.io`                         |    86,284 B | 23,929 B |
-| `atom.io/experiments/realms`      |    75,814 B | 21,353 B |
+| `atom.io`                         |    91,299 B | 25,354 B |
+| `atom.io/experiments/realms`      |    80,708 B | 22,709 B |
 | `atom.io/foundations/canonical`   |       500 B |    302 B |
 | `atom.io/foundations/entries`     |       243 B |    177 B |
 | `atom.io/foundations/enumeration` |       214 B |    183 B |
@@ -39,9 +39,9 @@ Sizes are exact minified and level-9 gzip JavaScript byte counts. Declarations, 
 | `atom.io/foundations/overlays`    |     3,991 B |  1,033 B |
 | `atom.io/foundations/subject`     |       593 B |    316 B |
 | `atom.io/foundations/type-utils`  |       604 B |    371 B |
-| `atom.io/internal`                |    87,145 B | 24,448 B |
-| `atom.io/introspection`           |    63,674 B | 17,859 B |
-| `atom.io/testing`                 |    17,536 B |  5,033 B |
+| `atom.io/internal`                |    92,159 B | 25,894 B |
+| `atom.io/introspection`           |    68,327 B | 19,176 B |
+| `atom.io/testing`                 |    17,536 B |  5,030 B |
 | `atom.io/transceivers/o-list`     |     7,337 B |  2,122 B |
 | `atom.io/transceivers/u-list`     |     2,144 B |    896 B |
 | `atom.io/web`                     |       757 B |    418 B |
@@ -50,10 +50,10 @@ Sizes are exact minified and level-9 gzip JavaScript byte counts. Declarations, 
 
 | Recipe                     | Entry                                      | Minified JS |  Gzip JS |
 | -------------------------- | ------------------------------------------ | ----------: | -------: |
-| Core (for example, an LSP) | `tonnage-recipes/core.ts`                  |    51,035 B | 14,570 B |
-| React app                  | `tonnage-recipes/react-app.ts`             |    62,073 B | 18,365 B |
-| Realtime React client      | `tonnage-recipes/realtime-react-client.ts` |   112,796 B | 33,542 B |
-| Realtime server            | `tonnage-recipes/realtime-server.ts`       |   120,059 B | 34,801 B |
+| Core (for example, an LSP) | `tonnage-recipes/core.ts`                  |    55,690 B | 15,870 B |
+| React app                  | `tonnage-recipes/react-app.ts`             |    66,727 B | 19,646 B |
+| Realtime React client      | `tonnage-recipes/realtime-react-client.ts` |   117,456 B | 34,822 B |
+| Realtime server            | `tonnage-recipes/realtime-server.ts`       |   125,081 B | 36,233 B |
 
 Report maintained with [tonnage](https://github.com/jeremybanka/tonnage).
 

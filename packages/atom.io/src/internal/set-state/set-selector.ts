@@ -1,6 +1,7 @@
 import { deleteCachedValue, writeToCache } from "../caching.ts"
 import { readOrComputeValue } from "../get-state/index.ts"
 import { markDone, type OpenOperation } from "../operation.ts"
+import { heldValue } from "../selector/held-value.ts"
 import type { WritableSelector } from "../state-types.ts"
 import type { Store } from "../store/index.ts"
 import { isChildStore } from "../transaction/is-root-store.ts"
@@ -28,7 +29,7 @@ export function setSelector<T>(
 		// writes settle. This includes writes made before a thrown error.
 		target.operation.pendingSelectorNotifications ??= new Map()
 		try {
-			selector.setSelf(proposal)
+			selector.setSelf(proposal, target)
 		} catch (error) {
 			target.operation.done.delete(key)
 			target.operation.prev.set(key, oldValue)
@@ -46,12 +47,12 @@ export function setSelector<T>(
 		return { oldValue, newValue }
 	}
 
-	const constant = selector.const
+	const constant = heldValue(target, selector)
 	become(next, constant)
 	target.logger.info(`⭐`, type, key, `setting to`, constant)
 	markDone(target, key)
 	try {
-		selector.setSelf(constant)
+		selector.setSelf(constant, target)
 	} catch (error) {
 		target.operation.done.delete(key)
 		target.operation.prev.set(key, constant)

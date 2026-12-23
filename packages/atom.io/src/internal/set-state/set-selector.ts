@@ -32,14 +32,19 @@ export function setSelector<T>(
 			selector.setSelf(proposal, target)
 		} catch (error) {
 			target.operation.done.delete(key)
-			target.operation.prev.set(key, oldValue)
+			if (!target.operation.prev.has(key))
+				target.operation.prev.set(key, oldValue)
 			deleteCachedValue(target, key)
 			throw error
 		}
 		// An async getter would put a completed write back into a loading state.
 		// Synchronous selectors derive their result lazily from the final roots.
 		let newValue = proposal
-		if (selector.asyncStores?.has(owner) || proposal instanceof Promise) {
+		// Only replace an async result if a root write invalidated it.
+		if (
+			(selector.asyncStores?.has(owner) || proposal instanceof Promise) &&
+			target.operation.done.has(key)
+		) {
 			newValue = writeToCache(target, selector, proposal)
 		} else if (target.valueMap.has(key)) {
 			newValue = readOrComputeValue(target, selector, `mut`)
@@ -55,7 +60,7 @@ export function setSelector<T>(
 		selector.setSelf(constant, target)
 	} catch (error) {
 		target.operation.done.delete(key)
-		target.operation.prev.set(key, constant)
+		if (!target.operation.prev.has(key)) target.operation.prev.set(key, constant)
 		deleteCachedValue(target, key)
 		throw error
 	}

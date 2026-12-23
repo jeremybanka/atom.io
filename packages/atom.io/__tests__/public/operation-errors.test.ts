@@ -128,6 +128,38 @@ describe(`operation errors`, () => {
 		})
 	})
 
+	it(`notifies a pending selector when a subscriber corrects a failed commit value`, () => {
+		const { silo, countAtom } = fixture()
+		const pending = Promise.withResolvers<number>()
+		const failure = new Error(`invalid count`)
+		const pendingSelector = silo.selector<Loadable<number>>({
+			key: `pending`,
+			get: ({ get }) => {
+				const count = get(countAtom)
+				if (count === 1) throw failure
+				return count === 0 ? pending.promise : count
+			},
+		})
+		const consume = vi.fn()
+		silo.subscribe(pendingSelector, consume)
+		silo.subscribe(countAtom, ({ newValue }) => {
+			if (newValue === 1) silo.setState(countAtom, 2)
+		})
+		const updateTransaction = silo.transaction<() => void>({
+			key: `update`,
+			do: ({ set }) => {
+				set(countAtom, 1)
+			},
+		})
+
+		expect(silo.runTransaction(updateTransaction)).toThrow(failure)
+		expect(silo.getState(countAtom)).toBe(2)
+		expect(silo.getState(pendingSelector)).toBe(2)
+		expect(consume).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining({ newValue: 2 }),
+		)
+	})
+
 	it(`settles history and runs later effects when an onRecord callback throws`, () => {
 		const { silo, countAtom } = fixture()
 		const failure = new Error(`onRecord`)
@@ -187,6 +219,35 @@ describe(`operation errors`, () => {
 		expect(consumeHistory).toHaveBeenCalledTimes(1)
 	})
 
+	it(`finishes notifying undo listeners and records later edits if one throws`, () => {
+		const { silo, countAtom } = fixture()
+		const historyTimeline = silo.timeline({ key: `history`, scope: [countAtom] })
+		silo.setState(countAtom, 1)
+		const failure = new Error(`undo listener`)
+		const stop = silo.subscribe(historyTimeline, () => {
+			throw failure
+		})
+		const consume = vi.fn()
+		silo.subscribe(historyTimeline, consume)
+
+		expect(() => {
+			silo.undo(historyTimeline)
+		}).toThrow(failure)
+		stop()
+		expect
+			.soft(consume)
+			.toHaveBeenCalledExactlyOnceWith(
+				expect.objectContaining({ event: `undo` }),
+			)
+		silo.setState(countAtom, 2)
+		expect
+			.soft(silo.inspectTimeline(historyTimeline))
+			.toEqual({ at: 1, length: 1 })
+		expect.soft(consume).toHaveBeenCalledTimes(2)
+		silo.undo(historyTimeline)
+		expect(silo.getState(countAtom)).toBe(0)
+	})
+
 	it(`recovers when a subscribed selector throws during recomputation`, () => {
 		const { silo, countAtom } = fixture()
 		const doubledSelector = silo.selector<number>({
@@ -207,6 +268,31 @@ describe(`operation errors`, () => {
 			oldValue: undefined,
 			newValue: 4,
 		})
+	})
+
+	it(`observes the new dependency after a selector changes branches and throws`, () => {
+		const { silo, countAtom } = fixture()
+		const otherAtom = silo.atom<number>({ key: `other`, default: 0 })
+		const selectedSelector = silo.selector<number>({
+			key: `selected`,
+			get: ({ get }) => {
+				if (get(countAtom) === 0) return -1
+				const other = get(otherAtom)
+				if (other === 0) throw new Error(`missing value`)
+				return other
+			},
+		})
+		const consume = vi.fn()
+		silo.subscribe(selectedSelector, consume)
+
+		expect(() => {
+			silo.setState(countAtom, 1)
+		}).toThrow(`missing value`)
+		silo.setState(otherAtom, 1)
+		expect(silo.getState(selectedSelector)).toBe(1)
+		expect(consume).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining({ newValue: 1 }),
+		)
 	})
 
 	it(`keeps tracking nested dependencies after a selector throws`, () => {
@@ -269,6 +355,33 @@ describe(`operation errors`, () => {
 			oldValue: 0,
 			newValue: 2,
 		})
+	})
+
+	it(`reports the original failure once when two pending selectors share it`, () => {
+		const { silo, countAtom } = fixture()
+		const pending = Promise.withResolvers<number>()
+		const failure = new Error(`inner selector`)
+		const innerSelector = silo.selector<Loadable<number>>({
+			key: `inner`,
+			get: ({ get }) => {
+				if (get(countAtom) === 1) throw failure
+				return pending.promise
+			},
+		})
+		const outerSelector = silo.selector<Loadable<number>>({
+			key: `outer`,
+			get: ({ get }) => get(innerSelector),
+		})
+		silo.subscribe(innerSelector, vi.fn())
+		silo.subscribe(outerSelector, vi.fn())
+
+		let thrown: unknown
+		try {
+			silo.setState(countAtom, 1)
+		} catch (error) {
+			thrown = error
+		}
+		expect(thrown).toBe(failure)
 	})
 
 	it(`discards the old pending value if its recomputation fails`, async () => {
@@ -409,6 +522,58 @@ describe(`operation errors`, () => {
 		expect.soft(silo.getState(proxySelector)).toBe(0)
 		silo.setState(countAtom, 2)
 		expect(silo.getState(proxySelector)).toBe(2)
+	})
+
+	it(`tracks nested dependencies after a setter reads one and throws`, () => {
+		const { silo, countAtom } = fixture()
+		const innerSelector = silo.selector<number>({
+			key: `inner`,
+			get: ({ get }) => get(countAtom),
+		})
+		const proxySelector = silo.selector<number>({
+			key: `proxy`,
+			get: ({ get }) => get(innerSelector),
+			set: ({ get }) => {
+				get(innerSelector)
+				throw new Error(`setter`)
+			},
+		})
+		const consume = vi.fn()
+		silo.subscribe(proxySelector, consume)
+
+		expect(() => {
+			silo.setState(proxySelector, 0)
+		}).toThrow(`setter`)
+		expect(silo.getState(proxySelector)).toBe(0)
+		silo.setState(countAtom, 2)
+		expect(silo.getState(proxySelector)).toBe(2)
+		expect(consume).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining({ newValue: 2 }),
+		)
+	})
+
+	it(`reads downstream selectors from the writes a failed setter committed`, () => {
+		const { silo, countAtom } = fixture()
+		const cappedSelector = silo.selector<number>({
+			key: `capped`,
+			get: ({ get }) => get(countAtom),
+			set: ({ set }, value) => {
+				set(countAtom, Math.min(value, 3))
+				if (value > 3) throw new Error(`count exceeds limit`)
+			},
+		})
+		const doubledSelector = silo.selector<number>({
+			key: `doubled`,
+			get: ({ get }) => get(cappedSelector) * 2,
+		})
+		silo.subscribe(doubledSelector, vi.fn())
+
+		expect(() => {
+			silo.setState(cappedSelector, 10)
+		}).toThrow(`count exceeds limit`)
+		expect(silo.getState(countAtom)).toBe(3)
+		expect(silo.getState(cappedSelector)).toBe(3)
+		expect(silo.getState(doubledSelector)).toBe(6)
 	})
 
 	it(`keeps both errors when a deferred write also fails`, () => {

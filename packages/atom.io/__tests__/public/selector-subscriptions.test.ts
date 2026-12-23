@@ -417,6 +417,58 @@ describe(`writable selector updates`, () => {
 		expect(consume).not.toHaveBeenCalled()
 	})
 
+	it(`preserves the settled async result when a setter declines a write`, async () => {
+		const { silo, countAtom } = fixture()
+		const positiveSelector = silo.selector<Loadable<number>>({
+			key: `positive`,
+			get: ({ get }) => Promise.resolve(get(countAtom)),
+			set: ({ set }, value) => {
+				if (typeof value === `number` && value > 0) set(countAtom, value)
+			},
+		})
+		expect(await silo.getState(positiveSelector)).toBe(0)
+		const consume = vi.fn()
+		silo.subscribe(positiveSelector, consume)
+
+		silo.setState(positiveSelector, -1)
+		expect(silo.getState(countAtom)).toBe(0)
+		expect(silo.getState(positiveSelector)).toBe(0)
+		expect(consume).not.toHaveBeenCalled()
+
+		silo.setState(positiveSelector, 2)
+		expect(silo.getState(positiveSelector)).toBe(2)
+		expect(consume).toHaveBeenCalledExactlyOnceWith({ oldValue: 0, newValue: 2 })
+	})
+
+	it(`compares against the original value when a nested setter restores it and throws`, () => {
+		const { silo, countAtom } = fixture()
+		const failure = new Error(`nested setter`)
+		const innerSelector = silo.selector<number>({
+			key: `inner`,
+			get: ({ get }) => get(countAtom),
+			set: ({ set }, value) => {
+				set(countAtom, value)
+				throw failure
+			},
+		})
+		const outerSelector = silo.selector<number>({
+			key: `outer`,
+			get: ({ get }) => get(countAtom),
+			set: ({ set }, value) => {
+				set(countAtom, 1)
+				set(innerSelector, value)
+			},
+		})
+		const consume = vi.fn()
+		silo.subscribe(innerSelector, consume)
+
+		expect(() => {
+			silo.setState(outerSelector, 0)
+		}).toThrow(failure)
+		expect(silo.getState(innerSelector)).toBe(0)
+		expect(consume).not.toHaveBeenCalled()
+	})
+
 	it(`updates a downstream selector with both writes made by its source setter`, () => {
 		const { silo } = fixture()
 		const firstAtom = silo.atom<string>({ key: `first`, default: `Grace` })

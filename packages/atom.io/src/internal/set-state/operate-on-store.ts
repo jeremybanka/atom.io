@@ -9,10 +9,7 @@ import type { OpenOperation } from "../operation.ts"
 import { closeOperation, openOperation } from "../operation.ts"
 import type { WritableFamily } from "../state-types.ts"
 import { type Store, withdraw } from "../store/index.ts"
-import {
-	flushSelectorNotifications,
-	throwCollectedNotificationErrors,
-} from "../transaction/transaction-notification-batch.ts"
+import { throwCollectedNotificationErrors } from "../transaction/transaction-notification-batch.ts"
 import { dispatchOrDeferStateUpdate } from "./dispatch-state-update.ts"
 import { resetAtomOrSelector } from "./reset-atom-or-selector.ts"
 import { RESET_STATE } from "./reset-in-store.ts"
@@ -121,6 +118,7 @@ export function operateOnStore<T, TT extends T, K extends Canonical, E>(
 	}
 
 	const errors: unknown[] | undefined = opMode === OWN_OP ? [] : undefined
+	if (errors) target.operation.notificationErrors = errors
 	try {
 		const state = withdraw(target, token)
 		const protoUpdate =
@@ -138,14 +136,7 @@ export function operateOnStore<T, TT extends T, K extends Canonical, E>(
 		if (!errors) throw error
 		errors.push(error)
 	} finally {
-		if (errors) {
-			flushSelectorNotifications(target, errors)
-			try {
-				closeOperation(target)
-			} catch (error) {
-				errors.push(error)
-			}
-		}
+		if (errors) closeOperation(target)
 	}
 	if (errors) {
 		throwCollectedNotificationErrors(

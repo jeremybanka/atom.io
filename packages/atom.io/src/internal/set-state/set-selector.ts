@@ -31,7 +31,11 @@ export function setSelector<T>(
 		// An async getter would put a completed write back into a loading state.
 		// Synchronous selectors derive their result lazily from the final roots.
 		let newValue = proposal
-		if (selector.asyncStores?.has(owner) || proposal instanceof Promise) {
+		// Only replace an async result if a root write invalidated it.
+		if (
+			(selector.asyncStores?.has(owner) || proposal instanceof Promise) &&
+			target.operation.done.has(key)
+		) {
 			newValue = writeToCache(target, selector, proposal)
 		} else if (target.valueMap.has(key)) {
 			newValue = readOrComputeValue(target, selector, `mut`)

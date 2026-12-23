@@ -7,6 +7,7 @@ import {
 	deferTransactionSelectorNotification,
 	failedRecomputations,
 	notifyStateUpdate,
+	recallTransactionPreviousValue,
 	recordSelectorFailure,
 } from "../transaction/transaction-notification-batch.ts"
 import { recallState } from "./recall-state.ts"
@@ -69,5 +70,8 @@ function notifySelectorUpdate(
 		`->`,
 		newValue,
 	)
-	notifyStateUpdate(target, selector, { newValue, oldValue })
+	const hasPrevious = target.operation.open
+		? oldValue !== undefined || target.operation.prev.has(selector.key)
+		: recallTransactionPreviousValue(target, selector.key).found
+	notifyStateUpdate(target, selector, { newValue, oldValue }, hasPrevious)
 }

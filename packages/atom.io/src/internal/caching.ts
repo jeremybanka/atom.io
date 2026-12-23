@@ -13,8 +13,9 @@ import { recordFutureActivity, recordStoreChange } from "./store-observation.ts"
 import { isChildStore } from "./transaction/index.ts"
 import {
 	deferTransactionFutureRecomputation,
-	notifyStateUpdate,
+	notifyResolvedFuture,
 	retainTransactionPreviousValue,
+	throwCollectedNotificationErrors,
 } from "./transaction/transaction-notification-batch.ts"
 
 export function setCachedValue(
@@ -65,10 +66,23 @@ export function writeToCache<T, E>(
 		recordFutureActivity(target, key, `started`)
 		future
 			.then(function handleResolvedFuture(resolved) {
-				const current = target.valueMap.get(key)
-				if (current === future) {
+				if (target.valueMap.get(key) !== future) return
+				const opened = openOperation(target, state)
+				if (typeof opened === `number`) {
+					const unsubscribe = target.on.operationClose.subscribe(
+						`resolve:${key}`,
+						() => {
+							unsubscribe()
+							handleResolvedFuture(resolved)
+						},
+					)
+					return
+				}
+				const operation = opened.operation
+				const errors: unknown[] = []
+				operation.notificationErrors = errors
+				try {
 					recordFutureActivity(target, key, `resolved`)
-					openOperation(target, state)
 					writeToCache(target, state, resolved)
 					// oxlint-disable-next-line typescript/switch-exhaustiveness-check
 					switch (type) {
@@ -81,12 +95,25 @@ export function writeToCache<T, E>(
 							break
 						// held selectors, by definition, don't become promises
 					}
-					closeOperation(target)
-					notifyStateUpdate(target, state, {
-						newValue: resolved,
-						oldValue: future,
-					})
+				} catch (error) {
+					errors.push(error)
+				} finally {
+					closeOperation(opened)
 				}
+				// Effects on resolved state can write synchronously before later
+				// subscribers read those writes.
+				if (Object.is(target.valueMap.get(key), resolved)) {
+					notifyResolvedFuture(
+						target,
+						state,
+						{ newValue: resolved, oldValue: future },
+						operation,
+					)
+				}
+				throwCollectedNotificationErrors(
+					errors,
+					`Multiple errors occurred while resolving state.`,
+				)
 			})
 			.catch((thrown) => {
 				if (target.valueMap.get(key) === future)
@@ -160,12 +187,30 @@ export function evictCachedValue(target: Store, key: string): void {
 		const writable = target.writableSelectors.get(key)
 		const selector = readonly ?? writable
 		const recompute = () => {
-			const recomputed = safeCompute(target, selector as PureSelector<any, any>)
-			// This is needed for certain edge cases where a loadable selector is downstream of another loadable selector
-			currentValue.use(recomputed)
+			try {
+				const recomputed = safeCompute(
+					target,
+					selector as PureSelector<any, any>,
+				)
+				// A loadable downstream of another loadable can become synchronous.
+				currentValue.use(recomputed)
+			} catch (error) {
+				// A late resolution of the old Future must not restore a stale value.
+				if (target.valueMap.get(key) === currentValue)
+					deleteCachedValue(target, key)
+				throw error
+			}
 		}
 		if (deferTransactionFutureRecomputation(target, key, recompute)) return
-		recompute()
+		try {
+			recompute()
+		} catch (error) {
+			if (!target.operation.open || !target.operation.notificationErrors)
+				throw error
+			target.operation.notificationErrors.push(error)
+			target.operation.failedRecomputations ??= new Set()
+			target.operation.failedRecomputations.add(key)
+		}
 		return
 	}
 	if (target.operation.open) {

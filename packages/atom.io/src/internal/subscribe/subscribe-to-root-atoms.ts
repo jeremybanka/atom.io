@@ -4,6 +4,7 @@ import type { Atom, Selector } from "../state-types.ts"
 import type { Store } from "../store/index.ts"
 import {
 	deferTransactionSelectorNotification,
+	failedFutureRecomputation,
 	notifyStateUpdate,
 } from "../transaction/transaction-notification-batch.ts"
 import { recallState } from "./recall-state.ts"
@@ -45,6 +46,8 @@ function notifySelectorUpdate(
 		`->`,
 		atomChange.newValue,
 	)
+	// Eager recomputation already reported this failure for the current update.
+	if (failedFutureRecomputation(target, selector.key)) return
 	const oldValue = recallState(target, selector)
 	const newValue = readOrComputeValue(target, selector)
 	target.logger.info(

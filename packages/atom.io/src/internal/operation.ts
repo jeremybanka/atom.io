@@ -2,6 +2,7 @@ import type { AtomCreationEvent, AtomUpdateEvent, ReadableToken } from "atom.io"
 
 import type { Store } from "./store/index.ts"
 import { isChildStore } from "./transaction/is-root-store.ts"
+import { notifySubjectAndCollectErrors } from "./transaction/transaction-notification-batch.ts"
 
 export type OperationProgress =
 	| OpenOperation<any>
@@ -16,6 +17,7 @@ export type OpenOperation<
 	done: Set<string>
 	prev: Map<string, any>
 	notificationErrors?: unknown[]
+	failedRecomputations?: Set<string>
 	timestamp: number
 	subEvents: (AtomUpdateEvent<any> | AtomCreationEvent<any>)[]
 }
@@ -64,8 +66,19 @@ export function closeOperation(store: Store): void {
 			`operation done in store "${store.config.name}"`,
 		)
 	}
+	const errors = store.operation.open
+		? store.operation.notificationErrors
+		: undefined
 	store.operation = { open: false }
-	store.on.operationClose.next(store.operation)
+	if (errors) {
+		notifySubjectAndCollectErrors(
+			store.on.operationClose,
+			store.operation,
+			errors,
+		)
+	} else {
+		store.on.operationClose.next(store.operation)
+	}
 }
 
 export function isDone(store: Store, key: string): boolean {

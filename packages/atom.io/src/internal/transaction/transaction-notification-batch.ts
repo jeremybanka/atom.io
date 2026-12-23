@@ -1,6 +1,7 @@
 import type { StateUpdate } from "atom.io"
 import type { Subject } from "atom.io/foundations/subject"
 
+import type { OpenOperation } from "../operation.ts"
 import { updateRootSubscriptions } from "../selector/update-root-subscriptions.ts"
 import type { ReadableState } from "../state-types.ts"
 import type { Store } from "../store/index.ts"
@@ -12,6 +13,7 @@ type DeferredStateNotification = {
 
 type TransactionNotificationBatch = {
 	phase: `collecting` | `state` | `selector`
+	failedRecomputations?: Set<string>
 	readonly previousValues: Map<string, unknown>
 	readonly selectorNotifications: Map<string, () => void>
 	readonly stateNotifications: Map<string, DeferredStateNotification>
@@ -27,6 +29,7 @@ const transactionFutureRecomputations = new WeakMap<
 	Map<string, () => void>
 >()
 const mutableSnapshotApplications = new WeakMap<Store, number>()
+const resolvedFutureNotifications = new WeakMap<Store, OpenOperation>()
 
 export function applyMutableSnapshot<Value>(
 	store: Store,
@@ -95,6 +98,20 @@ export function deferTransactionSelectorNotification(
 	return true
 }
 
+function currentOperation(store: Store): OpenOperation | undefined {
+	return store.operation.open
+		? store.operation
+		: resolvedFutureNotifications.get(store)
+}
+
+export function failedFutureRecomputation(store: Store, key: string): boolean {
+	const batch = transactionNotificationBatches.get(store)
+	return (
+		currentOperation(store)?.failedRecomputations?.has(key) === true ||
+		batch?.failedRecomputations?.has(key) === true
+	)
+}
+
 export function deferTransactionFutureRecomputation(
 	store: Store,
 	selectorKey: string,
@@ -129,6 +146,20 @@ export function recallTransactionPreviousValue(
 		: { found: false, value: undefined }
 }
 
+export function notifyResolvedFuture(
+	store: Store,
+	state: ReadableState<any, any>,
+	value: StateUpdate<any>,
+	operation: OpenOperation,
+): void {
+	resolvedFutureNotifications.set(store, operation)
+	try {
+		notifyStateUpdate(store, state, value)
+	} finally {
+		resolvedFutureNotifications.delete(store)
+	}
+}
+
 export function notifyStateUpdate(
 	store: Store,
 	state: ReadableState<any, any>,
@@ -136,7 +167,7 @@ export function notifyStateUpdate(
 ): void {
 	const errors =
 		transactionNotificationErrors.get(store) ??
-		(store.operation.open ? store.operation.notificationErrors : undefined)
+		currentOperation(store)?.notificationErrors
 	if (!errors) {
 		if (state.type !== `atom` && state.type !== `mutable_atom`)
 			updateRootSubscriptions(store, state)
@@ -182,12 +213,13 @@ export function flushTransactionNotificationBatch(store: Store): unknown[] {
 	if (!batch) return errors
 
 	try {
-		for (const recompute of transactionFutureRecomputations
-			.get(store)
-			?.values() ?? []) {
+		const recomputations = transactionFutureRecomputations.get(store)
+		for (const [key, recompute] of recomputations ?? []) {
 			try {
 				recompute()
 			} catch (error) {
+				batch.failedRecomputations ??= new Set()
+				batch.failedRecomputations.add(key)
 				errors.push(error)
 			}
 		}

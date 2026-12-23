@@ -36,10 +36,13 @@ export function createReadonlyPureSelector<T, K extends Canonical, E>(
 	const getFrom = () => {
 		const innerTarget = newest(store)
 		clearSelectorDependencies(innerTarget, key)
-		const value = options.get({ get, find, json, relations })
-		store.logger.info(`✨`, type, key, `=`, value)
-		covered.clear()
-		return value
+		try {
+			const value = options.get({ get, find, json, relations })
+			store.logger.info(`✨`, type, key, `=`, value)
+			return value
+		} finally {
+			covered.clear()
+		}
 	}
 
 	const readonlySelector: ReadonlyPureSelector<T, E> = {

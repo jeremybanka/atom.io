@@ -34,11 +34,14 @@ export function createWritableHeldSelector<T extends object>(
 
 	const getFrom = (innerTarget: Store): T => {
 		clearSelectorDependencies(innerTarget, key)
-		options.get(getterToolkit, constant)
-		writeToCache(innerTarget, mySelector, constant)
-		store.logger.info(`✨`, type, key, `=`, constant)
-		covered.clear()
-		return constant
+		try {
+			options.get(getterToolkit, constant)
+			writeToCache(innerTarget, mySelector, constant)
+			store.logger.info(`✨`, type, key, `=`, constant)
+			return constant
+		} finally {
+			covered.clear()
+		}
 	}
 
 	const setSelf = (): void => {

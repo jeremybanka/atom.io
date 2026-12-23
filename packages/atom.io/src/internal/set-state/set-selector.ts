@@ -1,4 +1,4 @@
-import { writeToCache } from "../caching.ts"
+import { deleteCachedValue, writeToCache } from "../caching.ts"
 import { readOrComputeValue } from "../get-state/index.ts"
 import { markDone, type OpenOperation } from "../operation.ts"
 import type { WritableSelector } from "../state-types.ts"
@@ -32,6 +32,14 @@ export function setSelector<T>(
 
 	target.logger.info(`⭐`, type, key, `setting to`, newValue)
 	markDone(target, key)
-	selector.setSelf(newValue)
+	try {
+		selector.setSelf(newValue)
+	} catch (error) {
+		// A setter may have committed some of its writes. Read the actual
+		// dependencies next time instead of keeping the proposed value.
+		target.operation.done.delete(key)
+		deleteCachedValue(target, key)
+		throw error
+	}
 	return { oldValue, newValue }
 }

@@ -80,9 +80,11 @@ describe(`operation errors`, () => {
 			},
 		})
 		const historyTimeline = silo.timeline({ key: `history`, scope: [countAtom] })
+		const consumeHistory = vi.fn()
 		silo.subscribe(historyTimeline, () => {
 			throw new Error(`timeline subscriber`)
 		})
+		silo.subscribe(historyTimeline, consumeHistory)
 		silo.subscribe(countAtom, () => {
 			silo.setState(otherAtom, 10)
 		})
@@ -93,6 +95,7 @@ describe(`operation errors`, () => {
 		expect.soft(silo.getState(otherAtom)).toBe(10)
 		silo.setState(otherAtom, 20)
 		expect(silo.getState(otherAtom)).toBe(20)
+		expect(consumeHistory).toHaveBeenCalledTimes(1)
 	})
 
 	it(`recovers when a subscribed selector throws during recomputation`, () => {
@@ -176,6 +179,87 @@ describe(`operation errors`, () => {
 		expect(consumeDoubled).toHaveBeenCalledExactlyOnceWith({
 			oldValue: 0,
 			newValue: 2,
+		})
+	})
+
+	it(`discards the old pending value if its recomputation fails`, async () => {
+		const { silo, countAtom } = fixture()
+		const pending = Promise.withResolvers<number>()
+		const failure = new Error(`pending selector`)
+		const pendingSelector = silo.selector<Loadable<number>>({
+			key: `pending`,
+			get: ({ get }) => {
+				const count = get(countAtom)
+				if (count === 1) throw failure
+				return count === 0 ? pending.promise : count
+			},
+		})
+		const consume = vi.fn()
+		silo.subscribe(pendingSelector, consume)
+		const previous = silo.getState(pendingSelector)
+		expect(() => {
+			silo.setState(countAtom, 1)
+		}).toThrow(failure)
+		pending.resolve(0)
+		await previous
+		expect(consume).not.toHaveBeenCalled()
+		expect(() => silo.getState(pendingSelector)).toThrow(failure)
+		silo.setState(countAtom, 2)
+		expect(silo.getState(pendingSelector)).toBe(2)
+		expect(consume).toHaveBeenCalledTimes(1)
+	})
+
+	it(`lets effects write synchronously when a source resolves`, async () => {
+		const { silo, countAtom } = fixture()
+		const sourceAtom = silo.atom<Loadable<number>>({
+			key: `source`,
+			default: () => Promise.resolve(1),
+			effects: [
+				({ onSet }) => {
+					onSet(({ newValue }) => {
+						if (typeof newValue === `number`) silo.setState(countAtom, newValue)
+					})
+				},
+			],
+		})
+		const consume = vi.fn()
+		silo.subscribe(sourceAtom, () => {
+			consume(silo.getState(countAtom))
+		})
+		await silo.getState(sourceAtom)
+		expect(consume).toHaveBeenCalledExactlyOnceWith(1)
+	})
+
+	it(`reports each failure once when a source resolves`, async () => {
+		const { silo } = fixture()
+		const log = vi.spyOn(silo.store.logger, `error`)
+		const sourceAtom = silo.atom<Loadable<number>>({
+			key: `source`,
+			default: () => Promise.resolve(1),
+		})
+		const pending = Promise.withResolvers<number>()
+		const failure = new Error(`pending selector`)
+		const subscriberFailure = new Error(`subscriber`)
+		const derivedSelector = silo.selector<Loadable<number>>({
+			key: `derived`,
+			get: ({ get }) => {
+				if (get(sourceAtom) === 1) throw failure
+				return pending.promise
+			},
+		})
+		silo.subscribe(derivedSelector, vi.fn())
+		silo.subscribe(sourceAtom, () => {
+			throw subscriberFailure
+		})
+		const consume = vi.fn()
+		silo.subscribe(sourceAtom, consume)
+		await silo.getState(sourceAtom)
+		expect(consume).toHaveBeenCalledTimes(1)
+		await vi.waitFor(() => {
+			expect(log.mock.calls.at(-1)?.at(-1)).toMatchObject({
+				name: `AggregateError`,
+				errors: [failure, subscriberFailure],
+			})
 		})
 	})
 

@@ -363,4 +363,101 @@ describe(`held selectors in transactions`, () => {
 		expect(counts.has(0)).toBe(true)
 		expect(counts.subscribe).toBeTypeOf(`function`)
 	})
+
+	it(`can construct a class stored on a held object`, () => {
+		const { silo, countAtom, read } = fixture()
+		class Entry {
+			public count: number
+			public constructor(count: number) {
+				this.count = count
+			}
+		}
+		const data = { Entry, count: 0 }
+		const registrySelector = silo.selector<typeof data>({
+			key: `registry`,
+			const: data,
+			get: ({ get }, self) => {
+				self.count = get(countAtom)
+			},
+		})
+
+		const entry = read((get) => new (get(registrySelector).Entry)(5))
+		expect(entry).toBeInstanceOf(Entry)
+		expect(entry.count).toBe(5)
+	})
+
+	it(`recognizes existing instances of a class stored on a held object`, () => {
+		const { silo, countAtom, read } = fixture()
+		class Entry {}
+		const entry = new Entry()
+		const data = { Entry, count: 0 }
+		const registrySelector = silo.selector<typeof data>({
+			key: `registry`,
+			const: data,
+			get: ({ get }, self) => {
+				self.count = get(countAtom)
+			},
+		})
+
+		expect(read((get) => entry instanceof get(registrySelector).Entry)).toBe(
+			true,
+		)
+	})
+
+	it(`finds a callback in a held Set by its original reference`, () => {
+		const { silo, countAtom, read } = fixture()
+		const callback = () => {}
+		const data = { callbacks: new Set([callback]), count: 0 }
+		const callbacksSelector = silo.selector<typeof data>({
+			key: `callbacks`,
+			const: data,
+			get: ({ get }, self) => {
+				self.count = get(countAtom)
+			},
+		})
+
+		expect(read((get) => get(callbacksSelector).callbacks.has(callback))).toBe(
+			true,
+		)
+	})
+
+	it(`can call held object methods that use private methods`, () => {
+		const { silo, countAtom, read } = fixture()
+		class Counter {
+			public count = 0
+
+			public update(count: number): void {
+				this.count = this.#increment(count)
+			}
+
+			#increment(count: number): number {
+				return count + 1
+			}
+		}
+		const counterSelector = silo.selector<Counter>({
+			key: `counter`,
+			const: new Counter(),
+			get: ({ get }, self) => {
+				self.update(get(countAtom))
+			},
+		})
+
+		expect(read((get) => get(counterSelector).count)).toBe(1)
+	})
+
+	it(`does not silently break a held AbortController`, () => {
+		const { silo, countAtom, read } = fixture()
+		const data = { controller: new AbortController(), count: 0 }
+		const requestSelector = silo.selector<typeof data>({
+			key: `request`,
+			const: data,
+			get: ({ get }, self) => {
+				self.count = get(countAtom)
+			},
+		})
+
+		expect(read((get) => get(requestSelector).controller.signal.aborted)).toBe(
+			false,
+		)
+	})
 })

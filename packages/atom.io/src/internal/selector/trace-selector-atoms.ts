@@ -1,4 +1,3 @@
-import { newest } from "../lineage.ts"
 import type { Atom } from "../state-types.ts"
 import type { Store } from "../store/index.ts"
 import { getSelectorDependencyKeys } from "./get-selector-dependency-keys.ts"
@@ -8,8 +7,7 @@ export function traceRootSelectorAtoms(
 	selectorKey: string,
 	covered: Set<string> = new Set<string>(),
 ): Map<string, Atom<any, any>> {
-	const target = newest(store)
-	const dependencies = getSelectorDependencyKeys(target, selectorKey)
+	const dependencies = getSelectorDependencyKeys(store, selectorKey)
 
 	const roots = new Map<string, Atom<any, any>>()
 
@@ -19,11 +17,11 @@ export function traceRootSelectorAtoms(
 			continue
 		}
 		covered.add(dependencyKey)
-		const atom = target.atoms.get(dependencyKey)
+		const atom = store.atoms.get(dependencyKey)
 		if (atom) {
 			roots.set(atom.key, atom)
 		} else {
-			dependencies.push(...getSelectorDependencyKeys(target, dependencyKey))
+			dependencies.push(...getSelectorDependencyKeys(store, dependencyKey))
 		}
 	}
 	return roots

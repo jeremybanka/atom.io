@@ -21,7 +21,6 @@ import {
 	findRelationsInStore,
 	getInternalRelationsFromStore,
 } from "../join/index.ts"
-import { newest } from "../lineage.ts"
 import { getJsonTokenFromStore } from "../mutable/index.ts"
 import { JOIN_OP, operateOnStore } from "../set-state/operate-on-store.ts"
 import type { Store } from "../store/index.ts"
@@ -45,7 +44,6 @@ export function registerSelector(
 				| [ReadableFamilyToken<any, any, any>, Canonical]
 				| [ReadableToken<any, any, any>]
 		) => {
-			const target = newest(store)
 			const { token, family, subKey } = ensureState(store, ...params)
 			let dependencyValue: unknown
 			if (`counterfeit` in token && family && subKey) {
@@ -64,8 +62,8 @@ export function registerSelector(
 				`)`,
 			)
 
-			recordDependencyChange(target, token.key, selectorKey)
-			target.selectorGraph.set(
+			recordDependencyChange(store, token.key, selectorKey)
+			store.selectorGraph.set(
 				{
 					upstreamSelectorKey: token.key,
 					downstreamSelectorKey: selectorKey,
@@ -89,8 +87,7 @@ export function registerSelector(
 						value: NoInfer<T> | ((oldValue: T) => NoInfer<T>),
 				  ]
 		) => {
-			const target = newest(store)
-			operateOnStore(JOIN_OP, target, ...params)
+			operateOnStore(JOIN_OP, store, ...params)
 		}) as typeof setState,
 		find: ((...args: Parameters<typeof findState>) =>
 			findInStore(store, ...args)) as typeof findState,

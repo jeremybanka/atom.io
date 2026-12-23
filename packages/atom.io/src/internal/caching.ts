@@ -47,7 +47,11 @@ export function writeToCache<T, E>(
 ): E | Future<E | T> | T {
 	const { key, type } = state
 	const currentValue = target.valueMap.get(key)
-	if (currentValue instanceof Future && !currentValue.done) {
+	if (
+		currentValue instanceof Future &&
+		!currentValue.done &&
+		(!isChildStore(target) || target.valueMap.hasOwn(key))
+	) {
 		const future = currentValue
 		if (value instanceof Promise) {
 			future.use(value)
@@ -65,6 +69,9 @@ export function writeToCache<T, E>(
 		recordFutureActivity(target, key, `started`)
 		future
 			.then(function handleResolvedFuture(resolved) {
+				// Transactions complete synchronously. A child future can still
+				// resolve for its caller, but only the parent publishes committed work.
+				if (isChildStore(target)) return
 				const current = target.valueMap.get(key)
 				if (current === future) {
 					recordFutureActivity(target, key, `resolved`)

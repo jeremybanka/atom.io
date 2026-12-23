@@ -1,3 +1,4 @@
+import { writeToCache } from "../caching.ts"
 import { ingestTransactionOutcomeEvent } from "../events/index.ts"
 import { newest } from "../lineage.ts"
 import { withdraw } from "../store/index.ts"
@@ -58,6 +59,25 @@ export function applyTransaction<F extends Fn>(
 			child.transactionMeta.update,
 			`newValue`,
 		)
+
+		// A first lazy read has no write event. Keep the initialized value on
+		// commit, without transferring speculative selector caches or writes.
+		if (child.initializedAtoms) {
+			for (const key of child.initializedAtoms) {
+				const atom = parent.atoms.get(key)
+				if (
+					atom?.type !== `atom` ||
+					parent.valueMap.has(key) ||
+					!child.valueMap.hasOwn(key)
+				)
+					continue
+				writeToCache(parent, atom, child.valueMap.get(key))
+				if (isChildStore(parent)) {
+					parent.initializedAtoms ??= new Set()
+					parent.initializedAtoms.add(key)
+				}
+			}
+		}
 
 		if (rootCommit) {
 			const sequence = markTransactionCommitted(parent)

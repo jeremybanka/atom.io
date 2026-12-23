@@ -363,4 +363,181 @@ describe(`held selectors in transactions`, () => {
 		expect(counts.has(0)).toBe(true)
 		expect(counts.subscribe).toBeTypeOf(`function`)
 	})
+
+	it(`can construct a class stored on a held object`, () => {
+		const { silo, countAtom, read } = fixture()
+		class Entry {
+			public count: number
+			public constructor(count: number) {
+				this.count = count
+			}
+		}
+		const data = { Entry, count: 0 }
+		const registrySelector = silo.selector<typeof data>({
+			key: `registry`,
+			const: data,
+			get: ({ get }, self) => {
+				self.count = get(countAtom)
+			},
+		})
+
+		const entry = read((get) => new (get(registrySelector).Entry)(5))
+		expect(entry).toBeInstanceOf(Entry)
+		expect(entry.count).toBe(5)
+	})
+
+	it(`recognizes existing instances of a class stored on a held object`, () => {
+		const { silo, countAtom, read } = fixture()
+		class Entry {}
+		const entry = new Entry()
+		const data = { Entry, count: 0 }
+		const registrySelector = silo.selector<typeof data>({
+			key: `registry`,
+			const: data,
+			get: ({ get }, self) => {
+				self.count = get(countAtom)
+			},
+		})
+
+		expect(read((get) => entry instanceof get(registrySelector).Entry)).toBe(
+			true,
+		)
+	})
+
+	it(`finds a callback in a held Set by its original reference`, () => {
+		const { silo, countAtom, read } = fixture()
+		const callback = () => {}
+		const data = { callbacks: new Set([callback]), count: 0 }
+		const callbacksSelector = silo.selector<typeof data>({
+			key: `callbacks`,
+			const: data,
+			get: ({ get }, self) => {
+				self.count = get(countAtom)
+			},
+		})
+
+		expect(read((get) => get(callbacksSelector).callbacks.has(callback))).toBe(
+			true,
+		)
+	})
+
+	it(`can call held object methods that use private methods`, () => {
+		const { silo, countAtom, read } = fixture()
+		class Counter {
+			public count = 0
+
+			public update(count: number): void {
+				this.count = this.#increment(count)
+			}
+
+			#increment(count: number): number {
+				return count + 1
+			}
+		}
+		const counterSelector = silo.selector<Counter>({
+			key: `counter`,
+			const: new Counter(),
+			get: ({ get }, self) => {
+				self.update(get(countAtom))
+			},
+		})
+
+		expect(read((get) => get(counterSelector).count)).toBe(1)
+	})
+
+	it(`shares a held AbortController with the transaction`, () => {
+		const { silo, countAtom, read } = fixture()
+		const data = { controller: new AbortController(), count: 0 }
+		const requestSelector = silo.selector<typeof data>({
+			key: `request`,
+			const: data,
+			get: ({ get }, self) => {
+				self.count = get(countAtom)
+			},
+		})
+
+		expect(read((get) => get(requestSelector).controller)).toBe(data.controller)
+		expect(data.controller.signal.aborted).toBe(false)
+	})
+
+	it(`identifies the selector if a private method cannot run after a write`, () => {
+		const { silo, countAtom } = fixture()
+		class Counter {
+			public count = 0
+			public update(count: number): void {
+				this.count = this.#increment(count)
+			}
+			#increment(count: number): number {
+				return count + 1
+			}
+		}
+		const counter = new Counter()
+		const counterSelector = silo.selector<Counter>({
+			key: `counter`,
+			const: counter,
+			get: ({ get }, self) => {
+				self.update(get(countAtom))
+			},
+		})
+		const writeTransaction = silo.transaction<() => void>({
+			key: `write`,
+			do: ({ get, set }) => {
+				set(countAtom, 5)
+				get(counterSelector)
+			},
+		})
+
+		expect(silo.runTransaction(writeTransaction)).toThrow(
+			`Cannot isolate held selector "counter"`,
+		)
+		expect(counter.count).toBe(0)
+	})
+
+	it(`rolls back changes to a held Date subclass and keeps its methods`, () => {
+		const { silo, countAtom } = fixture()
+		class Deadline extends Date {
+			public label = { text: `original` }
+			public postpone(milliseconds: number): void {
+				this.setTime(this.getTime() + milliseconds)
+				this.label.text = `postponed`
+			}
+		}
+		const deadline = new Deadline(0)
+		const deadlineSelector = silo.selector<Deadline>({
+			key: `deadline`,
+			const: deadline,
+			get: ({ get }, self) => {
+				self.postpone(get(countAtom))
+			},
+		})
+		const abortTransaction = silo.transaction<() => void>({
+			key: `abort`,
+			do: ({ get, set }) => {
+				set(countAtom, 5)
+				expect(get(deadlineSelector).getTime()).toBe(5)
+				expect(get(deadlineSelector).label.text).toBe(`postponed`)
+				throw new Error(`abort`)
+			},
+		})
+
+		expect(silo.runTransaction(abortTransaction)).toThrow(`abort`)
+		expect(deadline.getTime()).toBe(0)
+		expect(deadline.label.text).toBe(`original`)
+	})
+
+	it(`identifies the selector if a held EventTarget would lose its behavior`, () => {
+		const { silo, countAtom, read } = fixture()
+		const data = { target: new EventTarget(), count: 0 }
+		const targetSelector = silo.selector<typeof data>({
+			key: `target`,
+			const: data,
+			get: ({ get }, self) => {
+				self.count = get(countAtom)
+			},
+		})
+
+		expect(() => read((get) => get(targetSelector))).toThrow(
+			`Cannot isolate held selector "target"`,
+		)
+	})
 })

@@ -9,6 +9,11 @@ function isolationError(key: string, cause: unknown): TypeError {
 	)
 }
 
+// V8 words fields and methods differently, as does JavaScriptCore, whose
+// message for methods has shipped with "accessor" misspelled.
+const PRIVATE_ACCESS_ERROR =
+	/^(?:Cannot (?:read|write) private member #.+ whose class did not declare it|Receiver must be (?:an instance of )?class |Cannot access invalid private field|Cannot access (?:static )?private method or acc?essor|can't access private field or method: object is not the right class)/u
+
 export function computeHeldValue<T>(
 	target: Store,
 	selector: HeldSelector<T>,
@@ -21,9 +26,7 @@ export function computeHeldValue<T>(
 		if (
 			isChildStore(target) &&
 			cause instanceof TypeError &&
-			/^(?:Cannot (?:read|write) private member #.+ whose class did not declare it|Cannot access invalid private field|can't access private field or method: object is not the right class)/u.test(
-				cause.message,
-			)
+			PRIVATE_ACCESS_ERROR.test(cause.message)
 		) {
 			// Try an isolated instance first, even for a clean transaction. A
 			// getter may initialize a lazy default that must stay in this layer.
@@ -100,6 +103,32 @@ export function heldValue<T>(target: Store, selector: HeldSelector<T>): T {
 	return values.get(selector) as T
 }
 
+// These represent work outside the store, which a rollback cannot undo.
+function isExternalWork(value: object): boolean {
+	return (
+		value instanceof Promise ||
+		(typeof AbortController === `function` &&
+			(value instanceof AbortController || value instanceof AbortSignal))
+	)
+}
+
+const INTRINSIC_FUNCTION_KEYS = new Set<PropertyKey>([
+	`length`,
+	`name`,
+	`prototype`,
+	`arguments`,
+	`caller`,
+])
+
+// Classes and plain functions are code, and are recognized by identity. Only a
+// function carrying its own properties holds data that needs isolation.
+function isSharedFunction(value: object): boolean {
+	return (
+		/^class\b/u.test(Function.prototype.toString.call(value)) ||
+		Reflect.ownKeys(value).every((key) => INTRINSIC_FUNCTION_KEYS.has(key))
+	)
+}
+
 function copyHeldValue(original: unknown, atomValues: Set<unknown>): unknown {
 	const copies = new Map<object, unknown>()
 	function copy(value: unknown): unknown {
@@ -109,10 +138,12 @@ function copyHeldValue(original: unknown, atomValues: Set<unknown>): unknown {
 		)
 			return value
 		if (copies.has(value)) return copies.get(value)
-		if (value instanceof Promise) return value
+		if (isExternalWork(value)) return value
+		const tag = Object.prototype.toString.call(value)
 
 		let result: object
 		if (typeof value === `function`) {
+			if (isSharedFunction(value)) return value
 			result = function (this: unknown, ...args: unknown[]) {
 				return Reflect.apply(value, this, args)
 			}
@@ -160,12 +191,18 @@ function copyHeldValue(original: unknown, atomValues: Set<unknown>): unknown {
 			return result
 		} else if (Array.isArray(value)) {
 			result = []
-		} else if (Object.prototype.toString.call(value) === `[object Object]`) {
+		} else if (tag === `[object Object]`) {
 			result = Object.create(Object.getPrototypeOf(value))
 		} else {
 			result = structuredClone(value)
-			copies.set(value, result)
-			return result
+			// Some engines clone an unsupported built-in to an empty object.
+			if (Object.prototype.toString.call(result) !== tag)
+				throw new TypeError(`${tag} cannot be cloned`)
+			if (Object.getPrototypeOf(result) === Object.getPrototypeOf(value)) {
+				copies.set(value, result)
+				return result
+			}
+			// A subclass still needs its prototype and own properties, below.
 		}
 
 		copies.set(value, result)

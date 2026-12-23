@@ -190,7 +190,7 @@
 		"csstype": "3.2.4",
 		"html-entities": "2.6.1",
 		"magic-string": "1.5.2",
-		"oxc-parser": "0.163.0"
+		"oxc-parser": "0.164.0"
 	},
 	"devDependencies": {
 		"@breakage/changesets": "0.1.0",

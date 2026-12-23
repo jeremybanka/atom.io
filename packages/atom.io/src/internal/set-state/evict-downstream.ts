@@ -5,10 +5,10 @@ import type { Atom } from "../state-types.ts"
 import type { Store } from "../store/index.ts"
 
 export function evictDownstreamFromAtom(
-	store: Store,
+	target: Store,
 	atom: Atom<any, any>,
 ): void {
-	const target = newest(store)
+	// A public write can own a root operation while a transaction is open.
 	const { key, type } = atom
 	const downstreamKeys = target.selectorAtoms.getRelatedKeys(key)
 	target.logger.info(

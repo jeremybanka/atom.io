@@ -605,6 +605,31 @@ describe(`transaction reads`, () => {
 		expect(original.doubled).toBe(0)
 	})
 
+	it(`updates root selector subscribers when silo.setState runs inside a transaction`, () => {
+		const { silo, countAtom } = fixture()
+		const doubledSelector = silo.selector<number>({
+			key: `doubled`,
+			get: ({ get }) => get(countAtom) * 2,
+		})
+		const writeRootTransaction = silo.transaction<() => void>({
+			key: `writeRoot`,
+			do: () => {
+				silo.setState(countAtom, 5)
+			},
+		})
+
+		const consume = vitest.fn()
+		const stop = silo.subscribe(doubledSelector, consume)
+		silo.runTransaction(writeRootTransaction)()
+		stop()
+		expect(silo.getState(countAtom)).toBe(5)
+		expect.soft(silo.getState(doubledSelector)).toBe(10)
+		expect(consume).toHaveBeenCalledExactlyOnceWith({
+			oldValue: 0,
+			newValue: 10,
+		})
+	})
+
 	it(`does not overwrite a root write with a transactional lazy default`, () => {
 		const { silo, countAtom } = fixture(() => 1)
 		const readTransaction = silo.transaction<() => number>({

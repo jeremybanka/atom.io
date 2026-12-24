@@ -1,5 +1,11 @@
 # @atom.io/eslint-plugin
 
+## 0.2.1
+
+### Patch Changes
+
+- f0033cb: Keep exported rule types usable with strict dependency isolation by importing them from the TypeScript ESLint rule API directly.
+
 ## 0.2.0
 
 ### Minor Changes

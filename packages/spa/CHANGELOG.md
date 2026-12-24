@@ -1,5 +1,11 @@
 # @atom.io/spa
 
+## 0.0.19
+
+### Patch Changes
+
+- 304b431: Preserve content written by a ref to an element with no JSX children when the surrounding expression runs again.
+
 ## 0.0.18
 
 ### Patch Changes

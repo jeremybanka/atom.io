@@ -1,5 +1,13 @@
 # atom.io.fyi
 
+## 0.2.133
+
+### Patch Changes
+
+- Updated dependencies [304b431]
+  - @atom.io/spa@0.0.19
+  - @atom.io/devtools@0.4.0
+
 ## 0.2.132
 
 ### Patch Changes

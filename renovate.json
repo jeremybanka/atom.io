@@ -148,6 +148,14 @@
 			"enabled": false
 		},
 		{
+			"description": "Keep the Three.js 0.187 runtime and types in their supported minor.",
+			"matchFileNames": [
+				"packages/spa/peer-environments/graphics-three0.187/package.json"
+			],
+			"matchPackageNames": ["three", "@types/three"],
+			"allowedVersions": "^0.187.0"
+		},
+		{
 			"description": "Keep React 18 runtimes and types current within their supported major.",
 			"matchFileNames": [
 				"packages/{react,devtools}/peer-environments/*-react18/package.json"

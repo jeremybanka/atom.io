@@ -43,7 +43,7 @@
 		"@types/node": "26.6.12",
 		"@types/react": "19.3.4",
 		"@types/react-dom": "19.3.0",
-		"@typescript-eslint/parser": "8.76.0",
+		"@typescript-eslint/parser": "8.77.0",
 		"concurrently": "10.1.0",
 		"dprint": "0.67.2",
 		"dprint-plugin-malva": "0.16.2",

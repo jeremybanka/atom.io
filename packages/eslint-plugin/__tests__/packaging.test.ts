@@ -104,6 +104,8 @@ it.each([
 			`add`,
 			`--ignore-scripts`,
 			`-D`,
+			// RuleTester imports the full utils package, whose ReferenceTracker needs ESTree types.
+			`@types/estree@${manifest.devDependencies[`@types/estree`]}`,
 			`@typescript-eslint/rule-tester@${manifest.dependencies[`@typescript-eslint/utils`]}`,
 		)
 		await cp(join(fixtures, `rule-tester.ts`), join(appRoot, `rule-tester.ts`))

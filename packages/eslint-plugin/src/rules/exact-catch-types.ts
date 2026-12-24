@@ -1,6 +1,10 @@
 import type { TSESTree } from "@typescript-eslint/utils"
 import { AST_NODE_TYPES, ESLintUtils } from "@typescript-eslint/utils"
 import type {
+	RuleListener,
+	RuleModule,
+} from "@typescript-eslint/utils/ts-eslint"
+import type {
 	InterfaceType,
 	Symbol as TsSymbol,
 	Type,
@@ -19,11 +23,11 @@ const STATE_FUNCTIONS_WITH_CATCH = [
 ]
 const FAMILY_FUNCTIONS = [`atomFamily`, `selectorFamily`]
 
-export const exactCatchTypes: ESLintUtils.RuleModule<
+export const exactCatchTypes: RuleModule<
 	`extraneousErrorTypes` | `invalidCatchProperty` | `missingCatchProperty`,
 	[],
 	unknown,
-	ESLintUtils.RuleListener
+	RuleListener
 > = createRule({
 	name: `catch-constructor-type`,
 	meta: {

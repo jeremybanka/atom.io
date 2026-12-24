@@ -35,10 +35,12 @@ const config: BreakageConfig = defineConfig({
 				case `resumability`:
 					if (peers[`astro`]) return `Resumability (Astro)`
 					return fallback
-				case `@atom.io/spa`:
-					if (scenario === `graphics`) return `SPA (Graphics)`
+				case `@atom.io/spa`: {
+					const three = peers[`three`]?.version
+					if (three) return `SPA (Graphics, Three.js ${three})`
 					if (peers[`astro`] && peers[`vite`]) return `SPA (Astro and Vite)`
 					return fallback
+				}
 				case `@atom.io/devtools`: {
 					const bindings = peers[`@atom.io/react`]
 					if (react) {

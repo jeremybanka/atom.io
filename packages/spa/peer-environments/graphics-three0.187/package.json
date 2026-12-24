@@ -1,0 +1,22 @@
+{
+	"name": "spa-graphics-three0.187",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"dependencies": {
+		"@floating-ui/dom": "1.8.1",
+		"@types/three": "0.187.0",
+		"konva": "10.14.0",
+		"motion": "15.0.3",
+		"three": "0.187.0"
+	},
+	"devDependencies": {
+		"@types/node": "26.6.12",
+		"typescript": "7.1.2"
+	},
+	"breakage": {
+		"candidates": [
+			"atom.io"
+		]
+	}
+}

@@ -532,8 +532,8 @@ importers:
         specifier: 0.1.13
         version: 0.1.13
       tsdown:
-        specifier: 0.23.11
-        version: 0.23.11(@tsdown/css@0.23.11)(typescript@7.1.2)
+        specifier: 0.23.12
+        version: 0.23.12(@tsdown/css@0.23.12)(typescript@7.1.2)
       typescript:
         specifier: 7.1.2
         version: 7.1.2
@@ -599,8 +599,8 @@ importers:
         specifier: 10.17.0
         version: 10.17.0(jiti@2.7.0)(supports-color@11.0.0)
       tsdown:
-        specifier: 0.23.11
-        version: 0.23.11(@tsdown/css@0.23.11)(typescript@7.1.2)
+        specifier: 0.23.12
+        version: 0.23.12(@tsdown/css@0.23.12)(typescript@7.1.2)
       typescript:
         specifier: 7.1.2
         version: 7.1.2
@@ -636,8 +636,8 @@ importers:
         specifier: 0.1.0
         version: 0.1.0(breakage@0.10.3(supports-color@10.2.2)(zod@4.6.7))
       '@tsdown/css':
-        specifier: 0.23.11
-        version: 0.23.11(jiti@2.7.0)(postcss@8.5.35)(tsdown@0.23.11)(typescript@7.1.2)(yaml@2.9.1)
+        specifier: 0.23.12
+        version: 0.23.12(jiti@2.7.0)(postcss@8.5.35)(tsdown@0.23.12)(typescript@7.1.2)(yaml@2.9.1)
       '@types/node':
         specifier: 26.6.12
         version: 26.6.12
@@ -684,8 +684,8 @@ importers:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
       tsdown:
-        specifier: 0.23.11
-        version: 0.23.11(@tsdown/css@0.23.11)(typescript@7.1.2)
+        specifier: 0.23.12
+        version: 0.23.12(@tsdown/css@0.23.12)(typescript@7.1.2)
       typescript:
         specifier: 7.1.2
         version: 7.1.2
@@ -727,8 +727,8 @@ importers:
         specifier: 0.1.20
         version: 0.1.20(supports-color@10.2.2)(typescript@6.0.3)(zod@4.6.7)
       tsdown:
-        specifier: 0.23.11
-        version: 0.23.11(@tsdown/css@0.23.11)(typescript@6.0.3)
+        specifier: 0.23.12
+        version: 0.23.12(@tsdown/css@0.23.12)(typescript@6.0.3)
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -780,8 +780,8 @@ importers:
         specifier: 0.1.20
         version: 0.1.20(supports-color@10.2.2)(typescript@7.1.2)(zod@4.6.7)
       tsdown:
-        specifier: 0.23.11
-        version: 0.23.11(@tsdown/css@0.23.11)(typescript@7.1.2)
+        specifier: 0.23.12
+        version: 0.23.12(@tsdown/css@0.23.12)(typescript@7.1.2)
       typescript:
         specifier: 7.1.2
         version: 7.1.2
@@ -858,8 +858,8 @@ importers:
         specifier: 2.0.6
         version: 2.0.6
       tsdown:
-        specifier: 0.23.11
-        version: 0.23.11(@tsdown/css@0.23.11)(typescript@7.1.2)
+        specifier: 0.23.12
+        version: 0.23.12(@tsdown/css@0.23.12)(typescript@7.1.2)
       typescript:
         specifier: 7.1.2
         version: 7.1.2
@@ -919,8 +919,8 @@ importers:
         specifier: 1.66.1
         version: 1.66.1
       tsdown:
-        specifier: 0.23.11
-        version: 0.23.11(@tsdown/css@0.23.11)(typescript@7.1.2)
+        specifier: 0.23.12
+        version: 0.23.12(@tsdown/css@0.23.12)(typescript@7.1.2)
       typescript:
         specifier: 7.1.2
         version: 7.1.2
@@ -964,8 +964,8 @@ importers:
         specifier: npm:solid-js@1.9.21
         version: solid-js@1.9.21
       tsdown:
-        specifier: 0.23.11
-        version: 0.23.11(@tsdown/css@0.23.11)(typescript@7.1.2)
+        specifier: 0.23.12
+        version: 0.23.12(@tsdown/css@0.23.12)(typescript@7.1.2)
       typescript:
         specifier: 7.1.2
         version: 7.1.2
@@ -1010,8 +1010,8 @@ importers:
         specifier: 11.1.0
         version: 11.1.0(storybook@11.1.0(@types/react@19.3.4)(react@19.3.1))(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
       '@tsdown/css':
-        specifier: 0.23.11
-        version: 0.23.11(jiti@2.7.0)(postcss@8.5.35)(tsdown@0.23.11)(typescript@7.1.2)(yaml@2.9.1)
+        specifier: 0.23.12
+        version: 0.23.12(jiti@2.7.0)(postcss@8.5.35)(tsdown@0.23.12)(typescript@7.1.2)(yaml@2.9.1)
       '@types/node':
         specifier: 26.6.12
         version: 26.6.12
@@ -1064,8 +1064,8 @@ importers:
         specifier: 0.188.0
         version: 0.188.0
       tsdown:
-        specifier: 0.23.11
-        version: 0.23.11(@tsdown/css@0.23.11)(typescript@7.1.2)
+        specifier: 0.23.12
+        version: 0.23.12(@tsdown/css@0.23.12)(typescript@7.1.2)
       typescript:
         specifier: 7.1.2
         version: 7.1.2
@@ -4933,8 +4933,8 @@ packages:
       next:
         optional: true
 
-  '@tsdown/css@0.23.11':
-    resolution: {integrity: sha512-jKlWK5vbWNbp9Z2l8elIpbOnET5Fa2Z0tuKEAhQ5G079CtXOvmD9/dZNgOAkXt5pKfPZ1MWBW0owt16FmoZXFA==}
+  '@tsdown/css@0.23.12':
+    resolution: {integrity: sha512-QKJ5Ij9kEZba0gSweknpEAxMnUFF+oChlOwe5dWk4Wpa8VPeJttHyDY4wk0IhIsZLzUJLHDLdBcfURBwAiiSmQ==}
     engines: {node: ^22.18.0 || ^24.11.0 || >=26.0.0}
     peerDependencies:
       postcss: ^8.4.0
@@ -4942,7 +4942,7 @@ packages:
       postcss-modules: ^6.0.0 || ^7.0.0 || ^8.0.0 || ^9.0.0
       sass: '*'
       sass-embedded: '*'
-      tsdown: 0.23.11
+      tsdown: 0.23.12
     peerDependenciesMeta:
       postcss:
         optional: true
@@ -8324,14 +8324,14 @@ packages:
     peerDependencies:
       react: ^19
 
-  tsdown@0.23.11:
-    resolution: {integrity: sha512-xxQ5u3Lnn0l32cQ34RvQOeY6TBpkTnNkYWaSE72tM8GsiO9I2qILBqanHJauJpTe9H5jzcLfAED0HSVoifRDXw==}
+  tsdown@0.23.12:
+    resolution: {integrity: sha512-WTzOcIIaQJtrJEgclNUz9pIzBrUZOtb5qjX+0cK+WibMETdwd5GybihvTJkWpqRwtRYB1E6vBs8jCCowKCMCIQ==}
     engines: {node: ^22.18.0 || ^24.11.0 || >=26.0.0}
     hasBin: true
     peerDependencies:
       '@arethetypeswrong/core': ^0.18.1
-      '@tsdown/css': 0.23.11
-      '@tsdown/exe': 0.23.11
+      '@tsdown/css': 0.23.12
+      '@tsdown/exe': 0.23.12
       '@vitejs/devtools': '*'
       publint: ^0.3.8
       tsx: '*'
@@ -11954,12 +11954,12 @@ snapshots:
     optionalDependencies:
       '@types/ws': 8.18.2
 
-  '@tsdown/css@0.23.11(jiti@2.7.0)(postcss@8.5.35)(tsdown@0.23.11)(typescript@6.0.3)(yaml@2.9.1)':
+  '@tsdown/css@0.23.12(jiti@2.7.0)(postcss@8.5.35)(tsdown@0.23.12)(typescript@6.0.3)(yaml@2.9.1)':
     dependencies:
       lightningcss: 1.33.0
       postcss-load-config: 6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1)
-      rolldown: 1.5.1
-      tsdown: 0.23.11(@tsdown/css@0.23.11)(typescript@6.0.3)
+      rolldown: 1.6.0
+      tsdown: 0.23.12(@tsdown/css@0.23.12)(typescript@6.0.3)
     optionalDependencies:
       postcss: 8.5.35
     transitivePeerDependencies:
@@ -11969,12 +11969,12 @@ snapshots:
       - yaml
     optional: true
 
-  '@tsdown/css@0.23.11(jiti@2.7.0)(postcss@8.5.35)(tsdown@0.23.11)(typescript@7.1.2)(yaml@2.9.1)':
+  '@tsdown/css@0.23.12(jiti@2.7.0)(postcss@8.5.35)(tsdown@0.23.12)(typescript@7.1.2)(yaml@2.9.1)':
     dependencies:
       lightningcss: 1.33.0
       postcss-load-config: 6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1)
-      rolldown: 1.5.1
-      tsdown: 0.23.11(@tsdown/css@0.23.11)(typescript@7.1.2)
+      rolldown: 1.6.0
+      tsdown: 0.23.12(@tsdown/css@0.23.12)(typescript@7.1.2)
     optionalDependencies:
       postcss: 8.5.35
     transitivePeerDependencies:
@@ -15597,22 +15597,22 @@ snapshots:
       '@reylosql/engine-win32-arm64': 0.13.0
       '@reylosql/engine-win32-x64': 0.13.0
 
-  rolldown-plugin-dts@0.31.3(rolldown@1.5.1)(typescript@6.0.3):
+  rolldown-plugin-dts@0.31.3(rolldown@1.6.0)(typescript@6.0.3):
     dependencies:
       get-tsconfig: 5.0.0-beta.7
       obug: 3.0.0
-      rolldown: 1.5.1
+      rolldown: 1.6.0
       yuku: 0.30.2
     optionalDependencies:
       typescript: 6.0.3
     transitivePeerDependencies:
       - '@yuku-toolchain/wasm'
 
-  rolldown-plugin-dts@0.31.3(rolldown@1.5.1)(typescript@7.1.2):
+  rolldown-plugin-dts@0.31.3(rolldown@1.6.0)(typescript@7.1.2):
     dependencies:
       get-tsconfig: 5.0.0-beta.7
       obug: 3.0.0
-      rolldown: 1.5.1
+      rolldown: 1.6.0
       yuku: 0.30.2
     optionalDependencies:
       typescript: 7.1.2
@@ -16102,7 +16102,7 @@ snapshots:
       '@typescript/typescript6': 6.0.2
       react: 19.3.1
 
-  tsdown@0.23.11(@tsdown/css@0.23.11)(typescript@6.0.3):
+  tsdown@0.23.12(@tsdown/css@0.23.12)(typescript@6.0.3):
     dependencies:
       cac: 7.1.1
       defu: 6.1.7
@@ -16111,15 +16111,15 @@ snapshots:
       import-without-cache: 0.4.1
       obug: 3.0.0
       picomatch: 4.0.7
-      rolldown: 1.5.1
-      rolldown-plugin-dts: 0.31.3(rolldown@1.5.1)(typescript@6.0.3)
+      rolldown: 1.6.0
+      rolldown-plugin-dts: 0.31.3(rolldown@1.6.0)(typescript@6.0.3)
       tinyexec: 1.6.0
       tinyglobby: 0.2.17
       tinyps: 0.5.2
       unconfig-core: 7.5.0
       verkit: 0.5.0
     optionalDependencies:
-      '@tsdown/css': 0.23.11(jiti@2.7.0)(postcss@8.5.35)(tsdown@0.23.11)(typescript@6.0.3)(yaml@2.9.1)
+      '@tsdown/css': 0.23.12(jiti@2.7.0)(postcss@8.5.35)(tsdown@0.23.12)(typescript@6.0.3)(yaml@2.9.1)
       typescript: 6.0.3
     transitivePeerDependencies:
       - '@volar/typescript'
@@ -16128,7 +16128,7 @@ snapshots:
       - tsrs
       - vue-tsc
 
-  tsdown@0.23.11(@tsdown/css@0.23.11)(typescript@7.1.2):
+  tsdown@0.23.12(@tsdown/css@0.23.12)(typescript@7.1.2):
     dependencies:
       cac: 7.1.1
       defu: 6.1.7
@@ -16137,15 +16137,15 @@ snapshots:
       import-without-cache: 0.4.1
       obug: 3.0.0
       picomatch: 4.0.7
-      rolldown: 1.5.1
-      rolldown-plugin-dts: 0.31.3(rolldown@1.5.1)(typescript@7.1.2)
+      rolldown: 1.6.0
+      rolldown-plugin-dts: 0.31.3(rolldown@1.6.0)(typescript@7.1.2)
       tinyexec: 1.6.0
       tinyglobby: 0.2.17
       tinyps: 0.5.2
       unconfig-core: 7.5.0
       verkit: 0.5.0
     optionalDependencies:
-      '@tsdown/css': 0.23.11(jiti@2.7.0)(postcss@8.5.35)(tsdown@0.23.11)(typescript@7.1.2)(yaml@2.9.1)
+      '@tsdown/css': 0.23.12(jiti@2.7.0)(postcss@8.5.35)(tsdown@0.23.12)(typescript@7.1.2)(yaml@2.9.1)
       typescript: 7.1.2
     transitivePeerDependencies:
       - '@volar/typescript'

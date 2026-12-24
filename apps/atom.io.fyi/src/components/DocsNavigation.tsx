@@ -319,6 +319,14 @@ function SiteDirectory(): SpaElement {
 							</a>
 						</section>
 						<section>
+							<a
+								id="-docs-incremental-selectors-link"
+								href="/docs/incremental-selectors"
+							>
+								incremental selectors
+							</a>
+						</section>
+						<section>
 							<a id="-docs-typesafe-router-link" href="/docs/typesafe-router">
 								typesafe router
 							</a>

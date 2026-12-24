@@ -87,6 +87,12 @@ const DOC_PAGES: DocPage[] = [
 		url: `/docs/remote-data`,
 	},
 	{
+		output: `incremental-selectors.md`,
+		source: `docs/source/pages/docs/incremental-selectors.mdx`,
+		title: `incremental selectors`,
+		url: `/docs/incremental-selectors`,
+	},
+	{
 		output: `realtime.md`,
 		source: `../realtime/docs/source/pages/docs/realtime/index.mdx`,
 		title: `realtime`,
@@ -1060,6 +1066,7 @@ async function main(): Promise<void> {
 			`- pages/atom.io-react.md for React bindings`,
 			`- pages/you-dont-need-use-effect.md for twenty React effect patterns and their atom.io alternatives`,
 			`- pages/remote-data.md for fetched, queried, and RPC-backed state`,
+			`- pages/incremental-selectors.md for slow derived values and replacing deprecated held selectors`,
 			`- pages/typesafe-router.md for typesafe router guidance with TreeTrunks`,
 			`- examples/ for original exhibit source files`,
 			`- manifest.json for a deterministic index of every generated doc`,
@@ -1108,6 +1115,7 @@ async function main(): Promise<void> {
 				`- Concepts glossary: /docs/concepts`,
 				`- Main docs: /docs`,
 				`- Remote/RPC data guide: /docs/remote-data`,
+				`- Incremental selectors guide: /docs/incremental-selectors`,
 				`- typesafe router guide: /docs/typesafe-router`,
 				`- React bindings: /docs/react`,
 				`- You don't need useEffect: /docs/you-dont-need-use-effect`,

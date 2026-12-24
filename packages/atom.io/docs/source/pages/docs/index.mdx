@@ -569,3 +569,8 @@ state. It accepts either a mutable atom token, or a mutable atom family plus a k
 When writing one, prefer the setter callback form. Mutate the value inside the callback
 and return it. That lets atom.io capture the transceiver's fine-grained update instead
 of requiring you to replace the entire collection.
+
+### incremental selectors
+
+A selector normally rebuilds its value whenever a dependency changes. When a large input
+makes that too slow, see [incremental selectors](/docs/incremental-selectors).

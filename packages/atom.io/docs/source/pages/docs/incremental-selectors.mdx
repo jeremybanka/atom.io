@@ -1,0 +1,45 @@
+import Exhibit from "c/Exhibit.astro";
+
+# incremental selectors
+
+A selector normally rebuilds its value whenever a dependency changes. That is the right
+default. Measure before you change it.
+
+This guide is about derived values that are too slow to rebuild, such as a search index
+over a large collection.
+
+## split the input first
+
+Put each part of the input in an [atom family](/docs/atom-io#families) and derive each
+part with a selector family. Only the parts that change are rebuilt, and there is no
+private state to manage. An edit costs the same wherever it happens.
+
+## update a private cache
+
+When one large value mostly changes at the end, such as a growing log, a selector can
+read through a private cache:
+
+<Exhibit src="guides/incremental-selectors/index-a-growing-log.ts" />
+
+The cache remembers which log it describes. Each search first moves the cache to the log
+it was asked about, then answers. If a transaction adds a line and then fails, the next
+search removes that line again. The selector returns a new object after every change, so
+React's `memo` and `useMemo` notice it.
+
+Keep these rules in mind:
+
+- Never change a line in place. The cache compares lines by reference.
+- Never return the cache's own arrays or maps. `search` returns a new array each time.
+- Create one cache for each log. Sharing one between logs, or between stores, gives
+  correct answers but makes the cache rebuild whenever the reader switches.
+- Expect early edits to be slow. Changing a line re-indexes every line after it.
+
+## replacing held selectors
+
+Held selectors, declared with the `const` option, are deprecated and will be removed in a
+future breaking release. They change one object in place, so transactions have to copy it
+to stay isolated, and its reference never shows that it changed.
+
+Remove `const` and return a new value from `get`. If rebuilding is too slow, use one of
+the approaches above. If the value is a large collection that you write to directly, use a
+[mutable atom](/docs/atom-io#mutable-atoms).

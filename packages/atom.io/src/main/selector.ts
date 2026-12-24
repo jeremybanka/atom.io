@@ -36,6 +36,7 @@ export type ReadonlyPureSelectorOptions<T, E = never> = {
 	/** The classes of errors that might be thrown when deriving the atom's default value */
 	catch?: readonly Ctor<E>[]
 }
+/** @deprecated Held selectors will be removed in a future breaking release. Return a new value from an ordinary selector instead. See https://atom.io.fyi/docs/incremental-selectors#replacing-held-selectors */
 export type ReadonlyHeldSelectorOptions<T extends object> = {
 	/** The unique identifier of the selector */
 	key: string
@@ -44,6 +45,7 @@ export type ReadonlyHeldSelectorOptions<T extends object> = {
 	/** For each instantiated selector, a function that computes its value */
 	get: Read<(permanent: T) => void>
 }
+/** @deprecated Held selectors will be removed in a future breaking release. Return a new value from an ordinary selector instead. See https://atom.io.fyi/docs/incremental-selectors#replacing-held-selectors */
 export type WritableHeldSelectorOptions<T extends object> = {
 	/** The unique identifier of the selector */
 	key: string
@@ -70,6 +72,7 @@ export type WritableHeldSelectorOptions<T extends object> = {
  * @param options - {@link WritableHeldSelectorOptions}.
  * @returns
  * The token for your selector.
+ * @deprecated Held selectors will be removed in a future breaking release. Return a new value from an ordinary selector instead. See https://atom.io.fyi/docs/incremental-selectors#replacing-held-selectors
  * @overload WritableHeld
  */
 export function selector<T extends object>(
@@ -88,6 +91,7 @@ export function selector<T extends object>(
  * @param options - {@link ReadonlyHeldSelectorOptions}.
  * @returns
  * The token for your selector.
+ * @deprecated Held selectors will be removed in a future breaking release. Return a new value from an ordinary selector instead. See https://atom.io.fyi/docs/incremental-selectors#replacing-held-selectors
  * @overload ReadonlyHeld
  */
 export function selector<T extends object>(
@@ -169,6 +173,7 @@ export type ReadonlyPureSelectorFamilyOptions<
 	/** The classes of errors that might be thrown when deriving the atom's default value */
 	catch?: readonly Ctor<E>[]
 }
+/** @deprecated Held selectors will be removed in a future breaking release. Return a new value from an ordinary selector instead. See https://atom.io.fyi/docs/incremental-selectors#replacing-held-selectors */
 export type WritableHeldSelectorFamilyOptions<
 	T extends object,
 	K extends Canonical,
@@ -182,6 +187,7 @@ export type WritableHeldSelectorFamilyOptions<
 	/** For each instantiated family member, a function that sets its value */
 	set: (key: K) => Write<(newValue: T) => void>
 }
+/** @deprecated Held selectors will be removed in a future breaking release. Return a new value from an ordinary selector instead. See https://atom.io.fyi/docs/incremental-selectors#replacing-held-selectors */
 export type ReadonlyHeldSelectorFamilyOptions<
 	T extends object,
 	K extends Canonical,
@@ -210,6 +216,7 @@ export type ReadonlyHeldSelectorFamilyOptions<
  * @param options - {@link WritableHeldSelectorFamilyOptions}.
  * @returns
  * A reference to the selector family created: a {@link WritableHeldSelectorFamilyToken}
+ * @deprecated Held selectors will be removed in a future breaking release. Return a new value from an ordinary selector instead. See https://atom.io.fyi/docs/incremental-selectors#replacing-held-selectors
  * @overload WritableHeld
  */
 export function selectorFamily<T extends object, K extends Canonical>(
@@ -229,6 +236,7 @@ export function selectorFamily<T extends object, K extends Canonical>(
  * @param options - {@link ReadonlyHeldSelectorFamilyOptions}.
  * @returns
  * A reference to the selector family created: a {@link ReadonlyHeldSelectorFamilyToken}
+ * @deprecated Held selectors will be removed in a future breaking release. Return a new value from an ordinary selector instead. See https://atom.io.fyi/docs/incremental-selectors#replacing-held-selectors
  * @overload ReadonlyHeld
  */
 export function selectorFamily<T extends object, K extends Canonical>(

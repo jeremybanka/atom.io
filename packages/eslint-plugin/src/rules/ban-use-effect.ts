@@ -1,5 +1,9 @@
 import type { TSESTree } from "@typescript-eslint/utils"
 import { ASTUtils, ESLintUtils } from "@typescript-eslint/utils"
+import type {
+	RuleListener,
+	RuleModule,
+} from "@typescript-eslint/utils/ts-eslint"
 
 const GUIDE_URL = `https://atom.io.fyi/docs/you-dont-need-use-effect`
 const LOCAL_GUIDE = `node_modules/atom.io/docs/pages/you-dont-need-use-effect.md`
@@ -19,11 +23,11 @@ function isTypeOnly(node: TSESTree.Node): boolean {
 	return false
 }
 
-export const banUseEffect: ESLintUtils.RuleModule<
+export const banUseEffect: RuleModule<
 	`bannedUseEffect`,
 	[],
 	unknown,
-	ESLintUtils.RuleListener
+	RuleListener
 > = createRule({
 	name: `ban-use-effect`,
 	meta: {

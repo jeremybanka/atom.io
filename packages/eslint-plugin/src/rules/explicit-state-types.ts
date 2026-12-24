@@ -1,5 +1,9 @@
 /* oxlint-disable typescript/switch-exhaustiveness-check */
 import { AST_NODE_TYPES, ESLintUtils } from "@typescript-eslint/utils"
+import type {
+	RuleListener,
+	RuleModule,
+} from "@typescript-eslint/utils/ts-eslint"
 
 const createRule = ESLintUtils.RuleCreator(
 	(name) => `https://atom.io.fyi/docs/eslint-plugin#${name}`,
@@ -20,11 +24,11 @@ type Options = [
 	},
 ]
 
-export const explicitStateTypes: ESLintUtils.RuleModule<
+export const explicitStateTypes: RuleModule<
 	`noTypeArgument` | `noTypeArgumentOrAnnotation`,
 	Options,
 	unknown,
-	ESLintUtils.RuleListener
+	RuleListener
 > = createRule({
 	name: `explicit-state-types`,
 	meta: {

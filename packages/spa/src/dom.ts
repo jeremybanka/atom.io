@@ -189,11 +189,16 @@ function mount(
 	owner: Scope,
 	namespace: string,
 	cursor?: Cursor,
+	wholeParent = false,
 	source = () => value,
 	initialKey?: Canonical,
 ): void {
 	if (typeof value === `function`) {
-		const begin = comment(`{`, parent, before, owner, cursor)
+		// An element already bounds its own children. Only nested expressions
+		// need anchors to distinguish their range from adjacent siblings.
+		const begin = wholeParent
+			? null
+			: comment(`{`, parent, before, owner, cursor)
 		let end: Node | null = null
 		let records = new Map<string | number, RecordNode>()
 		let presence: PresenceCollection<RecordNode, Children> | undefined
@@ -232,7 +237,8 @@ function mount(
 					}
 					record ??= presence?.take(id, child)
 					if (!record) {
-						const at = previous ? previous._end.nextSibling : begin.nextSibling
+						const anchor = previous?._end ?? begin
+						const at = anchor ? anchor.nextSibling : parent.firstChild
 						const childOwner = createScope(owner)
 						record = {
 							_index: index,
@@ -249,6 +255,7 @@ function mount(
 							childOwner,
 							namespace,
 							initial,
+							false,
 							() => held._value,
 							key,
 						)
@@ -296,7 +303,7 @@ function mount(
 				records = kept
 			},
 		)
-		end = comment(`}`, parent, before, owner, cursor)
+		if (begin) end = comment(`}`, parent, before, owner, cursor)
 		return
 	}
 	if (Array.isArray(value)) {
@@ -386,12 +393,13 @@ function mount(
 			ns !== HTML
 		)
 			mount(
-				() => props[`children`],
+				() => props[`children`] ?? [],
 				element,
 				null,
 				owner,
 				vnode.type === `foreignObject` ? HTML : ns,
 				children,
+				true,
 			)
 		finish(children)
 	}

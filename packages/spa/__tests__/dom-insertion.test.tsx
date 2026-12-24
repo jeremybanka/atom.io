@@ -1,7 +1,14 @@
 import { Silo } from "atom.io"
 import { expect, it, vi } from "vitest"
 
-import { onCleanup, render, type SpaElement, useGetter } from "../src/index.ts"
+import {
+	hydrate,
+	onCleanup,
+	render,
+	type SpaElement,
+	useGetter,
+} from "../src/index.ts"
+import { renderToString } from "../src/server.ts"
 
 it.each([0, 1, 3])(
 	`inserts at position %i without moving existing keyed ranges`,
@@ -199,3 +206,75 @@ it.each([false, true])(
 		}
 	},
 )
+
+it.each([false, true])(
+	`preserves content written by a ref when an empty element updates (hydrating: %s)`,
+	(hydrating) => {
+		const silo = new Silo({
+			name: `empty-ref`,
+			lifespan: `ephemeral`,
+			isProduction: true,
+		})
+		const countAtom = silo.atom<number>({ key: `count`, default: 0 })
+		const write = vi.fn((element: HTMLElement | null) => {
+			if (element) {
+				expect(element.childNodes).toHaveLength(0)
+				element.textContent = `by hand`
+			}
+		})
+		function App() {
+			const count = useGetter(countAtom)
+			return <p>{count() < 9 ? <span ref={write} /> : null}</p>
+		}
+		const host = document.createElement(`main`)
+		const options = { store: silo.store }
+		const mount = hydrating ? hydrate : render
+		if (hydrating) host.innerHTML = renderToString(App, options)
+		const serverSpan = host.querySelector(`span`)
+		if (hydrating) expect(serverSpan!.childNodes).toHaveLength(0)
+		const root = mount(App, host, options)
+		try {
+			const span = host.querySelector(`span`)!
+			if (hydrating) expect(span).toBe(serverSpan)
+			const text = span.firstChild
+			silo.setState(countAtom, 1)
+			root.flush()
+			expect(host.querySelector(`span`)).toBe(span)
+			expect(span.firstChild).toBe(text)
+			expect(span.textContent).toBe(`by hand`)
+			expect(write).toHaveBeenCalledOnce()
+			silo.setState(countAtom, 9)
+			root.flush()
+			expect(host.querySelector(`span`)).toBeNull()
+			expect(write).toHaveBeenLastCalledWith(null)
+		} finally {
+			root.dispose()
+		}
+	},
+)
+
+it(`adds and removes JSX children on the same initially empty element`, () => {
+	const silo = new Silo({
+		name: `empty-children`,
+		lifespan: `ephemeral`,
+		isProduction: true,
+	})
+	const showAtom = silo.atom<boolean>({ key: `show`, default: false })
+	function App() {
+		const show = useGetter(showAtom)
+		return <p>{show() ? <span>visible</span> : <span />}</p>
+	}
+	const host = document.createElement(`main`)
+	const root = render(App, host, { store: silo.store })
+	try {
+		const span = host.querySelector(`span`)!
+		for (const show of [true, false, true]) {
+			silo.setState(showAtom, show)
+			root.flush()
+			expect(host.querySelector(`span`)).toBe(span)
+			expect(span.textContent).toBe(show ? `visible` : ``)
+		}
+	} finally {
+		root.dispose()
+	}
+})

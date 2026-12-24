@@ -38,19 +38,17 @@ function stringify(
 	namespace = `html`,
 	selectValue?: string | number,
 	initialKey?: Canonical,
+	wholeParent = false,
 ): string {
 	if (typeof value === `function`) {
 		const values = within(owner, () => untrack(() => identifyChildren(value())))
-		return (
-			`<!--{-->` +
-			values
-				.map(
-					({ value: child, key }) =>
-						`<!--[-->${within(owner, () => stringify(child, createScope(owner), namespace, selectValue, key))}<!--]-->`,
-				)
-				.join(``) +
-			`<!--}-->`
-		)
+		const content = values
+			.map(
+				({ value: child, key }) =>
+					`<!--[-->${within(owner, () => stringify(child, createScope(owner), namespace, selectValue, key))}<!--]-->`,
+			)
+			.join(``)
+		return wholeParent ? content : `<!--{-->${content}<!--}-->`
 	}
 	if (Array.isArray(value))
 		return value
@@ -139,10 +137,12 @@ function stringify(
 		return `<${type}${attrs}>${/^(script|style)$/.test(type) ? text : escape(text)}</${type}>`
 	}
 	const children = stringify(
-		() => props[`children`],
+		() => props[`children`] ?? [],
 		owner,
 		type === `foreignObject` ? `html` : ns,
 		type === `select` ? textValue : selectValue,
+		undefined,
+		true,
 	)
 	return `<${type}${attrs}>${children}</${type}>`
 }

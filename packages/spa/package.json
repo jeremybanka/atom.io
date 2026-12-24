@@ -189,7 +189,7 @@
 		"@jridgewell/remapping": "2.3.5",
 		"csstype": "3.2.4",
 		"html-entities": "2.6.1",
-		"magic-string": "1.5.2",
+		"magic-string": "1.5.3",
 		"oxc-parser": "0.164.0"
 	},
 	"devDependencies": {

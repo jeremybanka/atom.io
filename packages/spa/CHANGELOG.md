@@ -1,5 +1,11 @@
 # @atom.io/spa
 
+## 0.0.18
+
+### Patch Changes
+
+- bbedf58: Support Three.js 0.188 and its matching type declarations alongside 0.187 in SPA graphics integrations.
+
 ## 0.0.17
 
 ### Patch Changes

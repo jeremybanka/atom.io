@@ -1,5 +1,18 @@
 # @atom.io/template-spa-astro-ssr
 
+## 0.0.29
+
+### Patch Changes
+
+- Updated dependencies [c8a4014]
+- Updated dependencies [90234d3]
+- Updated dependencies [b36a6c2]
+- Updated dependencies [bbedf58]
+- Updated dependencies [99488e3]
+  - atom.io@0.54.23
+  - @atom.io/spa@0.0.18
+  - resumability@0.0.4
+
 ## 0.0.28
 
 ### Patch Changes

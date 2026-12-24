@@ -1,5 +1,14 @@
 # atom.io
 
+## 0.54.23
+
+### Patch Changes
+
+- c8a4014: State updates now finish notifying subscribers and release queued writes when an effect, subscriber or selector throws. A single observer error still reaches the caller directly. Multiple observer errors are reported together in an `AggregateError`.
+- 90234d3: Held selectors and held selector families, declared with the `const` option, are now deprecated and will be removed in a future breaking release. They still work as before. Return a new value from an ordinary selector instead. The docs now explain how to update a large derived value incrementally.
+- b36a6c2: Pure selectors and selector families now skip subscriber callbacks when a dependency changes and the recomputed primitive is equal to the previous value under `Object.is`. Selectors still track changes to their dependencies. Objects and functions continue to notify even when their references stay the same.
+- 99488e3: Selectors now see earlier writes in the same transaction. Nested selectors first read during a transaction continue to update after it commits or rolls back.
+
 ## 0.54.22
 
 ### Patch Changes

@@ -985,8 +985,8 @@ importers:
         specifier: 3.2.4
         version: 3.2.4
       html-entities:
-        specifier: 2.6.2
-        version: 2.6.2
+        specifier: 2.6.3
+        version: 2.6.3
       magic-string:
         specifier: 1.5.3
         version: 1.5.3
@@ -6816,8 +6816,8 @@ packages:
     resolution: {integrity: sha512-kyCuEOWjJqZuDbRHzL8V93NzQhwIB71oFWSyzVo+KPZI+pnQPPxucdkrOZvkLRnrf5URsQM+IJ09Dw29cRALIA==}
     engines: {node: '>=10'}
 
-  html-entities@2.6.2:
-    resolution: {integrity: sha512-1SrFITco95W+v2/sYvJB771+oz4RkKbLBP3AMXV/V/dTVXXop8IzNlB3H//N/4vKIuiFlvTwdfsn5QZMlhmrfQ==}
+  html-entities@2.6.3:
+    resolution: {integrity: sha512-48AzGsAcrhfx/6AUGaUYo80i3LGMIJdKobWL1A2LUv7jA+aFy/bL+9cMppN0ovSWDuqqZkKp43p1elFE68EH9g==}
 
   html-escaper@2.0.2:
     resolution: {integrity: sha512-H2iMtd0I4Mt5eYiapRdIDjp+XzelXQ0tFE4JS7YFwFevXXMmOp9myNrUvCg0D6ws8iqkRPBfKHgbwig1SmlLfg==}
@@ -13999,7 +13999,7 @@ snapshots:
     dependencies:
       lru-cache: 6.0.0
 
-  html-entities@2.6.2: {}
+  html-entities@2.6.3: {}
 
   html-escaper@2.0.2: {}
 

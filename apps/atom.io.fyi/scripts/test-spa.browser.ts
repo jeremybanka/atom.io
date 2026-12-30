@@ -190,10 +190,14 @@ try {
 	const codeHeight = await codePane.evaluate((node) => {
 		const style = getComputedStyle(node)
 		const height = node.getBoundingClientRect().height
+		const lineHeight = parseFloat(style.lineHeight)
 		const minimum =
-			18 * 19 + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom)
-		return { height, minimum }
+			19 * lineHeight +
+			parseFloat(style.paddingTop) +
+			parseFloat(style.paddingBottom)
+		return { height, lineHeight, minimum }
 	})
+	assert.equal(codeHeight.lineHeight, 18)
 	assert.ok(codeHeight.height >= codeHeight.minimum)
 	assert.equal(await exhibit.locator(`iframe`).count(), 0)
 	assert.equal(await code.getAttribute(`aria-selected`), `true`)
@@ -693,9 +697,12 @@ try {
 		await mountFrame.getAttribute(`data-test-entrance`),
 		`{"duration":250,"opacity":[0,1]}`,
 	)
-	const searchExample = onMount
-		.frameLocator(`iframe`)
-		.getByRole(`textbox`, { name: `Search products` })
+	const searchPreview = onMount.frameLocator(`iframe`)
+	await searchPreview.getByRole(`button`, { name: `Open search` }).click()
+	const searchExample = searchPreview.getByRole(`textbox`, {
+		name: `Search products`,
+	})
+	assert.ok(await searchExample.evaluate((input) => input.matches(`:focus`)))
 	assert.match(
 		await searchExample.evaluate((input) => getComputedStyle(input).fontFamily),
 		/^Verdana\b/,
@@ -852,8 +859,8 @@ try {
 			.evaluate(
 				(element: HTMLElement) => element.getBoundingClientRect().height,
 			),
-		66,
-		`The title and tab rows occupy 66px including toolbar padding`,
+		6 + 36 + 4 + 32,
+		`The toolbar must fit its top padding, title row, gap, and tabs`,
 	)
 	await page.emulateMedia({ colorScheme: `dark` })
 	assert.equal(

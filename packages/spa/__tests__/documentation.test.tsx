@@ -186,6 +186,9 @@ it(`mount and cleanup exhibits skip SSR work, focus the field, and restore the t
 			<AccountSettings />
 		</>
 	))
+	expect(host.querySelector(`input`)).toBeNull()
+	host.querySelector(`button`)!.click()
+	root.flush()
 	expect(document.activeElement).toBe(host.querySelector(`input`))
 	expect(document.title).toBe(`Account settings`)
 	root.dispose()

@@ -47,6 +47,16 @@
 	],
 	"packageRules": [
 		{
+			"description": "Exempt Node runtime releases from the release-age wait",
+			"matchDatasources": ["node-version"],
+			"minimumReleaseAge": null
+		},
+		{
+			"description": "Exempt Bun runtime releases from the release-age wait",
+			"matchPackageNames": ["bun", "oven-sh/bun"],
+			"minimumReleaseAge": null
+		},
+		{
 			"description": "Group Lexical by package name so changes to its source URL do not split releases.",
 			"matchManagers": ["npm"],
 			"matchPackageNames": ["lexical", "@lexical/*"],
@@ -138,6 +148,14 @@
 			"enabled": false
 		},
 		{
+			"description": "Keep the Three.js 0.187 runtime and types in their supported minor.",
+			"matchFileNames": [
+				"packages/spa/peer-environments/graphics-three0.187/package.json"
+			],
+			"matchPackageNames": ["three", "@types/three"],
+			"allowedVersions": "^0.187.0"
+		},
+		{
 			"description": "Keep React 18 runtimes and types current within their supported major.",
 			"matchFileNames": [
 				"packages/{react,devtools}/peer-environments/*-react18/package.json"
@@ -212,14 +230,6 @@
 			"automerge": false
 		},
 		{
-			"description": "Preserve @atom.io/react 0.2 coverage in the released React 19 devtools environment.",
-			"matchFileNames": [
-				"packages/devtools/peer-environments/released-react19/package.json"
-			],
-			"matchPackageNames": ["@atom.io/react"],
-			"allowedVersions": "^0.2.1"
-		},
-		{
 			"description": "Pin the released SPA devtools environment to the optional SPA peer's floor. Move it only with the peer range.",
 			"matchFileNames": [
 				"packages/devtools/peer-environments/released-spa/package.json"
@@ -228,10 +238,12 @@
 			"enabled": false
 		},
 		{
-			"description": "Keep released SDK representatives on the 0.53 compatibility era.",
-			"matchFileNames": ["packages/*/peer-environments/released-*/package.json"],
+			"description": "Keep the released SPA devtools environment within the supported SDK range.",
+			"matchFileNames": [
+				"packages/devtools/peer-environments/released-spa/package.json"
+			],
 			"matchPackageNames": ["atom.io"],
-			"allowedVersions": "^0.53.3"
+			"allowedVersions": "^0.54.14"
 		},
 		{
 			"groupName": "dprint",

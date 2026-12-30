@@ -62,14 +62,6 @@ export default defineConfig({
 			}),
 		},
 		{
-			name: `Wrangler`,
-			files: [`apps/atom.io.fyi/wrangler.jsonc`],
-			parse: jsonc(),
-			validate: ajv({
-				schema: `apps/atom.io.fyi/node_modules/wrangler/config-schema.json`,
-			}),
-		},
-		{
 			name: `TypeScript and editor settings`,
 			files: [`**/tsconfig*.json`, `**/.vscode/*.json`, `**/.zed/*.json`],
 			parse: jsonc(),

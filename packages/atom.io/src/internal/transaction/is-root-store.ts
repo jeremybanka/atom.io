@@ -17,6 +17,8 @@ export interface ChildStore extends Store {
 	parent: ChildStore | RootStore
 	child: ChildStore | null
 	valueMap: MapOverlay<string, any>
+	heldValues?: Map<object, unknown>
+	initializedAtoms?: Set<string>
 }
 
 export function isRootStore(store: Store): store is RootStore {

@@ -74,7 +74,10 @@ async function assertFrameworkLockup(
 	}
 }
 
-const directory = resolve(import.meta.dirname, `../dist/client`)
+const directory = resolve(
+	import.meta.dirname,
+	`../.cloudflare/output/v1/workers/default/assets`,
+)
 const server = createServer(async (request, response) => {
 	const pathname = decodeURIComponent(
 		new URL(request.url ?? `/`, `http://localhost`).pathname,
@@ -550,7 +553,7 @@ try {
 	assert.equal(await sandbox.evaluate((node) => node.isConnected), true)
 	console.log(`Shared exhibit store and responsive layout checks passed.`)
 
-	await page.goto(`${base}/docs/against-use-effect`)
+	await page.goto(`${base}/docs/you-dont-need-use-effect`)
 	const draftExamples = [
 		[`02-identity-before-reset-identity-after-rendering-tsx`, ``],
 		[`02-identity-after-give-each-document-its-own-state-tsx`, `First draft`],

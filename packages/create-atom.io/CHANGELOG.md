@@ -1,5 +1,51 @@
 # create-atom.io
 
+## 0.1.93
+
+### Patch Changes
+
+- @atom.io/template-spa-astro-ssr@0.0.30
+
+## 0.1.92
+
+### Patch Changes
+
+- @atom.io/template-preact-realtime-vector-editor@0.1.24
+  - @atom.io/template-preact-svg-editor@0.1.25
+  - @atom.io/template-react-node-backend@0.0.122
+  - @atom.io/template-react-realtime-text-editor@0.0.36
+  - @atom.io/template-solid-lossless-numbers@0.0.74
+  - @atom.io/template-spa-astro-ssr@0.0.29
+
+## 0.1.91
+
+### Patch Changes
+
+- Updated dependencies [c2d368d]
+  - @atom.io/template-spa-astro-ssr@0.0.28
+
+## 0.1.90
+
+### Patch Changes
+
+- @atom.io/template-spa-astro-ssr@0.0.27
+  - @atom.io/template-preact-realtime-vector-editor@0.1.23
+  - @atom.io/template-preact-svg-editor@0.1.24
+  - @atom.io/template-react-node-backend@0.0.121
+  - @atom.io/template-react-realtime-text-editor@0.0.35
+  - @atom.io/template-solid-lossless-numbers@0.0.73
+
+## 0.1.89
+
+### Patch Changes
+
+- @atom.io/template-preact-realtime-vector-editor@0.1.22
+  - @atom.io/template-preact-svg-editor@0.1.23
+  - @atom.io/template-react-node-backend@0.0.120
+  - @atom.io/template-react-realtime-text-editor@0.0.34
+  - @atom.io/template-solid-lossless-numbers@0.0.72
+  - @atom.io/template-spa-astro-ssr@0.0.27
+
 ## 0.1.88
 
 ### Patch Changes

@@ -24,7 +24,7 @@ defaults:
 
 jobs:
   PeerCoverage:
-    name: All Peer Eras Represented
+    name: Peer Matrix Plan
     runs-on: ubuntu-26.04
     timeout-minutes: 9
     outputs:
@@ -80,7 +80,7 @@ jobs:
           overwrite: true
 
   Peers:
-    name: Peers
+    name: Peer Compatibility Summary
     if: ${{ always() }}
     needs: [PeerCoverage, PeerEnvironment]
     runs-on: ubuntu-26.04
@@ -107,7 +107,7 @@ jobs:
       - run: pnpm --filter atom.io exec breakage npm verify --root ../.. --plan .breakage/peer-bundle/plan.json --receipts '.breakage/peer-receipts/**/*.json'
 
   Public:
-    name: Public
+    name: Public API Compatibility
     runs-on: ubuntu-26.04
     timeout-minutes: 9
     steps:

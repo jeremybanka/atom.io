@@ -710,12 +710,7 @@ export function createMosaicTextProjectionClient<
 		force = false,
 	): Promise<void> => {
 		const subscription = record.subscription
-		if (
-			record.released ||
-			disposed ||
-			subscription === null ||
-			!subscription.active
-		) {
+		if (record.released || disposed || !subscription?.active) {
 			return
 		}
 		const addresses = subscription.addresses

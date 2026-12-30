@@ -52,7 +52,7 @@ jobs:
         run: test "$WORKSPACE/$CORE/$SOCKET/$RUNTIME" = success/success/success/success
 
   RealtimeCore:
-    name: Core
+    name: Realtime (Core)
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
@@ -63,7 +63,7 @@ jobs:
       - run: pnpm exec turbo run test:core --filter=@atom.io/realtime
 
   RealtimeSocket:
-    name: Realtime Socket
+    name: Realtime (Socket)
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
@@ -74,7 +74,7 @@ jobs:
       - run: pnpm exec turbo run test:socket --filter=@atom.io/realtime
 
   RealtimeRuntime:
-    name: Realtime Runtime
+    name: Realtime (Runtime)
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     env:
@@ -184,7 +184,7 @@ jobs:
           retention-days: 7
 
   BrowserTests:
-    name: Browser Tests
+    name: Browser Test Summary
     needs: [BrowserSuites, Storybook]
     if: always()
     runs-on: ubuntu-26.04

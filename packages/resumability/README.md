@@ -11,7 +11,6 @@ import { defineConfig } from "astro/config"
 import resumability from "resumability/astro"
 
 export default defineConfig({ integrations: [resumability()] })
-
 ```
 
 The integration owns a collection for each request, including native Astro frontmatter. It streams the page normally and emits completed values in an inert JSON sidecar before the closing body tag. Browser calls automatically harvest that sidecar; no state library or JSX renderer is required. Static builds use the same mechanism.
@@ -41,7 +40,6 @@ export function warehouseName(): string | Promise<string> {
 		},
 	})
 }
-
 ```
 
 Read it in page frontmatter and again in a browser script. The browser harvests the transported value, without opening the database or making another request:
@@ -56,7 +54,6 @@ const name = await warehouseName()
 import { warehouseName } from "./constant"
 document.title = await warehouseName()
 </script>
-
 ```
 
 Keep the reader at module scope and invoke it during rendering. An eager module-level constant would run when the module loads, outside the request lifetime. The constant is a snapshot, not a live database subscription. Add a client producer when subsequent reads should fetch fresh data.
@@ -93,7 +90,6 @@ export function greeting(scope?: Resumption): string | Promise<string> {
 		scope,
 	)
 }
-
 ```
 
 Render the initial value in a child Astro component, Value.astro:
@@ -105,7 +101,6 @@ const message = await greeting()
 ---
 <output>{message}</output>
 <button>Reset</button>
-
 ```
 
 Use Resumption when a subtree needs an explicit scope instead of the page default. The wrapper collects values while rendering its slot, waits for registered producers, and emits an inert JSON sidecar before the slot HTML. Capture a browser scope once and pass it to subsequent calls:
@@ -130,7 +125,6 @@ for (const element of document.querySelectorAll(`astro-resumption`)) {
 	window.addEventListener(`pagehide`, () => scope.dispose(), { once: true })
 }
 </script>
-
 ```
 
 Explicit scopes collect work performed while their slot renders. Parent-page frontmatter runs before that scope opens; place scoped reads in a child component. Plain Astro child frontmatter remains deferred until the slot renders. Await values before generating markup that uses them. The wrapper emits its sidecar before the slot markup. Other framework renderers need an adapter to coordinate asynchronous rendering and browser seed delivery; SPA provides that adapter automatically.
@@ -164,7 +158,6 @@ export const warehouseNameAtom = atom<Loadable<string>>({
 	key: `warehouseName`,
 	default: warehouseName,
 })
-
 ```
 
 Ordinary browser reads and resets resolve through Astro's host without changing atom.io's default evaluator. During SSR, use a request-local store and await the values used in markup. Resumability has no atom.io or SPA runtime or peer dependency.
@@ -192,7 +185,6 @@ export function readCount(): number | Promise<number> {
 		client: () => 7,
 	})
 }
-
 ```
 
 **server.ts** builds the browser script with the plugin, which strips the inline server producer and its SQLite import. For each page request, collect runs the reader on the server. The response uses the value in the HTML and embeds the serialized payload in an inert script directly inside the app wrapper.
@@ -246,7 +238,6 @@ const server = Bun.serve({
 })
 
 console.log(server.url.href)
-
 ```
 
 **client.ts** reads that script with createResumption and calls the same reader inside the scope. The first browser read shows the server's 42. Click **Read again** to run the client producer and see 7.
@@ -266,7 +257,6 @@ async function showCount() {
 
 await showCount()
 app.querySelector(`button`)!.addEventListener(`click`, () => void showCount())
-
 ```
 
 ## API and transport

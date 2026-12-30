@@ -36,8 +36,12 @@ export function subscribeToState<T, E>(
 		state.type === `readonly_held_selector`
 	if (isSelector) {
 		readOrComputeValue(store, state)
-		state.rootSubscriptions ??= new Map()
-		updateRootSubscriptions(store, state)
+		// Existing subscriptions reconcile roots when the selector notifies.
+		// A listener added mid-update must not consume that change first.
+		if (!state.rootSubscriptions) {
+			state.rootSubscriptions = new Map()
+			updateRootSubscriptions(store, state)
+		}
 	}
 	const mainUnsubFunction = subscribeToStateSubject(
 		state,

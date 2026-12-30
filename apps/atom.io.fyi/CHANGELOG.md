@@ -1,5 +1,58 @@
 # atom.io.fyi
 
+## 0.2.133
+
+### Patch Changes
+
+- Updated dependencies [304b431]
+  - @atom.io/spa@0.0.19
+  - @atom.io/devtools@0.4.0
+
+## 0.2.132
+
+### Patch Changes
+
+- Updated dependencies [c8a4014]
+- Updated dependencies [90234d3]
+- Updated dependencies [b36a6c2]
+- Updated dependencies [bbedf58]
+- Updated dependencies [99488e3]
+  - atom.io@0.54.23
+  - @atom.io/spa@0.0.18
+  - @atom.io/devtools@0.4.0
+  - @atom.io/react@0.4.0
+  - @atom.io/solid@0.3.0
+
+## 0.2.131
+
+### Patch Changes
+
+- 5127556: Migrate the documentation site to version 15 of the Astro Cloudflare adapter and use the Cloudflare CLI for preview and production deployments.
+
+## 0.2.130
+
+### Patch Changes
+
+- Updated dependencies [1916e1f]
+- Updated dependencies [1916e1f]
+  - @atom.io/devtools@0.4.0
+  - @atom.io/react@0.4.0
+  - @atom.io/solid@0.3.0
+
+## 0.2.129
+
+### Patch Changes
+
+- aab21f2: Move the You don't need useEffect guide to `/docs/you-dont-need-use-effect`, redirect its previous URL, and update the link in the React package README.
+- Updated dependencies [aab21f2]
+- Updated dependencies [aab21f2]
+- Updated dependencies [aab21f2]
+  - atom.io@0.54.22
+  - @atom.io/spa@0.0.17
+  - @atom.io/react@0.3.1
+  - @atom.io/devtools@0.3.0
+  - @atom.io/solid@0.2.0
+
 ## 0.2.128
 
 ### Patch Changes

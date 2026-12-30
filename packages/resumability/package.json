@@ -1,6 +1,6 @@
 {
 	"name": "resumability",
-	"version": "0.0.3",
+	"version": "0.0.4",
 	"description": "Server-produced values with one-time browser resumption for Astro and Bun.",
 	"homepage": "https://github.com/jeremybanka/atom.io/tree/main/packages/resumability#readme",
 	"repository": {
@@ -54,7 +54,8 @@
 	"types": "./dist/index.d.ts",
 	"files": [
 		"dist",
-		"src"
+		"src",
+		"skills"
 	],
 	"scripts": {
 		"build": "tsdown && node scripts/size.ts",
@@ -76,24 +77,24 @@
 		"build:browser": "astro build --root __tests__/astro"
 	},
 	"dependencies": {
-		"@babel/core": "8.1.5",
+		"@babel/core": "8.1.9",
 		"parse5-sax-parser": "8.0.1"
 	},
 	"devDependencies": {
 		"@breakage/changesets": "0.1.0",
 		"@types/babel__core": "7.20.5",
-		"@types/bun": "npm:bun-types@1.4.5",
-		"@types/node": "26.6.11",
+		"@types/bun": "npm:bun-types@1.5.0",
+		"@types/node": "26.6.12",
 		"@vitest/coverage-v8": "5.1.2",
-		"astro": "7.4.14",
+		"astro": "7.5.3",
 		"atom.io": "workspace:*",
 		"breakage": "0.10.3",
 		"esbuild": "0.28.2",
-		"eslint": "10.16.0",
+		"eslint": "10.17.0",
 		"happy-dom": "21.0.4",
-		"playwright": "1.65.2",
-		"tsdown": "0.23.8",
-		"typescript": "7.0.2",
+		"playwright": "1.66.1",
+		"tsdown": "0.23.13",
+		"typescript": "7.1.2",
 		"vitest": "5.1.2"
 	},
 	"peerDependencies": {

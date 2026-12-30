@@ -979,11 +979,7 @@ export function finishSvgDrag(options: { readonly commit: boolean }): void {
 	const presenceKey = svgDragPresenceKey(active.gesture)
 	const presence = getState(dragPresenceAtoms, presenceKey)
 	try {
-		if (
-			options.commit &&
-			presence !== null &&
-			presence.gestureId === active.gesture.id
-		) {
+		if (options.commit && presence?.gestureId === active.gesture.id) {
 			runGestureTransaction(commitGeometryTransaction, {
 				gesture: active.gesture,
 				point: presence.point,

@@ -6,11 +6,11 @@
 	"type": "module",
 	"dependencies": {
 		"@atom.io/spa": "0.0.10",
-		"atom.io": "0.54.17"
+		"atom.io": "0.54.23"
 	},
 	"devDependencies": {
-		"@types/node": "26.6.11",
+		"@types/node": "26.6.12",
 		"happy-dom": "21.0.4",
-		"typescript": "7.0.2"
+		"typescript": "7.1.2"
 	}
 }

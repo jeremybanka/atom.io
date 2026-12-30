@@ -2,6 +2,13 @@ import type { AtomCreationEvent, AtomUpdateEvent, ReadableToken } from "atom.io"
 
 import type { Store } from "./store/index.ts"
 import { isChildStore } from "./transaction/is-root-store.ts"
+import {
+	flushSelectorNotifications,
+	notifySubjectAndCollectErrors,
+	throwCollectedNotificationErrors,
+} from "./transaction/transaction-notification-batch.ts"
+
+export type SelectorFailure = { error: unknown; reported: boolean }
 
 export type OperationProgress =
 	| OpenOperation<any>
@@ -15,6 +22,9 @@ export type OpenOperation<
 	token: R
 	done: Set<string>
 	prev: Map<string, any>
+	notificationErrors?: unknown[]
+	failedRecomputations?: Map<string, SelectorFailure>
+	pendingSelectorNotifications?: Map<string, () => void>
 	timestamp: number
 	subEvents: (AtomUpdateEvent<any> | AtomCreationEvent<any>)[]
 }
@@ -63,8 +73,30 @@ export function closeOperation(store: Store): void {
 			`operation done in store "${store.config.name}"`,
 		)
 	}
+	// A joined setter can belong to a manually opened operation. Only its
+	// owner knows when all writes are complete.
+	const operation = store.operation
+	const ownerErrors = operation.open ? operation.notificationErrors : undefined
+	let errors = ownerErrors
+	if (operation.open && operation.pendingSelectorNotifications) {
+		errors ??= []
+		flushSelectorNotifications(store, errors)
+	}
 	store.operation = { open: false }
-	store.on.operationClose.next(store.operation)
+	if (errors) {
+		notifySubjectAndCollectErrors(
+			store.on.operationClose,
+			store.operation,
+			errors,
+		)
+		if (!ownerErrors)
+			throwCollectedNotificationErrors(
+				errors,
+				`Multiple errors occurred while closing the operation.`,
+			)
+	} else {
+		store.on.operationClose.next(store.operation)
+	}
 }
 
 export function isDone(store: Store, key: string): boolean {

@@ -1,5 +1,23 @@
 # @atom.io/spa
 
+## 0.0.19
+
+### Patch Changes
+
+- 304b431: Preserve content written by a ref to an element with no JSX children when the surrounding expression runs again.
+
+## 0.0.18
+
+### Patch Changes
+
+- bbedf58: Support Three.js 0.188 and its matching type declarations alongside 0.187 in SPA graphics integrations.
+
+## 0.0.17
+
+### Patch Changes
+
+- aab21f2: Support resumability 0.0.4 as a peer dependency.
+
 ## 0.0.16
 
 ### Patch Changes

@@ -5,10 +5,10 @@ import type { Atom } from "../state-types.ts"
 import type { Store } from "../store/index.ts"
 
 export function evictDownstreamFromAtom(
-	store: Store,
+	target: Store,
 	atom: Atom<any, any>,
 ): void {
-	const target = newest(store)
+	// A public write can own a root operation while a transaction is open.
 	const { key, type } = atom
 	const downstreamKeys = target.selectorAtoms.getRelatedKeys(key)
 	target.logger.info(
@@ -30,7 +30,16 @@ export function evictDownstreamFromAtom(
 			)
 		}
 		for (const downstreamKey of downstreamKeys) {
-			if (isDone(target, downstreamKey)) {
+			// An atom listener can read a selector between two writes in a setter.
+			// Invalidate that intermediate result before delivering the final one.
+			if (
+				isDone(target, downstreamKey) &&
+				!(
+					target.operation.open &&
+					target.operation.pendingSelectorNotifications &&
+					target.valueMap.has(downstreamKey)
+				)
+			) {
 				continue
 			}
 			evictCachedValue(target, downstreamKey)

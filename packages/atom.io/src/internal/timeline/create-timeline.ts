@@ -28,6 +28,10 @@ import { deposit, type Store, withdraw } from "../store/index.ts"
 import { recordStoreChange } from "../store-observation.ts"
 import type { RootStore } from "../transaction/index.ts"
 import { isChildStore } from "../transaction/index.ts"
+import {
+	notifySubjectAndCollectErrors,
+	throwCollectedNotificationErrors,
+} from "../transaction/transaction-notification-batch.ts"
 import type { GroupedTimelineTransactionEvent } from "./timeline-transaction-group.ts"
 import {
 	addTimelineToTransactionGroup,
@@ -590,25 +594,27 @@ function settleHistoryRecord(
 		type: `timeline_record`,
 		event,
 	} as const
-	try {
-		for (const callback of tl.onRecordCallbacks) {
+	const errors: unknown[] = []
+	for (const callback of tl.onRecordCallbacks) {
+		try {
 			callback(recordEvent)
+		} catch (error) {
+			errors.push(error)
 		}
-	} finally {
-		const limit = tl.pendingUndoStepLimit
-		tl.pendingRecord = null
-		tl.pendingUndoStepLimit = null
-		if (limit !== null) {
-			cullTimelineUndoSteps(tl, limit)
-		}
-		recordStoreChange(store, `timelines`, tl.key)
-		tl.subject.next({
-			type: `timeline_update`,
-			event,
-			at: tl.at,
-			length: tl.history.length,
-		})
 	}
+	const limit = tl.pendingUndoStepLimit
+	tl.pendingRecord = null
+	tl.pendingUndoStepLimit = null
+	if (limit !== null) {
+		cullTimelineUndoSteps(tl, limit)
+	}
+	recordStoreChange(store, `timelines`, tl.key)
+	notifySubjectAndCollectErrors(
+		tl.subject,
+		{ type: `timeline_update`, event, at: tl.at, length: tl.history.length },
+		errors,
+	)
+	throwCollectedNotificationErrors(errors, `Multiple timeline observers threw.`)
 }
 
 function cullTimelineUndoSteps(

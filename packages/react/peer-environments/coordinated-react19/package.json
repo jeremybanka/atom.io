@@ -5,14 +5,14 @@
 	"description": "React 19 \u00b7 SDK next",
 	"type": "module",
 	"dependencies": {
-		"@types/react": "19.3.3",
+		"@types/react": "19.3.4",
 		"@types/react-dom": "19.3.0",
 		"react": "19.3.1",
 		"react-dom": "19.3.1"
 	},
 	"devDependencies": {
-		"@types/node": "26.6.11",
-		"typescript": "7.0.2"
+		"@types/node": "26.6.12",
+		"typescript": "7.1.2"
 	},
 	"breakage": {
 		"candidates": [

@@ -30,6 +30,7 @@ export default {
 				"src/pages/**/*.astro!",
 				"src/pages/**/*.{ts,tsx}!",
 				"astro.config.ts!",
+				"cloudflare.config.ts",
 				"scripts/**/*.{ts,tsx,js,mjs,cjs}",
 			],
 			project: [

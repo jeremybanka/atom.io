@@ -1,5 +1,17 @@
 # @atom.io/eslint-plugin
 
+## 0.2.1
+
+### Patch Changes
+
+- f0033cb: Keep exported rule types usable with strict dependency isolation by importing them from the TypeScript ESLint rule API directly.
+
+## 0.2.0
+
+### Minor Changes
+
+- aab21f2: Update the online and offline guide links in the `ban-use-effect` diagnostic to point to the renamed You don't need useEffect guide.
+
 ## 0.1.3
 
 ### Patch Changes

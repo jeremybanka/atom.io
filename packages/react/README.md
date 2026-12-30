@@ -10,13 +10,12 @@
 
 <h3 align="center"><a href="https://atom.io.fyi/docs/react">📖 Read the docs at atom.io.fyi</a></h3>
 
-Install this package alongside `atom.io` and React 18 or 19. Read state with `useValue`, write it with `useSetter`, and control its history with `useTimeline`.
+Install this package alongside `atom.io` 0.54 and React 18 or 19. Read state with `useValue`, write it with `useSetter`, and control its history with `useTimeline`.
 
 ## Install
 
 ```sh
 pnpm add atom.io @atom.io/react react
-
 ```
 
 ## Usage
@@ -42,12 +41,11 @@ export function Counter(): ReactNode {
 		</button>
 	)
 }
-
 ```
 
 ## Effects
 
-Explore [twenty before-and-after effect examples](https://atom.io.fyi/docs/against-use-effect), including React judgments and the atom.io ownership model. Move state synchronization into atoms, selectors, transactions, and Loadable states. Keep `useLayoutEffect` for work that requires committed layout before paint.
+Explore [twenty before-and-after effect examples](https://atom.io.fyi/docs/you-dont-need-use-effect), including React judgments and the atom.io ownership model. Move state synchronization into atoms, selectors, transactions, and Loadable states. Keep `useLayoutEffect` for work that requires committed layout before paint.
 
 `useAtomicRef` publishes host changes after commit and clears the previous atom to `null` on unmount or retargeting. It skips cleanup writes to already-disposed members. Consumers must handle detachment; development StrictMode can detach and reattach a resource. Unchanged hosts are not republished, and the hook does not dispose atoms automatically.
 

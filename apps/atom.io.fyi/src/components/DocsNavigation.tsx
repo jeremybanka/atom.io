@@ -319,14 +319,22 @@ function SiteDirectory(): SpaElement {
 							</a>
 						</section>
 						<section>
+							<a
+								id="-docs-incremental-selectors-link"
+								href="/docs/incremental-selectors"
+							>
+								incremental selectors
+							</a>
+						</section>
+						<section>
 							<a id="-docs-typesafe-router-link" href="/docs/typesafe-router">
 								typesafe router
 							</a>
 						</section>
 						<section>
 							<a
-								id="-docs-against-use-effect-link"
-								href="/docs/against-use-effect"
+								id="-docs-you-dont-need-use-effect-link"
+								href="/docs/you-dont-need-use-effect"
 							>
 								you don't need useEffect
 							</a>

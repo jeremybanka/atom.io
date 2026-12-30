@@ -65,7 +65,7 @@ export type WritableHeldSelector<T> = Flat<
 		type: `writable_held_selector`
 		const: T
 		getFrom: (target: Store) => T
-		setSelf: (newValue: T) => void
+		setSelf: (newValue: T, target: Store) => void
 		__T?: T
 	}
 >
@@ -80,8 +80,9 @@ export type ReadonlyHeldSelector<T> = Flat<
 export type WritablePureSelector<T, E> = Flat<
 	SelectorState & {
 		type: `writable_pure_selector`
+		asyncStores?: WeakSet<Store>
 		getFrom: (target: Store) => E | T
-		setSelf: (newValue: T) => void
+		setSelf: (newValue: T, target: Store) => void
 		catch?: readonly Ctor<E>[]
 		__T?: T
 		__E?: E

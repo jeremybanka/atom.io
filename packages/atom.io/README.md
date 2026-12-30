@@ -6,7 +6,6 @@
 
 ```sh
 npm i atom.io
-
 ```
 
 <p align="center"><a aria-label="NPM version" href="https://www.npmjs.com/package/atom.io"><img alt="NPM Version" src="https://img.shields.io/npm/v/atom.io?style=for-the-badge"></a><a aria-label="Dependencies 0" href="https://www.npmjs.com/package/atom.io"><img alt="Dependencies 0" src="https://img.shields.io/badge/dependencies-0-0?style=for-the-badge"></a><a aria-label="Coverage" href="https://recoverage.cloud/"><img alt="Coverage" src="https://img.shields.io/endpoint?url=https%3A%2F%2Frecoverage.cloud%2Fshields%2F665Gbgm4N5b47w7qpruIa%2Fatom.io"></a><a aria-label="Types" href="https://www.npmjs.com/package/atom.io"><img alt="Types" src="https://img.shields.io/npm/types/atom.io?style=for-the-badge"></a></p>
@@ -29,8 +28,8 @@ Sizes are exact minified and level-9 gzip JavaScript byte counts. Declarations, 
 
 | Import                            | Minified JS |  Gzip JS |
 | --------------------------------- | ----------: | -------: |
-| `atom.io`                         |    84,493 B | 23,336 B |
-| `atom.io/experiments/realms`      |    74,023 B | 20,743 B |
+| `atom.io`                         |    92,030 B | 25,611 B |
+| `atom.io/experiments/realms`      |    81,440 B | 22,973 B |
 | `atom.io/foundations/canonical`   |       500 B |    302 B |
 | `atom.io/foundations/entries`     |       243 B |    177 B |
 | `atom.io/foundations/enumeration` |       214 B |    183 B |
@@ -40,9 +39,9 @@ Sizes are exact minified and level-9 gzip JavaScript byte counts. Declarations, 
 | `atom.io/foundations/overlays`    |     3,991 B |  1,033 B |
 | `atom.io/foundations/subject`     |       593 B |    316 B |
 | `atom.io/foundations/type-utils`  |       604 B |    371 B |
-| `atom.io/internal`                |    85,355 B | 23,852 B |
-| `atom.io/introspection`           |    61,780 B | 17,236 B |
-| `atom.io/testing`                 |    17,536 B |  5,033 B |
+| `atom.io/internal`                |    92,890 B | 26,144 B |
+| `atom.io/introspection`           |    69,059 B | 19,438 B |
+| `atom.io/testing`                 |    17,536 B |  5,030 B |
 | `atom.io/transceivers/o-list`     |     7,337 B |  2,122 B |
 | `atom.io/transceivers/u-list`     |     2,144 B |    896 B |
 | `atom.io/web`                     |       757 B |    418 B |
@@ -51,15 +50,15 @@ Sizes are exact minified and level-9 gzip JavaScript byte counts. Declarations, 
 
 | Recipe                     | Entry                                      | Minified JS |  Gzip JS |
 | -------------------------- | ------------------------------------------ | ----------: | -------: |
-| Core (for example, an LSP) | `tonnage-recipes/core.ts`                  |    49,142 B | 13,945 B |
-| React app                  | `tonnage-recipes/react-app.ts`             |    60,179 B | 17,730 B |
-| Realtime React client      | `tonnage-recipes/realtime-react-client.ts` |   110,901 B | 32,903 B |
-| Realtime server            | `tonnage-recipes/realtime-server.ts`       |   118,267 B | 34,206 B |
+| Core (for example, an LSP) | `tonnage-recipes/core.ts`                  |    56,422 B | 16,129 B |
+| React app                  | `tonnage-recipes/react-app.ts`             |    67,459 B | 19,877 B |
+| Realtime React client      | `tonnage-recipes/realtime-react-client.ts` |   118,188 B | 35,065 B |
+| Realtime server            | `tonnage-recipes/realtime-server.ts`       |   125,813 B | 36,481 B |
 
 Report maintained with [tonnage](https://github.com/jeremybanka/tonnage).
 
 🤖 Are you a robot? Great news! `atom.io` ships easy-to-grep documentation right
-alongside its SDK. After installing, start with `node_modules/atom.io/AGENTS.md`.
-It points to official sources in `node_modules/atom.io/docs/agent/` containing
-concepts, setup guides, and best-practices, backed up by source-linked examples.
-It's the exact same content on atom.io.fyi, just without the angle-brackets.
+alongside its SDK. pnpm can link the bundled `atom-io` skill after you approve it.
+To browse the docs directly, start with `node_modules/atom.io/docs/index.md`.
+The corpus covers concepts, setup guides, and best practices, with source-linked
+examples from the same docs published on atom.io.fyi.

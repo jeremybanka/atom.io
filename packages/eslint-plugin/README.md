@@ -16,7 +16,7 @@ The TypeScript peer describes the compiler API used by ESLint. You can build wit
 
 The `exact-catch-types` rule requires a TypeScript parser configured with type information. Configure the parser in your ESLint configuration.
 
-The opt-in `ban-use-effect` rule bans React `useEffect` in application code while allowing `useLayoutEffect`. Its diagnostics link to [you don't need useEffect](https://atom.io.fyi/docs/against-use-effect) and `node_modules/atom.io/docs/agent/packages/against-use-effect.md` for replacement guidance. See [configuration and supported forms](https://atom.io.fyi/docs/eslint-plugin#ban-use-effect).
+The opt-in `ban-use-effect` rule bans React `useEffect` in application code while allowing `useLayoutEffect`. Its diagnostics link to [you don't need useEffect](https://atom.io.fyi/docs/you-dont-need-use-effect) and `node_modules/atom.io/docs/pages/you-dont-need-use-effect.md` for replacement guidance. See [configuration and supported forms](https://atom.io.fyi/docs/eslint-plugin#ban-use-effect).
 
 See the [installation guide, configuration exhibit, and rule documentation](https://atom.io.fyi/docs/eslint-plugin). When migrating from `atom.io/eslint-plugin`, change the import to `@atom.io/eslint-plugin`; the default plugin export, named `Rules` export, rule names, and options are unchanged.
 
@@ -26,7 +26,6 @@ See the [installation guide, configuration exhibit, and rule documentation](http
 pnpm add -D @atom.io/eslint-plugin eslint typescript-eslint \
   typescript@npm:@typescript/typescript6@6.0.2 \
   typescript-compiler@npm:typescript@7.0.2
-
 ```
 
 ## Configuration
@@ -59,7 +58,6 @@ export default tseslint.config(
 		},
 	},
 )
-
 ```
 
 ## Rules

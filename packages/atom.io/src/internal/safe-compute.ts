@@ -15,6 +15,14 @@ export function safeCompute<T, E>(
 			target.logger.info(`🧮`, type, key, `computing value`)
 			try {
 				val = state.getFrom(target)
+				if (type === `writable_pure_selector`) {
+					if (val instanceof Promise) {
+						state.asyncStores ??= new WeakSet()
+						state.asyncStores.add(target)
+					} else {
+						state.asyncStores?.delete(target)
+					}
+				}
 				if (val instanceof Promise) {
 					val = (val as Promise<E & T>).catch((thrown) => {
 						target.logger.error(`💥`, type, key, `rejected:`, thrown)

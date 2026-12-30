@@ -1,6 +1,3 @@
 packages: []
 minimumReleaseAge: 1440
 minimumReleaseAgeStrict: true
-minimumReleaseAgeExclude:
-  - "@atom.io/react"
-  - atom.io

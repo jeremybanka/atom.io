@@ -1,5 +1,11 @@
 # @atom.io/realtime
 
+## 0.2.2
+
+### Patch Changes
+
+- 1916e1f: Support @atom.io/react 0.4 alongside 0.3.
+
 ## 0.2.1
 
 ### Patch Changes

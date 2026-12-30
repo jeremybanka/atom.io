@@ -1,6 +1,6 @@
 {
 	"name": "@atom.io/template-spa-astro-ssr",
-	"version": "0.0.26",
+	"version": "0.0.30",
 	"description": "Astro, SPA, and resumable atom defaults with SQLite server data.",
 	"repository": {
 		"type": "git",
@@ -15,6 +15,7 @@
 		"exhibits",
 		"astro.config.ts",
 		"tsconfig.json",
+		"tsconfig.reylo.json",
 		"README.mdx",
 		"_gitignore",
 		"scripts",
@@ -23,9 +24,9 @@
 	],
 	"scripts": {
 		"dev": "npm run db:seed && astro dev",
-		"build": "npm run db:seed && tsc --noEmit --runExternalCode && astro build",
+		"build": "npm run lint:types && astro build",
 		"preview": "astro preview",
-		"lint:types": "npm run db:seed && tsc --noEmit --runExternalCode",
+		"lint:types": "npm run db:seed && tsc -p tsconfig.reylo.json --noEmit --runExternalCode",
 		"lint:oxlint": "oxlint src tests astro.config.ts",
 		"test": "npm run build && npm run test:browser",
 		"test:browser": "node tests/browser.ts && node tests/browser.ts --dev",
@@ -35,25 +36,25 @@
 		"test:browser:install": "playwright install --only-shell chromium"
 	},
 	"dependencies": {
-		"@astrojs/node": "11.1.15",
+		"@astrojs/node": "11.2.2",
 		"@atom.io/spa": "workspace:*",
-		"@trpc/client": "11.36.7",
-		"@trpc/server": "11.36.7",
-		"astro": "7.4.14",
+		"@trpc/client": "11.37.2",
+		"@trpc/server": "11.37.2",
+		"astro": "7.5.3",
 		"atom.io": "workspace:*",
 		"resumability": "workspace:*",
-		"reylo": "0.10.0",
+		"reylo": "0.13.0",
 		"zod": "4.6.7"
 	},
 	"devDependencies": {
 		"@atom.io/devtools": "workspace:*",
-		"@types/node": "26.6.11",
-		"galley.md": "0.3.1",
-		"oxlint": "1.97.0",
-		"oxlint-tsgolint": "7.0.2009",
-		"playwright": "1.65.2",
-		"typescript": "7.1.0-dev.20261202.1",
-		"vite": "8.4.1"
+		"@types/node": "26.6.12",
+		"galley.md": "0.4.0",
+		"oxlint": "1.100.0",
+		"oxlint-tsgolint": "7.1.2000",
+		"playwright": "1.66.1",
+		"typescript": "7.1.2",
+		"vite": "8.4.6"
 	},
 	"engines": {
 		"node": ">=24.12.0"

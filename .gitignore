@@ -33,7 +33,12 @@ repomix-output.xml
 storybook-static
 
 packages/atom.io/__reports__/
-packages/atom.io/docs/agent/
+packages/atom.io/docs/README.md
+packages/atom.io/docs/concepts/
+packages/atom.io/docs/examples/
+packages/atom.io/docs/index.md
+packages/atom.io/docs/manifest.json
+packages/atom.io/docs/pages/
 apps/atom.io.fyi/agent-docs/
 apps/atom.io.fyi/public/llms.txt
 apps/atom.io.fyi/public/llms-full.txt

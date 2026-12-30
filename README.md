@@ -66,7 +66,7 @@ commands use pnpm's workspace filters to focus on one project.
 | [scripts](./scripts)                                                   | Repository maintenance scripts.                             |
 
 Repository conventions are in [AGENTS.md](./AGENTS.md). The SDK's
-[agent documentation guide](./packages/atom.io/AGENTS.md) points to the generated
+[atom-io agent skill](./packages/atom.io/skills/atom-io/SKILL.md) points to the generated
 API documentation and source-linked examples shipped with the package.
 
 ## Language Servers and Editors

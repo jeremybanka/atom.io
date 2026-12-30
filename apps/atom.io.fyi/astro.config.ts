@@ -203,6 +203,7 @@ function exhibitsPlugin() {
 // https://astro.build/config
 export default defineConfig({
 	redirects: {
+		"/docs/against-use-effect": `/docs/you-dont-need-use-effect`,
 		"/docs/react-devtools": `/docs/devtools`,
 		"/docs/spa-devtools": `/docs/devtools`,
 		"/docs/hydrogen": `/docs/spa`,

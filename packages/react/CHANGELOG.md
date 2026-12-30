@@ -1,5 +1,17 @@
 # @atom.io/react
 
+## 0.4.0
+
+### Minor Changes
+
+- 1916e1f: The React and Solid bindings now require atom.io 0.54. Applications using atom.io 0.53 should upgrade the SDK before upgrading their bindings.
+
+## 0.3.1
+
+### Patch Changes
+
+- aab21f2: Move the You don't need useEffect guide to `/docs/you-dont-need-use-effect`, redirect its previous URL, and update the link in the React package README.
+
 ## 0.3.0
 
 ### Minor Changes

@@ -3,7 +3,8 @@
 The documentation website is a private workspace package released through
 Changesets and deployed to Cloudflare Workers. GitHub Actions builds the site and
 its workspace dependencies with the versions pinned in [mise.toml](../../mise.toml),
-then uploads the finished output with Wrangler. Cloudflare Builds is disconnected.
+then uploads the output from `.cloudflare/output/v1/` with the Cloudflare CLI
+(`cf`). Cloudflare Builds is disconnected.
 
 ## Releases
 
@@ -13,9 +14,8 @@ its version and changelog in the usual release PR. Merging that PR lets
 
 The production path of the Deploy Site workflow runs when a stable
 `atom.io.fyi@*` tag is created. It builds the tagged commit and its workspace
-dependencies, then runs the site's
-existing Wrangler deployment script. Branch pushes, other package tags, and
-prerelease tags do not deploy production.
+dependencies, then runs the site's `deploy` script. Branch pushes, other package
+tags, and prerelease tags do not deploy production.
 
 Changesets uses the existing GitHub App token to push release tags so they can
 trigger Deploy Site. Keep that token: tags pushed with the default `GITHUB_TOKEN`
@@ -34,13 +34,13 @@ Both paths use the prepared `atom.io.fyi` GitHub environment. Its deployment
 records link to the relevant production or preview URL. PRs still run the normal
 CI checks, with no Cloudflare build or deployment.
 
-Version preview URLs are enabled in [wrangler.jsonc](./wrangler.jsonc). This keeps
-the existing
+[cloudflare.config.ts](./cloudflare.config.ts) enables version preview URLs.
+This keeps the existing
 [aliased version URL model](https://developers.cloudflare.com/workers/versions-and-deployments/version-urls/#aliased-version-urls):
 the preview runs the uploaded version with its production resource bindings, and
 uploading a version does not change production traffic. The stable URL uses the
-form `main-atom-io-fyi.<workers-subdomain>.workers.dev` and is returned by Wrangler
-after the first upload.
+form `main-atom-io-fyi.<workers-subdomain>.workers.dev` and is returned by the
+Cloudflare CLI after the first upload.
 
 ## Agent handoff for production setup
 
@@ -56,7 +56,7 @@ finish before that PR merges, with live release verification pending afterward.
 | GitHub repository   | `jeremybanka/atom.io`                                      |
 | GitHub environment  | `atom.io.fyi`                                              |
 | Deployment workflow | [deploy-site.yml](../../.github/workflows/deploy-site.yml) |
-| Existing Worker     | `atom-io-fyi`, from [wrangler.jsonc](./wrangler.jsonc)     |
+| Existing Worker     | [`atom-io-fyi`](./cloudflare.config.ts)                    |
 | Production website  | [atom.io.fyi](https://atom.io.fyi)                         |
 | Continuous preview  | Version alias `main`, built only from `main`               |
 | Account variable    | `CLOUDFLARE_ACCOUNT_ID`                                    |
@@ -164,7 +164,7 @@ Confirm GitHub no longer requires the retired Cloudflare branch-preview check.
 
 Preparing the settings does not require creating a test release tag, publishing
 packages, or deploying production. The existing preview remains available while
-the workflow awaits merge. Token checks and Wrangler dry runs do not prove a live
+the workflow awaits merge. Token checks and CLI dry runs do not prove a live
 GitHub-to-Cloudflare deployment. Report preview verification from GitHub Actions
 separately from production verification, which occurs with the next normal
 Changesets site release. That release should produce a successful Deploy Site run

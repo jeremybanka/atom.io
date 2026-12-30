@@ -140,6 +140,7 @@ export type WritableSelectorToken<T, K extends Canonical = any, E = never> =
 export type PureSelectorToken<T, K extends Canonical = any, E = never> =
 	| ReadonlyPureSelectorToken<T, K, E>
 	| WritablePureSelectorToken<T, K, E>
+/** @deprecated Held selectors will be removed in a future breaking release. Return a new value from an ordinary selector instead. See https://atom.io.fyi/docs/incremental-selectors#replacing-held-selectors */
 export type HeldSelectorToken<T, K extends Canonical = any> =
 	| ReadonlyHeldSelectorToken<T, K>
 	| WritableHeldSelectorToken<T, K>
@@ -160,6 +161,7 @@ export type WritablePureSelectorToken<
 	/** Never present. This is a marker that preserves the type of errors this selector is capable of catching and setting as its value. */
 	__E?: E
 }
+/** @deprecated Held selectors will be removed in a future breaking release. Return a new value from an ordinary selector instead. See https://atom.io.fyi/docs/incremental-selectors#replacing-held-selectors */
 export type WritableHeldSelectorToken<T, K extends Canonical = any> = {
 	/** The unique identifier of the selector. */
 	key: string
@@ -186,6 +188,7 @@ export type ReadonlyPureSelectorToken<
 	/** Never present. This is a marker that preserves the type of errors this selector is capable of catching and setting as its value. */
 	__E?: E
 }
+/** @deprecated Held selectors will be removed in a future breaking release. Return a new value from an ordinary selector instead. See https://atom.io.fyi/docs/incremental-selectors#replacing-held-selectors */
 export type ReadonlyHeldSelectorToken<T, K extends Canonical = any> = {
 	/** The unique identifier of the selector. */
 	key: string
@@ -248,6 +251,7 @@ export type WritableSelectorFamilyToken<T, K extends Canonical, E = never> =
 export type PureSelectorFamilyToken<T, K extends Canonical, E = never> =
 	| ReadonlyPureSelectorFamilyToken<T, K, E>
 	| WritablePureSelectorFamilyToken<T, K, E>
+/** @deprecated Held selectors will be removed in a future breaking release. Return a new value from an ordinary selector instead. See https://atom.io.fyi/docs/incremental-selectors#replacing-held-selectors */
 export type HeldSelectorFamilyToken<T, K extends Canonical> =
 	| ReadonlyHeldSelectorFamilyToken<T, K>
 	| WritableHeldSelectorFamilyToken<T, K>
@@ -284,6 +288,7 @@ export type ReadonlyPureSelectorFamilyToken<
 	/** Never present. This is a marker that preserves the type of errors this family is capable of catching and setting as its value. */
 	__E?: E
 }
+/** @deprecated Held selectors will be removed in a future breaking release. Return a new value from an ordinary selector instead. See https://atom.io.fyi/docs/incremental-selectors#replacing-held-selectors */
 export type WritableHeldSelectorFamilyToken<T, K extends Canonical> = {
 	/** The unique identifier of the family */
 	key: string
@@ -294,6 +299,7 @@ export type WritableHeldSelectorFamilyToken<T, K extends Canonical> = {
 	/** Never present. This is a marker that preserves the type of keys used for each family member */
 	__K?: K
 }
+/** @deprecated Held selectors will be removed in a future breaking release. Return a new value from an ordinary selector instead. See https://atom.io.fyi/docs/incremental-selectors#replacing-held-selectors */
 export type ReadonlyHeldSelectorFamilyToken<T, K extends Canonical> = {
 	/** The unique identifier of the family */
 	key: string

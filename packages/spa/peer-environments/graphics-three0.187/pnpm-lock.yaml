@@ -18,8 +18,8 @@ importers:
         specifier: 10.14.0
         version: 10.14.0
       motion:
-        specifier: 15.0.4
-        version: 15.0.4
+        specifier: 15.1.0
+        version: 15.1.0
       three:
         specifier: 0.187.0
         version: 0.187.0
@@ -189,8 +189,8 @@ packages:
   fflate@0.8.3:
     resolution: {integrity: sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA==}
 
-  framer-motion@15.0.4:
-    resolution: {integrity: sha512-jWAu43qqeiIbLh0YRaDYcxr7mLtMb5qRiSOO6ugS4glDviqewonuEekWcvcGNPgp4kJcO9we28LA2aTsrETSFA==}
+  framer-motion@15.1.0:
+    resolution: {integrity: sha512-ciwcfC+ay/A7sgHUSGAlBszX4sR8GeNKT+hM02gLGsIt4CJQtebBUfYMfd9C6kz/L1fzUN90TLF4FTyK/DyMoA==}
     peerDependencies:
       react: ^18.0.0 || ^19.0.0
       react-dom: ^18.0.0 || ^19.0.0
@@ -220,14 +220,14 @@ packages:
   meshoptimizer@1.1.1:
     resolution: {integrity: sha512-oRFNWJRDA/WTrVj7NWvqa5HqE1t9MYDj2VaWirQCzCCrAd2GHrqR/sQezCxiWATPNlKTcRaPRHPJwIRoPBAp5g==}
 
-  motion-dom@15.0.4:
-    resolution: {integrity: sha512-X4ujvtQveCD7lxEyiYFHubbv1WNZ+2Pwx6Hw9f5ldkd4rCE73Leute/BpryruTXjYJJRWlBYhDD9If+jziFlZg==}
+  motion-dom@15.1.0:
+    resolution: {integrity: sha512-JQyul+6ZblWW8PtusolfCCuYaF6Aq/HudS/8MqSRML5Kb0rAFJ1EOogz1VXYzuQ1ElJF4C+G1YLHoCvjp1vFcA==}
 
   motion-utils@15.0.4:
     resolution: {integrity: sha512-7yOerg8Y64CwhdN1Fke7QwLL2FUPDVWrLZuUKzMIqXet/+5fkV7fBi4w7mwpV1F9AwsMgc3cOfjrGncTV9D6vA==}
 
-  motion@15.0.4:
-    resolution: {integrity: sha512-Kj0yA6tfkgPfTYcufHU3w+O5a1YYlvtVZkhCsMH2wIs/5Pe1xh8gKbmNFbqEPmWGOscX/btk1edrjbYAUbsr8w==}
+  motion@15.1.0:
+    resolution: {integrity: sha512-XKVFDrDOKRy0mHsexOQnTHHH+803QkMudz2fx5n82ZBgDL9JC2ZabeWn4PIP6YJb4CfpIrDnfwQ6/C2Rj2v3Yg==}
     peerDependencies:
       react: ^18.0.0 || ^19.0.0
       react-dom: ^18.0.0 || ^19.0.0
@@ -350,24 +350,24 @@ snapshots:
 
   fflate@0.8.3: {}
 
-  framer-motion@15.0.4:
+  framer-motion@15.1.0:
     dependencies:
-      motion-dom: 15.0.4
+      motion-dom: 15.1.0
       motion-utils: 15.0.4
 
   konva@10.14.0: {}
 
   meshoptimizer@1.1.1: {}
 
-  motion-dom@15.0.4:
+  motion-dom@15.1.0:
     dependencies:
       motion-utils: 15.0.4
 
   motion-utils@15.0.4: {}
 
-  motion@15.0.4:
+  motion@15.1.0:
     dependencies:
-      framer-motion: 15.0.4
+      framer-motion: 15.1.0
 
   three@0.187.0: {}
 

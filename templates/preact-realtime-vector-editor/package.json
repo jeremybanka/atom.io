@@ -34,7 +34,7 @@
 	},
 	"devDependencies": {
 		"@atom.io/eslint-plugin": "workspace:*",
-		"@dprint/json": "0.28.3",
+		"@dprint/json": "0.28.4",
 		"@dprint/markdown": "0.31.1",
 		"@dprint/oxc": "0.58.0",
 		"@preact/preset-vite": "2.10.6",
